@@ -1,0 +1,23 @@
+name: Documentation
+description: Correct or improve repository documentation
+title: "[Docs] "
+labels: ["type:docs"]
+body:
+  - type: textarea
+    id: gap
+    attributes:
+      label: Documentation gap or incorrect claim
+    validations:
+      required: true
+  - type: textarea
+    id: truth
+    attributes:
+      label: Authoritative source and verified behavior
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Files, diagrams, links, and acceptance criteria
+    validations:
+      required: true

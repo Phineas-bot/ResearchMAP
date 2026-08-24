@@ -1,0 +1,27 @@
+name: Service integration
+
+on:
+  pull_request:
+    paths: ["backend/**", "compose.yaml", "infrastructure/**", ".github/workflows/integration.yml"]
+  push:
+    branches: [main]
+    paths: ["backend/**", "compose.yaml", "infrastructure/**", ".github/workflows/integration.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+      - name: Start required services
+        run: docker compose up -d --wait postgres neo4j
+      - name: Show service status
+        run: docker compose ps
+      - name: Stop services
+        if: always()
+        run: docker compose down --volumes

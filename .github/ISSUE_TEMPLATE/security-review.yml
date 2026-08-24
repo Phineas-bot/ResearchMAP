@@ -1,0 +1,32 @@
+name: Security review
+description: Preventive security analysis for a planned or existing change
+title: "[Security review] "
+labels: ["type:security", "review-required"]
+body:
+  - type: markdown
+    attributes:
+      value: Do not use this form to disclose a vulnerability, secret, token, personal data, or exploit. Use the private reporting link instead.
+  - type: textarea
+    id: scope
+    attributes:
+      label: Review scope and data flows
+    validations:
+      required: true
+  - type: textarea
+    id: assets
+    attributes:
+      label: Assets, trust boundaries, actors, and abuse cases
+    validations:
+      required: true
+  - type: textarea
+    id: controls
+    attributes:
+      label: Existing controls and evidence
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Required security and authorization tests
+    validations:
+      required: true

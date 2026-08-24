@@ -1,0 +1,48 @@
+name: Architecture proposal
+description: Propose a decision without implementing it
+title: "[Architecture] "
+labels: ["type:architecture", "needs-human-decision"]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Decision context and evidence
+    validations:
+      required: true
+  - type: textarea
+    id: baseline
+    attributes:
+      label: Affected baseline sections and ADRs
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed decision
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and tradeoffs
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Module, data, API, security, operations, and testing impact
+    validations:
+      required: true
+  - type: textarea
+    id: rollout
+    attributes:
+      label: Rollout, compatibility, validation, and rollback
+    validations:
+      required: true
+  - type: checkboxes
+    id: governance
+    attributes:
+      label: Governance
+      options:
+        - label: No implementation will begin until a human accepts the ADR.
+          required: true

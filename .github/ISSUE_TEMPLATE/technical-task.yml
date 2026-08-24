@@ -1,0 +1,35 @@
+name: Technical task
+description: Bounded engineering work with no new product behavior
+title: "[Task] "
+labels: ["type:technical"]
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Problem and technical outcome
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: Architecture, ADR, or specification references
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Write scope and non-goals
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria and validation commands
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Security, data, compatibility, and rollback considerations
+    validations:
+      required: true

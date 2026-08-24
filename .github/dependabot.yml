@@ -1,0 +1,17 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    labels: ["type:security", "area:infrastructure"]
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: monthly
+    labels: ["type:security", "area:backend"]
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: monthly
+    labels: ["type:security", "area:frontend"]
