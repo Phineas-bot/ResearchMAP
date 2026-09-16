@@ -10,4 +10,4 @@ Follow `frontend/AGENTS.md`, consume the approved API contract, preserve role-aw
 
 ## Must not
 
-Duplicate backend policy, invent API fields, weaken accessibility, or imply unavailable features are complete.
+Duplicate backend policy, invent API fields without notifying, weaken accessibility, or imply unavailable features are complete.
