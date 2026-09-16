@@ -1,0 +1,72 @@
+name: Feature
+description: A bounded product capability derived from the approved specification
+title: "[Feature] "
+labels: ["type:feature"]
+body:
+  - type: input
+    id: issue_id
+    attributes:
+      label: Issue ID
+      placeholder: RM-000
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and goal
+      description: State the user problem and measurable outcome.
+    validations:
+      required: true
+  - type: textarea
+    id: story
+    attributes:
+      label: User story or workflow
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: Specification and ADR references
+      description: Link exact baseline sections and accepted decisions.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Affected modules and requirements
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: "- [ ] Given ... when ... then ..."
+    validations:
+      required: true
+  - type: textarea
+    id: non_goals
+    attributes:
+      label: Non-goals
+    validations:
+      required: true
+  - type: textarea
+    id: impacts
+    attributes:
+      label: Data, API, UI, security, and migration impact
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Required tests and validation commands
+    validations:
+      required: true
+  - type: checkboxes
+    id: ready
+    attributes:
+      label: Ready check
+      options:
+        - label: The issue meets the repository Definition of Ready.
+          required: true
+        - label: Unresolved human or architecture decisions are identified.
+          required: true

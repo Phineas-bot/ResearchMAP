@@ -1,0 +1,50 @@
+name: Dependency security
+
+on:
+  pull_request:
+    paths: ["backend/**", "frontend/**", ".github/workflows/security.yml"]
+  push:
+    branches: [main]
+    paths: ["backend/**", "frontend/**", ".github/workflows/security.yml"]
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  backend-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Audit backend dependencies when scaffolded
+        shell: bash
+        run: |
+          if test -f backend/pyproject.toml && test -f backend/uv.lock; then
+            python -m pip install uv
+            uv export --project backend --frozen --no-dev --output-file /tmp/researchmap-requirements.txt
+            uvx pip-audit -r /tmp/researchmap-requirements.txt
+          else
+            echo "Backend dependency manifest is not scaffolded yet."
+          fi
+  frontend-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Audit frontend dependencies when scaffolded
+        shell: bash
+        run: |
+          if test -f frontend/package.json && test -f frontend/pnpm-lock.yaml; then
+            corepack enable
+            cd frontend
+            pnpm install --frozen-lockfile
+            pnpm audit --prod
+          else
+            echo "Frontend dependency manifest is not scaffolded yet."
+          fi

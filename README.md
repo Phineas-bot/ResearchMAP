@@ -1,8 +1,18 @@
 # ResearchMAP
 
-ResearchMAP is an institutional research lifecycle, quality-assurance, discovery and publication platform. It supports BSc projects, Master's theses, faculty research and their governed outputs from proposal through supervision, versioned submission, review, archive and controlled public publication.
+ResearchMAP is an institutional research lifecycle, quality-assurance, discovery and controlled-publication platform. It supports BSc projects, Master's theses, faculty research and their governed outputs from proposal through supervision, versioned submission, review, archive and optional public publication.
 
-> **Repository status:** architecture and planning baseline for V1. The documents describe the intended system; they are not evidence that every capability is already implemented.
+This repository contains the revised V1 design baseline and the engineering governance required for agent-assisted development. Specifications describe intended behaviour; they do not prove that a feature is implemented.
+
+## Start here
+
+- [Documentation map](docs/README.md)
+- [Source-of-truth policy](docs/governance/source-of-truth.md)
+- [Revised V1 scope](docs/product/v1-scope.md)
+- [System architecture](docs/architecture/system-architecture.md)
+- [Development workflow](docs/development/workflow.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
 
 ## Architectural identity
 
@@ -14,64 +24,34 @@ flowchart TB
     K --> P[Controlled publication]
 ```
 
-ResearchMAP is built around `ResearchWork`, the canonical record for a governed research activity. PostgreSQL is authoritative; pgvector and Neo4j are rebuildable semantic and graph projections. AI and external services provide evidence and assistance, while authorized people make academic decisions.
+The canonical domain record is `ResearchWork`. PostgreSQL owns authoritative state; pgvector and Neo4j are rebuildable projections. Compliance, similarity and AI evidence support human academic review but cannot make institutional decisions.
 
-## V1 capabilities
+## Locked architecture
 
-- Research proposals and configurable workflows
-- BSc, Master's and faculty research records
-- Supervision, review and faculty oversight
-- Immutable, versioned report and thesis submissions
-- Standards-compliance checks and internal similarity analysis
-- Semantic search, metadata extraction and a Neo4j knowledge graph
-- Research Coverage Explorer, recognition and collaboration requests
-- Research outputs, publication approval, embargo and a public portal
-- Provider-independent AI assistance with provenance
-- In-app notifications, audit history and resource-level authorization
-- GitHub metadata integration for software outputs
-- Docker Compose development and demonstration environment
+- FastAPI modular monolith with explicit domain modules.
+- React and TypeScript institutional application and public portal.
+- PostgreSQL as the authoritative datastore.
+- pgvector for versioned semantic retrieval.
+- Neo4j as a mandatory, rebuildable knowledge-graph projection.
+- Immutable `SubmissionVersion` records for governed documents.
+- Provider-independent AI and integration gateways.
+- Approved `PublicationRecord` projection as the only public-data boundary.
+- Local/open-source core intelligence; paid providers are optional.
+- Docker Compose as the reproducible local service environment.
 
-## Architecture at a glance
+## Repository layout
 
-```mermaid
-flowchart TB
-    UI[React institutional UI and public portal] --> API[FastAPI modular monolith]
-    API --> W[Background worker]
-    API --> PG[(PostgreSQL and pgvector)]
-    API --> N[(Neo4j projection)]
-    API --> S[(Document storage)]
-    API --> I[Integration layer]
-    W --> PG
-    W --> N
-    W --> S
-    I --> E[GitHub, Crossref, ORCID, LLM and optional integrity providers]
+```text
+.agents/             Agent role contracts and task templates
+.github/             Issue, pull-request, dependency and CI policy
+backend/             FastAPI application introduced through delivery increments
+frontend/            React application introduced through delivery increments
+infrastructure/      Local and deployment infrastructure
+docs/baseline/       Revised approved V1 design documents
+docs/                Canonical indexes, decisions and engineering guides
+scripts/             Repository validation and development utilities
 ```
 
-## Documentation map
+## Current phase
 
-| Document | Purpose |
-|---|---|
-| [Product and Requirements Specification](A_Product_and_Requirements_Specification_Revised_V1.md) | Product scope, actors, requirements and V1 boundaries |
-| [Domain and Data Design](B_Domain_and_Data_Design_Revised_V1.md) | Domain language, aggregates, lifecycle and data rules |
-| [Intelligence Design](C_Intelligence_Design_Revised_V1.md) | Search, similarity, extraction, AI and evaluation design |
-| [Technical Architecture](D_Technical_Architecture_Revised_V1.md) | Runtime components, modules, storage and deployment |
-| [System Use-Case Model](01_System_Use_Case_Model_Revised_V1.md) | Actors, permissions and critical user interactions |
-| [ERD and Database Schema](02_ERD_and_Database_Schema_Revised_V1.md) | Logical relational schema, constraints and projections |
-| [REST API Contract](03_REST_API_Contract_Revised_V1.md) | Resource-oriented V1 HTTP contract |
-| [UI/UX Screen Map](04_UI_UX_Screen_Map_Revised_V1.md) | Researcher, governance and public experiences |
-| [Implementation Backlog](05_Implementation_Backlog_and_Sprint_Plan_Revised_V1.md) | Dependency-ordered delivery plan and acceptance gates |
-| [Final-Year Project Pitch](ResearchMap_Final_Year_Project_Pitch_Revised_V1.md) | Concise academic and stakeholder summary |
-
-## Non-negotiable design rules
-
-1. PostgreSQL is the source of truth.
-2. Submitted document versions are immutable.
-3. Authorization is enforced before search, graph traversal and file access.
-4. Compliance, similarity, AI-risk evidence and human decisions remain separate.
-5. AI-derived data records its provider, model, policy version and source evidence.
-6. Only approved `PublicationRecord` projections are exposed publicly.
-7. External providers are replaceable adapters and cannot be critical to basic platform operation.
-
-## Explicitly outside V1
-
-Full journal management, DOI registration, universal web plagiarism crawling, automatic grading or misconduct decisions, real-time collaborative editing, complex BPM tooling, microservices and event-streaming infrastructure are outside the V1 boundary.
+The repository is in engineering-foundation setup. Do not claim product functionality until executable code and its required tests are merged.

@@ -1,0 +1,40 @@
+name: Bug
+description: Reproducible behavior that conflicts with the approved specification
+title: "[Bug] "
+labels: ["type:bug"]
+body:
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior and source reference
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction steps
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment and version
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized logs or evidence
+      description: Remove secrets, tokens, document content, and personal data.
+  - type: textarea
+    id: scope
+    attributes:
+      label: Suspected modules, security impact, and regression test
+    validations:
+      required: true
