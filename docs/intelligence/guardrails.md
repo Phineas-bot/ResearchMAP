@@ -1,6 +1,6 @@
 # Intelligence guardrails
 
-ResearchMap uses intelligence to improve discovery and provide evidence, not to automate academic authority.
+ResearchMAP uses intelligence to improve discovery, extraction, compliance support and review evidence, not to automate academic authority.
 
 ## Required properties
 
@@ -9,12 +9,14 @@ ResearchMap uses intelligence to improve discovery and provide evidence, not to 
 - Scores are calibrated and evaluated on a documented institutional test set before thresholds become workflow signals.
 - Low confidence, extraction failure, unavailable models, and missing data are represented explicitly.
 - Metadata extraction remains a draft until a permitted human validates it.
-- Lecturer relevance is advisory and explains contributing supervision/research evidence.
-- Search and graph results respect the same visibility rules as direct project access.
+- Related-work and supervisor relevance are advisory and explain contributing evidence.
+- Compliance, similarity and AI-authorship risk remain separate reports.
+- Search and graph results respect the same visibility rules as direct ResearchWork access.
+- AI requests pass through the provider-independent AI Gateway and retain provider/model/policy provenance.
 
 ## Forbidden conclusions
 
-No model output may by itself label work plagiarized, duplicate, novel, high quality, approved, rejected, recognized, or assigned to a supervisor.
+No model output may by itself label work plagiarized, AI-authored, duplicate, novel, high quality, approved, rejected, recognized, publishable or assigned to a supervisor.
 
 ## Reproducibility
 

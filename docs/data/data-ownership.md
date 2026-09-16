@@ -6,7 +6,7 @@ PostgreSQL is authoritative for all institutional and workflow records, includin
 
 ## pgvector
 
-Vectors live beside authoritative project/proposal references but are derived artifacts. Store model identity, model revision, dimensions, normalization, preprocessing version, source checksum/version, and generation status. Re-embedding must be resumable and must not erase the previous searchable generation before the replacement is valid.
+Vectors live beside authoritative ResearchWork, proposal and SubmissionVersion references but are derived artifacts. Store model identity, model revision, dimensions, normalization, preprocessing/chunking version, source checksum/version, visibility metadata and generation status. Re-embedding must be resumable and must not erase the previous searchable generation before the replacement is valid.
 
 ## Neo4j
 
@@ -14,4 +14,4 @@ Neo4j contains a projection for graph exploration and lineage. Every projected e
 
 ## Documents and external metadata
 
-The database owns metadata and access policy. Binary files are stored through a storage adapter. Extracted text and GitHub metadata are untrusted, versioned derived data. Automatic extraction creates suggestions requiring the validation rules in the intelligence baseline.
+The database owns metadata, workflow and access policy. Binary files are stored through a storage adapter; accepted SubmissionVersions are immutable. Extracted text, AI output, provider evidence and GitHub metadata are untrusted, versioned derived data. Automatic extraction creates suggestions requiring the validation rules in the intelligence baseline. Public services read only approved PublicationRecord projections.

@@ -1,40 +1,54 @@
-# ResearchMap
+# ResearchMAP
 
-ResearchMap is an intelligent university research knowledge and collaboration platform. It turns student projects into durable institutional knowledge that later cohorts can discover, compare, extend, and reuse.
+ResearchMAP is an institutional research lifecycle, quality-assurance, discovery and controlled-publication platform. It supports BSc projects, Master's theses, faculty research and their governed outputs from proposal through supervision, versioned submission, review, archive and optional public publication.
 
-This repository currently contains the approved V1 design baseline and the engineering governance needed for agent-assisted development. Product implementation begins in Sprint 0; the presence of a specification does not imply that its feature has been implemented.
+This repository contains the revised V1 design baseline and the engineering governance required for agent-assisted development. Specifications describe intended behaviour; they do not prove that a feature is implemented.
 
 ## Start here
 
 - [Documentation map](docs/README.md)
 - [Source-of-truth policy](docs/governance/source-of-truth.md)
-- [V1 scope](docs/product/v1-scope.md)
+- [Revised V1 scope](docs/product/v1-scope.md)
 - [System architecture](docs/architecture/system-architecture.md)
 - [Development workflow](docs/development/workflow.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 
+## Architectural identity
+
+```mermaid
+flowchart TB
+    L[Research lifecycle] --> K[Institutional research knowledge]
+    Q[Quality and integrity] --> K
+    K --> D[Discovery and analytics]
+    K --> P[Controlled publication]
+```
+
+The canonical domain record is `ResearchWork`. PostgreSQL owns authoritative state; pgvector and Neo4j are rebuildable projections. Compliance, similarity and AI evidence support human academic review but cannot make institutional decisions.
+
 ## Locked architecture
 
 - FastAPI modular monolith with explicit domain modules.
-- React and TypeScript web client.
-- PostgreSQL is the authoritative datastore.
-- pgvector is the semantic retrieval index beside institutional data.
-- Neo4j is a rebuildable graph projection, never a second source of truth.
-- Local/open-source intelligence is the default; paid AI services are not required.
-- AI output is advisory and explainable. Humans approve academic decisions.
-- Docker Compose provides the reproducible local service environment.
+- React and TypeScript institutional application and public portal.
+- PostgreSQL as the authoritative datastore.
+- pgvector for versioned semantic retrieval.
+- Neo4j as a mandatory, rebuildable knowledge-graph projection.
+- Immutable `SubmissionVersion` records for governed documents.
+- Provider-independent AI and integration gateways.
+- Approved `PublicationRecord` projection as the only public-data boundary.
+- Local/open-source core intelligence; paid providers are optional.
+- Docker Compose as the reproducible local service environment.
 
 ## Repository layout
 
 ```text
 .agents/             Agent role contracts and task templates
-.github/             Issue, pull-request, dependency, and CI policy
-backend/             FastAPI application (introduced through Sprint 0)
-frontend/            React application (introduced through Sprint 0)
+.github/             Issue, pull-request, dependency and CI policy
+backend/             FastAPI application introduced through delivery increments
+frontend/            React application introduced through delivery increments
 infrastructure/      Local and deployment infrastructure
-docs/baseline/       Preserved approved V1 design documents
-docs/                Canonical indexes, decisions, and engineering guides
+docs/baseline/       Revised approved V1 design documents
+docs/                Canonical indexes, decisions and engineering guides
 scripts/             Repository validation and development utilities
 ```
 

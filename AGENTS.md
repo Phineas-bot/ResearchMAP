@@ -4,7 +4,7 @@ These instructions apply to the entire repository. A more deeply nested `AGENTS.
 
 ## Mission
 
-Preserve student research as connected institutional knowledge and make it useful for discovery, proposal differentiation, supervision, continuation, collaboration, and institutional analysis.
+Manage BSc, Master's and faculty research as governed institutional knowledge across proposal, supervision, versioned submission, review, archive, discovery, collaboration and controlled publication.
 
 ## Read before changing anything
 
@@ -20,11 +20,16 @@ If these sources conflict, stop and surface the conflict. Do not silently pick a
 ## Non-negotiable architecture
 
 - Build a modular monolith. A module owns its domain model, service logic, persistence interface, API surface, and tests.
-- PostgreSQL is the source of truth for users, projects, proposals, permissions, relationships, files, notifications, and audit data.
+- `ResearchWork` is the canonical aggregate for BSc projects, Master's theses and faculty research.
+- PostgreSQL is the source of truth for users, ResearchWorks, proposals, workflows, submissions, reviews, publication, permissions, relationships, notifications, and audit data.
 - pgvector stores versioned semantic embeddings and supports semantic retrieval.
 - Neo4j is an eventually consistent, rebuildable projection. No user-visible write may exist only in Neo4j.
 - Domain events may trigger projections and notifications; they do not bypass domain authorization.
-- AI and similarity outputs are advisory. They cannot reject proposals, approve projects, allocate supervisors, or publish extracted metadata without the required human decision.
+- Submitted `SubmissionVersion` records are immutable; corrections create new versions.
+- Compliance, similarity, AI-risk evidence and academic review remain separate records.
+- AI and similarity outputs are advisory. They cannot reject proposals, approve ResearchWorks, allocate supervisors, determine misconduct, or publish outputs without the required human decision.
+- Public access is available only through an approved `PublicationRecord` projection.
+- External providers are replaceable adapters and cannot be required for unrelated core workflows.
 - The core system must run without a paid AI API.
 - Development services must be reproducible with Docker Compose.
 

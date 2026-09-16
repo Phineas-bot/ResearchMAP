@@ -1,14 +1,16 @@
 # Product overview
 
-ResearchMap is ICT University's institutional memory for student innovation. It connects project records, reports, people, research areas, technologies, repositories, proposals, relationships, and outcomes so each completed project improves the knowledge available to future cohorts.
+ResearchMAP is ICT University's institutional research lifecycle and knowledge platform. It connects proposals, BSc/Master's/faculty ResearchWorks, people, workflows, immutable submissions, reviews, research areas, technologies, outputs, repositories and publication records so approved work becomes reusable institutional knowledge.
 
-The main research question is whether a semantic knowledge-graph platform can improve discovery, continuity, originality, reuse, and supervision matching compared with a conventional repository and keyword-only search.
+The main research question is whether a governed lifecycle combined with semantic and knowledge-graph discovery can improve research continuity, differentiation, quality oversight, reuse and controlled dissemination compared with disconnected files and keyword-only repositories.
 
 ## Outcomes
 
-- Students discover related work and evidence for extending or differentiating ideas.
-- Lecturers explore relevant projects and receive evidence-based advisory matching.
-- Administrators preserve records, govern visibility, monitor workflows, and analyze research trends.
-- Future cohorts can trace lineage, repositories, collaboration opportunities, and known limitations.
+- Researchers discover related work and evidence for extending or differentiating ideas.
+- Supervisors and reviewers receive traceable versions, compliance/similarity evidence and review queues.
+- Coordinators and faculty staff monitor workflows, standards, publication requests and research coverage.
+- Research administrators preserve records, provenance, taxonomies and historical imports.
+- Authorized users trace lineage, outputs, repositories, recognition and collaboration opportunities.
+- Public users access only approved PublicationRecords.
 
-Similarity is evidence for academic discussion, not an automatic verdict. Supervisor allocation, proposal approval, project recognition, and publication of extracted metadata remain human decisions.
+Compliance, similarity and AI output are evidence for academic discussion, not automatic verdicts. Proposal approval, supervisor assignment, academic review, recognition and publication remain authorized human decisions.

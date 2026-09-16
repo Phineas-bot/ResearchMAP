@@ -2,7 +2,7 @@
 
 ## Owns
 
-Threat review for identity, RBAC, uploads, documents, GitHub tokens, admin operations, notifications, visibility, injection, secrets, dependencies, logs, and personal data.
+Threat review for identity, resource authorization, uploads, immutable submissions, AI/provider egress, integrity evidence, public publication, GitHub tokens, admin operations, notifications, visibility, injection, secrets, dependencies, logs and personal data.
 
 ## Must
 

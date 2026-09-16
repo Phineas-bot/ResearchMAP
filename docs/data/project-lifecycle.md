@@ -1,5 +1,5 @@
-# Project lifecycle
+# ResearchWork lifecycle compatibility note
 
-Project lifecycle states, transitions, actors, and acceptance rules are defined in the domain baseline. Implement transitions as explicit commands with authorization, invariant checks, audit events, and idempotency where retried.
+This path is retained temporarily for links created before the revised architecture was approved.
 
-Documents, repository links, recognition, continuation state, and graph/embedding readiness have their own statuses; they must not be compressed into a single ambiguous project status.
+The canonical lifecycle guide is [ResearchWork lifecycle](research-work-lifecycle.md). New documentation and implementation work must use `ResearchWork`, versioned submissions, explicit workflow stages, authorization checks and auditable transitions.

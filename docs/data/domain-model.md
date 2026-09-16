@@ -1,5 +1,5 @@
 # Domain model map
 
-Core concepts include User, Student, Lecturer, Administrator, Department, Academic Year, Project, Proposal, Participant, Research Area, Technology, Document, Repository, Project Relationship, Recognition, Collaboration Request, Notification, and Audit Event.
+Core concepts include User, ResearcherProfile, Faculty, Department, ResearchProposal, ResearchWork, ResearchParticipant, SupervisionAssignment, WorkflowTemplate/Instance, ResearchOutput, Submission, immutable SubmissionVersion, StandardProfile, ComplianceReport, SimilarityReport, AIAnalysisReport, AcademicReview, PublicationRecord, ResearchArea, Technology, RepositoryLink, ResearchRelationship, Recognition, CollaborationRequest, Notification and AuditEvent.
 
-The domain/data baseline owns attributes, cardinalities, invariants, and lifecycle rules. The ERD is a relational realization of that model; ORM classes must not become the domain specification.
+`ResearchWork` is the central aggregate across BSc, Master's and faculty research. Evidence-heavy reports, reviews and publication remain separate aggregates with independent histories. The domain/data baseline owns attributes, cardinalities, invariants and lifecycle rules; ORM classes must not become the domain specification.

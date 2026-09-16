@@ -4,9 +4,14 @@ This is a navigation summary; the baseline remains authoritative.
 
 | Role | Typical capabilities | Prohibited or human-gated actions |
 | --- | --- | --- |
-| Student | Discover projects, prepare proposals, view permitted documents, manage own collaboration requests | Cannot approve proposals, assign supervisors, or bypass visibility |
-| Lecturer | Discover projects, review permitted proposals, explore expertise evidence, supervise within granted scope | Recommendations do not create assignments or academic decisions |
-| Administrator | Manage institutional metadata, imports, role grants, workflow configuration, recognition records | Must not bypass audit, least privilege, or required academic approval |
-| System worker | Extract text, generate embeddings, synchronize graph, dispatch notifications | Cannot acquire broader access than the initiating event or publish unvalidated academic metadata |
+| Researcher | Discover research, prepare proposals, participate in ResearchWorks, upload versions and manage own outputs/requests | Cannot self-approve proposals, reviews, recognition or publication |
+| Supervisor | Guide and review assigned ResearchWorks, request corrections | Cannot access unassigned restricted work or turn scores into academic decisions |
+| Reviewer / Examiner | Review exact authorized submission versions and supporting evidence | Cannot bypass workflow gates or hide decision rationale |
+| Department Coordinator | Review proposals, assign staff and oversee department workflows | Limited to authorized organizational scope |
+| Faculty Administrator / Dean | Govern standards, escalations, final approvals and publication policy | Must preserve audit, evidence separation and least privilege |
+| Research Administrator | Import historical work, validate metadata and curate taxonomies | Cannot make academic decisions unless separately authorized |
+| System administrator | Configure users, roles and providers | Technical administration does not automatically grant academic authority |
+| System worker | Extract text, check compliance, generate embeddings, synchronize graph and dispatch notifications | Cannot acquire broader access or publish/approve authoritative state |
+| Public user | Search approved public research | Cannot traverse internal ResearchWorks, submissions or reviews |
 
 Every endpoint and background operation must check authorization and resource visibility server-side. Graph, search, analytics, and notification outputs must be filtered to the current viewer.

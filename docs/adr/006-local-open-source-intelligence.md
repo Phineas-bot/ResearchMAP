@@ -6,7 +6,7 @@
 
 ## Decision
 
-Use replaceable, locally runnable open-source models for required semantic and extraction capabilities. Paid hosted AI APIs are not a core dependency.
+Use replaceable, locally runnable open-source models for required semantic, extraction and internal-similarity capabilities. Optional cloud LLMs pass through the AI Gateway; paid hosted APIs are not a core dependency.
 
 ## Consequences
 
