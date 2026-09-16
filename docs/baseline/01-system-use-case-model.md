@@ -1,339 +1,206 @@
-**RESEARCHMAP**
-
-**Engineering Artifact 1 of 5**
+# ResearchMAP — System Use-Case Model
+
+**Scope:** Revised V1 architecture baseline
+
+## 1. Purpose and scope
+
+This document defines actor responsibilities, authorization boundaries and the major interactions supported by ResearchMAP. A role grants capabilities; actual access also depends on department/faculty scope, assignment, visibility and workflow state.
+
+## 2. Actor catalogue
+
+| Actor | Description |
+|---|---|
+| Researcher | BSc, Master's or faculty researcher participating in ResearchWorks |
+| Supervisor | Guides and reviews assigned research |
+| Reviewer / Examiner | Evaluates authorized submissions and evidence |
+| Department Coordinator | Reviews proposals, assigns staff and oversees department workflows |
+| Faculty Administrator / Dean | Manages standards, escalations, final approval and publication governance |
+| Research Administrator | Imports historical work, validates metadata and curates research knowledge |
+| System Administrator | Manages users, roles, configuration and providers |
+| Public User | Searches approved public research only |
+| Background Worker | Executes trusted asynchronous processing under system policy |
+
+## 3. Authorization matrix
+
+Legend: **O** own/participating records, **A** assigned records, **S** authorized organizational scope, **P** public projection.
+
+| Capability | Researcher | Supervisor | Reviewer | Coordinator | Faculty Admin | Research Admin | System Admin | Public |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Create proposal | O | O | O | — | — | — | — | — |
+| Review proposal | — | A | A | S | S | — | — | — |
+| View ResearchWork | O | A | A | S | S | S | Config | P |
+| Upload submission | O | — | — | — | — | Import | — | — |
+| Review submission | — | A | A | S | S | — | — | — |
+| Manage workflows/standards | — | — | — | Limited | S | — | Config | — |
+| Approve publication | — | — | — | Policy | S | Policy | — | — |
+| Curate metadata/taxonomies | Own candidate | — | — | S | S | S | Config | — |
+| Browse public portal | Yes | Yes | Yes | Yes | Yes | Yes | Yes | P |
+
+## 4. System use-case view
+
+```mermaid
+flowchart TB
+    R[Researcher] --> P1[Propose and manage research]
+    R --> S1[Upload versioned submissions]
+    SUP[Supervisor or reviewer] --> RV[Review evidence and decide]
+    C[Coordinator or faculty] --> G[Govern workflows, standards and publication]
+    A[Research administrator] --> K[Curate institutional research knowledge]
+    U[Authorized user] --> D[Discover, explore and collaborate]
+    PUB[Public user] --> PP[Browse approved publications]
+    W[Background worker] --> X[Extract, check, index and notify]
+```
+
+## 5. Use-case catalogue
+
+| ID | Use case | Primary actor | V1 |
+|---|---|---|---:|
+| UC-01 | Sign in and access role-aware workspace | Institutional user | Yes |
+| UC-02 | Create and revise proposal | Researcher | Yes |
+| UC-03 | Run/view proposal overlap analysis | Researcher, reviewer | Yes |
+| UC-04 | Review proposal | Supervisor/coordinator | Yes |
+| UC-05 | Create ResearchWork from approval | Coordinator/system | Yes |
+| UC-06 | Assign supervisor/reviewer | Coordinator | Yes |
+| UC-07 | Execute workflow transition | Authorized role | Yes |
+| UC-08 | Create submission and upload version | Researcher | Yes |
+| UC-09 | Process submission version | Background worker | Yes |
+| UC-10 | Review compliance/similarity evidence | Supervisor/reviewer | Yes |
+| UC-11 | Request corrections | Supervisor/reviewer | Yes |
+| UC-12 | Approve final submission | Authorized reviewer | Yes |
+| UC-13 | Manage research outputs | Researcher/admin | Yes |
+| UC-14 | Search authorized research | Institutional user | Yes |
+| UC-15 | Explore knowledge graph and lineage | Institutional user | Yes |
+| UC-16 | Explore research coverage | Governance user | Yes |
+| UC-17 | Request/respond to collaboration | Researcher/owner | Yes |
+| UC-18 | Grant research recognition | Authorized staff | Yes |
+| UC-19 | Link/synchronize GitHub repository | Output owner/admin | Yes |
+| UC-20 | Receive workflow notification | Institutional user | Yes |
+| UC-21 | Import and validate historical research | Research admin | Yes |
+| UC-22 | Configure standards | Faculty/system admin | Yes |
+| UC-23 | Request publication | Researcher/authorized staff | Yes |
+| UC-24 | Approve/reject publication | Authorized faculty staff | Yes |
+| UC-25 | Browse public research | Public user | Yes |
+| UC-26 | Use AI-assisted summary/explanation | Authorized user | Configurable |
+
+## 6. Critical use cases
+
+### UC-03 — Proposal overlap analysis
+
+**Preconditions**
 
-**System Use-Case Model**
+- The proposal has sufficient title/abstract content.
+- The actor may view the proposal.
+- Candidate comparison works pass authorization rules.
 
-Actors, permissions, workflows, trust boundaries and detailed use cases
+**Main flow**
+
+1. Researcher requests analysis or submits a proposal.
+2. System normalizes the current proposal version.
+3. System retrieves related authorized ResearchWorks using metadata and vectors.
+4. System groups overlap evidence by topic, method, technology and context.
+5. System stores model/corpus versions and matched evidence.
+6. Researcher and reviewer receive an explainable report.
 
-Engineering baseline v1.1 (revised V1 scope) \| 23 August 2026
+**Acceptance condition:** the report supports review but contains no automatic proposal decision.
 
-# Contents
+### UC-08/09 — Upload and process a submission version
 
-| **01** | Purpose and scope             |
-|--------|-------------------------------|
-| **02** | Actor catalogue               |
-| **03** | Authorization matrix          |
-| **04** | System use-case diagram       |
-| **05** | Use-case catalogue            |
-| **06** | Detailed critical use cases   |
-| **07** | Trust and approval boundaries |
-| **08** | V1 use-case baseline          |
+**Preconditions**
 
-09 Additional mandatory V1 use cases
+- Actor participates in the ResearchWork.
+- Workflow permits the submission.
+- File meets configured type and size rules.
 
-# 1. Purpose and scope {#purpose-and-scope}
+**Main flow**
 
-This document converts the ResearchMap product specification into a concrete interaction model. It defines who can perform which actions, the boundaries between user assistance and institutional decision-making, and the use cases that the implementation must support.
+1. Researcher selects the Submission and uploads a file.
+2. System validates the file, computes a checksum and stores the original.
+3. System creates an immutable SubmissionVersion.
+4. Worker extracts text/metadata and runs independent compliance, embedding and similarity jobs.
+5. Optional AI analysis runs only under policy.
+6. Reports reference the exact version.
+7. Assigned reviewers are notified.
 
-| **Design principle:** ResearchMap provides evidence and workflow support. Academic approval, grading, supervision assignment and publication decisions remain human-controlled. |
-|----|
+**Alternative flows:** invalid files are rejected before version creation; optional-provider failure is recorded and retried without deleting the version.
 
-# 2. Actor catalogue {#actor-catalogue}
+**Acceptance condition:** the original file and version identity cannot be silently changed.
 
-| **Actor** | **Primary goals** | **Notes** |
-|----|----|----|
-| Student | Discover previous work; submit proposals; understand overlap; maintain own project; request collaboration. | Own-project write access only unless an institutional role grants more. |
-| Lecturer / Supervisor | Discover research; review proposals; validate project metadata; inspect evidence for overlap and supervision relevance. | Supervisor is a lecturer acting in a project-specific role, not a separate identity class. |
-| Department Coordinator | Approve/route proposals; oversee research portfolio; view department analytics; manage project recognition. | High-trust academic role. |
-| Research Administrator | Ingest historical work; correct metadata; manage taxonomy; verify inferred relationships. | Curates institutional research memory. |
-| System Administrator | Manage accounts, roles, configuration and operational audit. | Does not automatically gain access to restricted academic content beyond operational need. |
-| Guest / Public | Browse only records explicitly classified PUBLIC. | Optional public surface in V1; can be disabled institution-wide. |
+### UC-10/11/12 — Review submission evidence
 
-# 3. Authorization matrix {#authorization-matrix}
+**Preconditions**
 
-| **Capability** | **Student** | **Lecturer** | **Coord/Admin** | **Guest** |
-|----|----|----|----|----|
-| Search/browse permitted research | Yes | Yes | Yes | Public only |
-| View restricted departmental records | If permitted | If permitted | Yes by role | No |
-| Submit project proposal | Yes | Optional on behalf | Yes | No |
-| See proposal similarity evidence | Own proposal | Assigned/reviewer | Yes | No |
-| Approve project/proposal | No | If delegated | Yes | No |
-| Edit institutional project metadata | Own draft fields | Supervised/assigned | Yes | No |
-| Validate inferred graph relationships | Suggest | Yes | Yes | No |
-| Ingest historical project batch | No | No | Research Admin | No |
-| View institutional analytics | Personal/basic | Departmental | Full authorized scope | Public aggregate only |
-| Manage users/roles | No | No | System Admin only | No |
+- Reviewer is assigned or authorized by organizational scope.
+- Reports are ready or explicitly marked unavailable.
 
-# 4. System use-case diagram {#system-use-case-diagram}
+**Main flow**
 
-![](media/image2.png){width="6.5in" height="4.317141294838145in"}
+1. Reviewer opens the exact submission version.
+2. System presents compliance, similarity and optional AI evidence separately.
+3. Reviewer examines matched sources and findings.
+4. Reviewer records feedback and chooses approve, correct or escalate.
+5. System validates the transition, writes review/history and emits events.
+6. Researcher receives a notification.
 
-*Figure 1. Primary ResearchMap actors and system-level use cases.*
+**Acceptance condition:** only the authorized human decision changes academic workflow state.
 
-# 5. Use-case catalogue {#use-case-catalogue}
+### UC-14/15 — Authorized discovery and lineage
 
-| **ID** | **Use case** | **Primary actor(s)** | **Priority** |
-|----|----|----|----|
-| UC-01 | Authenticate and establish role context | All registered | MUST |
-| UC-02 | Search and filter research catalogue | Student, Lecturer, Admin | MUST |
-| UC-03 | Perform semantic research discovery | Student, Lecturer, Admin | MUST |
-| UC-04 | View project detail, evidence and lineage | Authorized users | MUST |
-| UC-05 | Submit / edit project proposal | Student | MUST |
-| UC-06 | Run proposal overlap analysis | Student, Lecturer | MUST |
-| UC-07 | Review and decide on proposal | Lecturer, Coordinator | MUST |
-| UC-08 | Ingest historical project | Research Admin | MUST |
-| UC-09 | Validate extracted metadata | Research Admin, Lecturer | MUST |
-| UC-10 | Create/verify project relationship | Lecturer, Admin | MUST |
-| UC-11 | View research graph and lineage | Authorized users | MUST |
-| UC-12 | Find relevant lecturer evidence | Student, Lecturer | MUST |
-| UC-13 | Link repository and continuation status | Project owner/admin | MUST |
-| UC-14 | Request project collaboration | Student | MUST |
-| UC-15 | View research trends and recognition | Lecturer, Coordinator | MUST |
-| UC-16 | Manage taxonomy and data quality | Research Admin | MUST |
-| UC-17 | Manage users and roles | System Admin | MUST |
-| UC-18 | Export audit/history evidence | Coordinator/Admin | COULD |
-| **UC-19** | Synchronize GitHub repository metadata | Project owner/Admin/System | MUST |
-| **UC-20** | Manage and receive notifications | All authenticated users | MUST |
-| **UC-21** | Manage notification preferences | Authenticated user | MUST |
-| **UC-22** | Explore research coverage | Lecturer/Coordinator/Research Admin | MUST |
-| **UC-23** | Record/view project recognition | Coordinator/Authorized Lecturer/Student view | MUST |
+**Preconditions:** user is authenticated for internal discovery; public users use the public portal.
 
-# 6. Detailed critical use cases {#detailed-critical-use-cases}
+**Main flow**
 
-## UC-03 - Semantic research discovery
+1. User enters a query and optional filters.
+2. System builds an authorization scope.
+3. Metadata, vector and graph retrieval run within that scope.
+4. System ranks results and explains matching evidence.
+5. User opens a permitted detail or lineage view.
 
-**Primary actor:** Student / Lecturer
+**Acceptance condition:** restricted works never leak through counts, snippets, graph nodes or files.
 
-### Preconditions
+### UC-23/24/25 — Controlled publication
 
-- User is authenticated or public browsing is enabled.
+**Preconditions**
 
-- User has access to at least one project visibility scope.
+- ResearchWork is eligible under policy.
+- A ResearchOutput is selected.
+- Requester and approver are authorized.
 
-### Main flow
+**Main flow**
 
-1\. Enter a natural-language query or topic.
+1. Requester selects public metadata, full-text choice and optional embargo.
+2. Authorized staff reviews rights, quality and visibility.
+3. Approver accepts or rejects with rationale.
+4. On approval, system creates a PublicationRecord projection.
+5. Public portal exposes only approved fields/files.
+6. Embargo expiry or withdrawal is audited.
 
-2\. System normalizes query and produces a semantic representation.
+**Acceptance condition:** no internal submission, review or integrity report is directly exposed.
 
-3\. System retrieves candidate projects using vector similarity and metadata filters.
+### UC-21 — Historical import and validation
 
-4\. System re-ranks using hybrid evidence such as title, abstract, research area and keywords.
+1. Research administrator uploads an authorized batch and source manifest.
+2. System stages files and candidate metadata.
+3. Administrator resolves duplicates, people, taxonomies and document purpose.
+4. System creates authoritative records only after validation.
+5. Graph/vector projections are generated after commit.
 
-5\. System returns ranked projects with visible reasons/overlap signals.
+**Acceptance condition:** original identifiers and provenance remain traceable.
 
-6\. User opens a project or refines filters.
+## 7. Trust and approval boundaries
 
-### Alternative / exception flows {#alternative-exception-flows}
+- Public and institutional access are separate paths.
+- Researchers cannot self-approve proposals, final reviews, recognition or publication.
+- Similarity and AI evidence cannot make academic decisions.
+- Background workers derive evidence but cannot bypass workflow authorization.
+- External providers cannot become the source of truth for institutional state.
+- System administrators configure the platform but do not automatically gain academic decision authority.
 
-- No results: offer broader related areas/keywords without fabricating records.
+## 8. V1 use-case baseline
 
-- Restricted result: hide content not permitted to the current actor.
+V1 is accepted when a demonstration can complete these connected journeys:
 
-### Acceptance condition
-
-Relevant project discovery is traceable to actual indexed records; response should be usable within about two seconds on the target departmental dataset.
-
-## UC-06 - Proposal overlap analysis
-
-**Primary actor:** Student
-
-### Preconditions
-
-- Student owns a draft proposal with title and abstract.
-
-### Main flow
-
-1\. Student requests overlap analysis.
-
-2\. System embeds proposal text and retrieves related historical projects.
-
-3\. Hybrid similarity score is calculated per candidate.
-
-4\. System categorizes each match (related, strongly related, potential major overlap, near-duplicate candidate).
-
-5\. System displays evidence, previous project details, lineage and available future-work notes.
-
-6\. Student may revise proposal and rerun analysis.
-
-### Alternative / exception flows {#alternative-exception-flows-1}
-
-- Low confidence: mark evidence as uncertain rather than forcing a category.
-
-- Student cannot use the score as automatic approval or rejection.
-
-### Acceptance condition
-
-At least the top related projects, category, score components and evidence must be visible; analysis result is versioned with the proposal revision.
-
-## UC-08/09 - Historical project ingestion and validation
-
-**Primary actor:** Research Administrator
-
-### Preconditions
-
-- Administrator has ingestion permission.
-
-- Source file passes file-type and size validation.
-
-### Main flow
-
-1\. Upload PDF/DOCX/CSV entry.
-
-2\. System stores original file and checksum.
-
-3\. Text/metadata extraction runs as a background job.
-
-4\. Suggested fields and confidence/provenance are shown.
-
-5\. Administrator corrects or confirms title, abstract, authors, supervisor, year, areas and technologies.
-
-6\. System commits authoritative relational record.
-
-7\. Embedding and graph projections are generated from approved data.
-
-### Alternative / exception flows {#alternative-exception-flows-2}
-
-- OCR required: job enters OCR step.
-
-- Potential duplicate: show warning and existing candidate before approval.
-
-- Extraction failure: retain source and allow manual entry.
-
-### Acceptance condition
-
-No automatically extracted field becomes authoritative without explicit validation when confidence or source policy requires review.
-
-## UC-11 - Explore research lineage
-
-**Primary actor:** Student / Lecturer / Admin
-
-### Preconditions
-
-- At least one project has graph relationships or inferred related edges.
-
-### Main flow
-
-1\. Open Graph/Lineage view.
-
-2\. System loads only authorized nodes/edges.
-
-3\. User expands Project, ResearchArea, Technology and Lecturer nodes.
-
-4\. Verified EXTENDS / INSPIRED_BY edges are visually distinguished from inferred RELATED_TO edges.
-
-5\. User navigates from a graph node to the canonical project page.
-
-### Alternative / exception flows {#alternative-exception-flows-3}
-
-- Large graph: constrain by depth/type/time filter.
-
-- Derived graph unavailable: offer project-list fallback and schedule rebuild.
-
-### Acceptance condition
-
-Graph is functional for discovery and lineage traversal, not decorative; all displayed nodes resolve to canonical database records.
-
-## UC-07 - Review proposal
-
-**Primary actor:** Lecturer / Coordinator
-
-### Preconditions
-
-- Reviewer has permission or assignment to the proposal.
-
-### Main flow
-
-1\. Open proposal.
-
-2\. Inspect student text, similarity evidence and related project history.
-
-3\. Add review note and choose action: request revision, approve for next stage, or reject according to institution policy.
-
-4\. Decision, rationale and actor are written to audit history.
-
-### Alternative / exception flows {#alternative-exception-flows-4}
-
-- Reviewer may override similarity concerns with written rationale.
-
-### Acceptance condition
-
-Every institutional decision is attributable to a human actor and timestamp; ResearchMap never auto-approves or auto-rejects.
-
-# 7. Trust and approval boundaries {#trust-and-approval-boundaries}
-
-| **Boundary** | **System may** | **System must not** |
-|----|----|----|
-| Proposal similarity | Rank related work and explain evidence. | Automatically reject a proposal solely from similarity score. |
-| Supervisor relevance | Show topic alignment based on supervision/research history. | Rank lecturer quality or make final assignment. |
-| Metadata extraction | Suggest fields with provenance/confidence. | Silently overwrite verified institutional records. |
-| Graph inference | Create candidate RELATED_TO edges with confidence. | Represent inferred edges as verified EXTENDS relationships. |
-| Project recognition | Store official evaluation/award evidence. | Equate popularity/likes with academic quality. |
-
-# 8. V1 use-case baseline {#v1-use-case-baseline}
-
-| V1 gate: The first defensible release is complete when UC-01 through UC-11 and UC-17 work end-to-end for one department. Lecturer relevance, collaboration, recognition/coverage, GitHub metadata, automatic extraction and notifications are all V1 blockers. |
-|----|
-
-- MUST: identity/RBAC, project catalogue, document ingestion, semantic search, proposal overlap, validation workflow, graph/lineage, audit.
-
-- MUST: lecturer relevance, research trends, Research Coverage Explorer, Project Recognition, repository links/GitHub metadata and continuation status.
-
-- MUST: collaboration requests and Notification Engine. COULD/future: public portal, advanced exports and natural-language graph questions.
-
-# 9. Additional Mandatory V1 Use Cases {#additional-mandatory-v1-use-cases}
-
-## UC-20 - Receive workflow notification
-
-### Preconditions
-
-User is authenticated and an eligible domain event occurs.
-
-### Main flow
-
-1\. Business action commits successfully to PostgreSQL.
-
-2\. Notification service resolves recipients and user preferences.
-
-3\. Notification is stored with resource type/id and action URL.
-
-4\. Unread counter updates through the real-time channel when connected.
-
-5\. User opens notification and is deep-linked to the relevant proposal/project/request.
-
-### Acceptance condition
-
-Notification is never created for an event that failed to commit; read state persists across sessions.
-
-## UC-19 - Synchronize GitHub repository metadata
-
-### Preconditions
-
-Project has an approved GitHub repository link and integration is configured.
-
-### Main flow
-
-1\. Owner/admin requests sync or scheduled refresh runs.
-
-2\. System calls GitHub REST API within configured rate limits.
-
-3\. Selected metadata is normalized and cached with fetched_at/sync status.
-
-4\. Project view updates repository panel.
-
-5\. If sync fails, existing cached metadata remains and an integration notification is created.
-
-### Acceptance condition
-
-Core project data remains available even if GitHub is unavailable.
-
-## UC-22/23 - Explore coverage and recognition
-
-### Preconditions
-
-Authorized institutional project data exists.
-
-### Main flow
-
-1\. User selects year/department/research-area filters.
-
-2\. System aggregates authoritative project relationships and recognition evidence.
-
-3\. Coverage visualizations show counts/trends with drill-down.
-
-4\. Recognition view lists evidence-backed records without popularity-based quality scoring.
-
-### Acceptance condition
-
-Every aggregate can be traced to underlying project records and permissions are respected.
+1. proposal → overlap evidence → approval → ResearchWork;
+2. ResearchWork → assigned workflow/supervisor → submission version;
+3. processing → compliance/similarity evidence → human correction/approval;
+4. archive → semantic/graph discovery → coverage/lineage;
+5. output → publication request → approved public portal; and
+6. committed events → in-app notifications and rebuildable projections.

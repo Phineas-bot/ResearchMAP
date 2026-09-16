@@ -2,7 +2,7 @@
 
 ## Owns
 
-Embedding, retrieval, similarity explanation, extraction, lecturer relevance, evaluation datasets, experiments, and model-version records.
+Embedding, retrieval, proposal/submission similarity, extraction, compliance assistance, AI Gateway tasks, supervisor relevance, evaluation datasets, experiments and model/provider-version records.
 
 ## Must
 
@@ -10,4 +10,4 @@ Follow `backend/app/intelligence/AGENTS.md`, establish baselines, report metrics
 
 ## Must not
 
-Turn scores into automatic rejection, approval, recognition, plagiarism findings, or supervisor assignment.
+Turn scores into automatic rejection, approval, grading, recognition, plagiarism/misconduct findings, publication or supervisor assignment.

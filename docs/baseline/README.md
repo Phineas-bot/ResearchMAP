@@ -1,6 +1,6 @@
 # Approved V1 design baseline
 
-These documents were supplied before implementation and are preserved as the detailed V1 design baseline. Renaming and relocation did not alter their content.
+These documents define the revised, human-approved V1 design baseline. They were updated to the `ResearchWork`-centred architecture before implementation and relocated here so agents can cite a stable source.
 
 | Document | Primary authority |
 | --- | --- |
@@ -17,4 +17,4 @@ These documents were supplied before implementation and are preserved as the det
 
 ## Change policy
 
-Do not edit a baseline document merely to make current code look compliant. Product clarifications require human approval. Architecture changes require a proposed ADR and human acceptance. Once approved, record the clarification in a dated addendum or a superseding baseline version and update this index.
+Do not edit a baseline document merely to make current code look compliant. Product clarifications require human approval. Architecture changes require a proposed ADR and human acceptance. Once approved, revise or supersede the baseline deliberately and update this index, the canonical guides and affected ADRs together.

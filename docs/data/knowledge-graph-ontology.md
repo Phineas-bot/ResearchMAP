@@ -1,5 +1,5 @@
 # Knowledge graph ontology
 
-The graph projects permitted institutional entities such as Project, ResearchArea, Technology, Student, Lecturer, Department, AcademicYear, and Repository. Relationships include supervised-by, created-by/participant, uses, belongs-to-area, extends, related-to, inspired-by, and linked-repository as defined in the baseline.
+The graph projects permitted institutional entities such as ResearchWork, Researcher, ResearchArea, Technology, Department, ResearchOutput, Repository and approved PublicationRecord. Relationships include `CONTRIBUTED_TO`, `SUPERVISED`, `REVIEWED`, `USES`, `BELONGS_TO`, `EXTENDS`, `RELATED_TO`, `INSPIRED_BY`, `PRODUCED`, `PUBLISHED_AS` and `RECEIVED` as defined in the baseline.
 
-Every projected node carries its PostgreSQL identifier and projection version. Relationship direction and meaning are stable contracts. Similarity edges identify method/model/version and are distinguishable from human-validated lineage relationships.
+Every projected node carries its PostgreSQL identifier and projection version. Relationship direction and meaning are stable contracts. Similarity-derived candidate edges identify method/model/version and remain distinguishable from human-validated lineage. Authorization is applied before traversal and graph rendering.

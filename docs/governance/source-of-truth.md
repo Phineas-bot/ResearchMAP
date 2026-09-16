@@ -2,7 +2,7 @@
 
 ## Product truth
 
-The approved baseline in `docs/baseline/` defines V1 behavior. The product specification governs scope and acceptance; domain/data and intelligence specifications govern their respective models; the technical architecture governs component boundaries. Focused artifacts such as the ERD, API contract, and screen map refine those workstreams.
+The revised approved baseline in `docs/baseline/` defines V1 behavior. The product specification governs scope and acceptance; domain/data and intelligence specifications govern their respective models; the technical architecture governs component boundaries. Focused artifacts such as the ERD, API contract, screen map and delivery backlog refine those workstreams.
 
 ## Decision truth
 
@@ -20,4 +20,4 @@ Tests and code show what is currently implemented. They do not silently override
 4. Open an architecture proposal or `needs-human-decision` issue.
 5. Resume after the decision is recorded and linked.
 
-Never resolve ambiguity by weakening authorization, visibility, academic review, auditability, or human-validation requirements.
+Never resolve ambiguity by weakening authorization, visibility, submission immutability, academic review, publication governance, auditability, provenance or human-validation requirements.

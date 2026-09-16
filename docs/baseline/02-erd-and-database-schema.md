@@ -1,453 +1,241 @@
-**RESEARCHMAP**
+# ResearchMAP — ERD and Database Schema
+
+**Scope:** Logical PostgreSQL schema for the revised V1 architecture
+
+## 1. Data architecture principles
+
+1. PostgreSQL is authoritative.
+2. UUID primary keys are used for externally referenced entities.
+3. Academic evidence and decisions are append-only or superseded, not silently overwritten.
+4. Files are stored outside PostgreSQL; the database stores immutable version metadata and checksums.
+5. pgvector and Neo4j are rebuildable projections.
+6. Derived and external values retain provenance and validation state.
+7. Authorization dimensions are available in every retrieval path.
+
+## 2. Core ERD
+
+```mermaid
+erDiagram
+    DEPARTMENT ||--o{ RESEARCHER_PROFILE : contains
+    USER ||--o| RESEARCHER_PROFILE : has
+    USER ||--o{ RESEARCH_PROPOSAL : owns
+    RESEARCH_PROPOSAL ||--o| RESEARCH_WORK : approved_into
+    RESEARCH_WORK ||--o{ RESEARCH_PARTICIPANT : includes
+    USER ||--o{ RESEARCH_PARTICIPANT : participates
+    RESEARCH_WORK ||--o{ SUPERVISION_ASSIGNMENT : has
+    USER ||--o{ SUPERVISION_ASSIGNMENT : assigned
+    WORKFLOW_TEMPLATE ||--o{ WORKFLOW_INSTANCE : instantiates
+    RESEARCH_WORK ||--|| WORKFLOW_INSTANCE : follows
+    RESEARCH_WORK ||--o{ SUBMISSION : requires
+    SUBMISSION ||--o{ SUBMISSION_VERSION : versions
+    SUBMISSION_VERSION ||--o{ COMPLIANCE_REPORT : checked_by
+    SUBMISSION_VERSION ||--o{ SIMILARITY_REPORT : compared_by
+    SUBMISSION_VERSION ||--o{ AI_ANALYSIS_REPORT : analyzed_by
+    SUBMISSION_VERSION ||--o{ ACADEMIC_REVIEW : reviewed_by
+    RESEARCH_WORK ||--o{ RESEARCH_OUTPUT : produces
+    RESEARCH_OUTPUT ||--o{ PUBLICATION_REQUEST : requested_for
+    PUBLICATION_REQUEST ||--o| PUBLICATION_RECORD : creates
+```
 
-**Engineering Artifact 2 of 5**
+## 3. Identity and organization tables
 
-**ERD & Database Schema**
+| Table | Representative fields and constraints |
+|---|---|
+| `faculties` | `id`, unique `code`, `name`, `status`, timestamps |
+| `departments` | `id`, `faculty_id`, unique `(faculty_id, code)`, `name`, `status` |
+| `users` | `id`, unique normalized `email`, `display_name`, `status`, timestamps |
+| `roles` | `id`, unique `code`, `name` |
+| `user_roles` | `user_id`, `role_id`, optional organizational scope, effective dates; unique active assignment |
+| `researcher_profiles` | `user_id`, institutional identifier, department, researcher type, ORCID link, profile visibility |
+
+## 4. Proposal and lifecycle tables
+
+### `research_proposals`
+
+- `id`, `owner_user_id`, `department_id`
+- `research_type`
+- `title`, `status`, `current_version_id`
+- `created_at`, `submitted_at`, `decided_at`
 
-Relational source of truth, keys, constraints, indexes and graph/vector projections
+### `proposal_versions`
 
-Engineering baseline v1.1 (revised V1 scope) \| 23 August 2026
+- `id`, `proposal_id`, `version_number`
+- `title`, `abstract`, `keywords`, `methodology_summary`
+- `created_by`, `created_at`
+- unique `(proposal_id, version_number)`
 
-# Contents
+### `proposal_reviews`
 
-| **01** | Data architecture principles        |
-|--------|-------------------------------------|
-| **02** | Core ERD                            |
-| **03** | Core PostgreSQL tables              |
-| **04** | Supporting/derived tables           |
-| **05** | Key constraints and lifecycle rules |
-| **06** | Indexes and search structures       |
-| **07** | Neo4j graph projection              |
-| **08** | pgvector semantic projection        |
-| **09** | Migration and data quality          |
-| **10** | Mermaid ERD source                  |
+- `id`, `proposal_version_id`, `reviewer_user_id`
+- `decision`, `comments`, `created_at`
+- references the exact version reviewed
 
-11 Additional mandatory V1 tables
+### `research_works`
 
-12 Additional V1 indexes and constraints
+- `id`, optional `proposal_id`
+- `department_id`, `research_type`, `title`, `status`
+- `academic_period`, `visibility`
+- `workflow_instance_id`
+- `created_at`, `completed_at`, `archived_at`
 
-13 Revised V1 data rule
+### Participation and supervision
 
-# 1. Data architecture principles {#data-architecture-principles}
+| Table | Key fields |
+|---|---|
+| `research_participants` | `research_work_id`, `user_id`, `contribution_role`, `start_at`, `end_at` |
+| `supervision_assignments` | `research_work_id`, `user_id`, `assignment_role`, `start_at`, `end_at`, `assigned_by` |
+
+Overlapping active assignments may be restricted by role-specific constraints.
+
+## 5. Workflow tables
+
+| Table | Key fields |
+|---|---|
+| `workflow_templates` | `id`, `name`, `research_type`, `version`, `status`; unique `(research_type, version)` |
+| `workflow_stages` | `id`, `template_id`, `code`, `name`, `sequence`, `responsible_role`; unique stage code/sequence per template |
+| `workflow_transitions` | `id`, `template_id`, `from_stage_id`, `to_stage_id`, `decision_code`, condition configuration |
+| `workflow_instances` | `id`, `research_work_id`, `template_id`, `current_stage_id`, `status`, timestamps |
+| `transition_history` | `id`, `instance_id`, from/to stages, actor, decision, comments, `occurred_at` |
+
+Template versions are immutable once used by an instance.
+
+## 6. Outputs, submissions and files
 
-- PostgreSQL is the authoritative system of record for institutional data.
+### `research_outputs`
 
-- pgvector stores/retrieves semantic vectors derived from approved project/proposal content.
+- `id`, `research_work_id`
+- `output_type`, `title`, `status`
+- optional bibliographic metadata and rights state
 
-- Neo4j is a rebuildable graph projection used for lineage and relationship traversal; it is not the master database.
+### `submissions`
 
-- Documents are stored outside relational rows (local filesystem in development, object storage abstraction later); PostgreSQL stores metadata, checksum and access policy.
+- `id`, `research_work_id`, optional `workflow_stage_id`
+- `submission_type`, `title`, `status`
+- unique business rule per work and requirement
 
-- Machine-inferred facts must preserve origin, confidence and verification state.
+### `submission_versions`
 
-- Visibility rules apply at project/document level so publication scope can differ across resources.
+- `id`, `submission_id`, `version_number`
+- `storage_key`, `original_filename`, `media_type`, `size_bytes`
+- `sha256_checksum`, `uploaded_by`, `uploaded_at`
+- `processing_status`
+- unique `(submission_id, version_number)` and checksum policy
 
-| **Source-of-truth rule:** If PostgreSQL, pgvector and Neo4j disagree, PostgreSQL wins. Derived indexes are rebuilt from authoritative rows. |
-|----|
+### `ingestion_jobs`
 
-# 2. Core ERD {#core-erd}
+- `id`, `submission_version_id`, `processor_type`, `processor_version`
+- `status`, `attempt_count`, timestamps, failure code/detail
+- idempotency uniqueness over version, processor and processor version
 
-![](media/image2.png){width="6.5in" height="4.317141294838145in"}
+### `extracted_fields`
+
+- `id`, `ingestion_job_id`, `field_name`, structured candidate value
+- `source_reference`, optional `confidence`
+- `validation_state`, `verified_by`, `verified_at`
 
-*Figure 1. Core logical ERD. Join tables for areas/technologies are described below.*
+## 7. Standards, integrity and review
 
-# 3. Core PostgreSQL tables {#core-postgresql-tables}
-
-## departments
-
-| **Column** | **Type**     | **Constraint / meaning** |
-|------------|--------------|--------------------------|
-| id         | uuid         | PK                       |
-| code       | varchar(32)  | UNIQUE, NOT NULL         |
-| name       | varchar(160) | NOT NULL                 |
-| is_active  | boolean      | default true             |
-
-## users
-
-| **Column**    | **Type**     | **Constraint / meaning** |
-|---------------|--------------|--------------------------|
-| id            | uuid         | PK                       |
-| email         | citext       | UNIQUE, NOT NULL         |
-| password_hash | text         | NOT NULL for local auth  |
-| display_name  | varchar(160) | NOT NULL                 |
-| status        | varchar(20)  | active/inactive/locked   |
-| created_at    | timestamptz  | NOT NULL                 |
-
-## user_roles
-
-| **Column** | **Type** | **Constraint / meaning** |
-|----|----|----|
-| user_id | uuid | FK users |
-| role | varchar(32) | STUDENT/LECTURER/COORDINATOR/RESEARCH_ADMIN/SYSTEM_ADMIN |
-| scope_department_id | uuid | nullable FK departments |
-| PRIMARY KEY | (user_id, role, scope_department_id) |  |
-
-## student_profiles
-
-| **Column**    | **Type**    | **Constraint / meaning** |
-|---------------|-------------|--------------------------|
-| user_id       | uuid        | PK/FK users              |
-| student_no    | varchar(64) | UNIQUE                   |
-| department_id | uuid        | FK departments           |
-| cohort_year   | smallint    | nullable                 |
-
-## lecturer_profiles
-
-| **Column**    | **Type**    | **Constraint / meaning** |
-|---------------|-------------|--------------------------|
-| user_id       | uuid        | PK/FK users              |
-| staff_no      | varchar(64) | UNIQUE nullable          |
-| department_id | uuid        | FK departments           |
-| bio           | text        | nullable                 |
-
-## academic_years
-
-| **Column** | **Type**    | **Constraint / meaning** |
-|------------|-------------|--------------------------|
-| id         | uuid        | PK                       |
-| label      | varchar(16) | e.g. 2025/2026           |
-| starts_on  | date        | nullable                 |
-| ends_on    | date        | nullable                 |
-
-## projects
-
-| **Column** | **Type** | **Constraint / meaning** |
-|----|----|----|
-| id | uuid | PK |
-| department_id | uuid | FK |
-| academic_year_id | uuid | FK |
-| title | text | NOT NULL |
-| abstract | text | NOT NULL for indexed records |
-| status | varchar(24) | draft/active/completed/archived |
-| visibility | varchar(24) | public/university/department/restricted |
-| continuation_status | varchar(24) | closed/open_to_extension/open_to_collaboration |
-| problem_statement | text | nullable |
-| methodology | text | nullable |
-| limitations | text | nullable |
-| future_work | text | nullable |
-| created_at | timestamptz | NOT NULL |
-| updated_at | timestamptz | NOT NULL |
-
-## project_members
-
-| **Column**  | **Type**             | **Constraint / meaning** |
-|-------------|----------------------|--------------------------|
-| project_id  | uuid                 | FK projects              |
-| user_id     | uuid                 | FK users                 |
-| member_role | varchar(24)          | student/contributor      |
-| PRIMARY KEY | (project_id,user_id) |                          |
-
-## supervisions
-
-| **Column**  | **Type**                 | **Constraint / meaning** |
-|-------------|--------------------------|--------------------------|
-| project_id  | uuid                     | FK projects              |
-| lecturer_id | uuid                     | FK lecturer_profiles     |
-| role        | varchar(24)              | primary/co-supervisor    |
-| PRIMARY KEY | (project_id,lecturer_id) |                          |
-
-## project_documents
-
-| **Column**    | **Type**     | **Constraint / meaning**           |
-|---------------|--------------|------------------------------------|
-| id            | uuid         | PK                                 |
-| project_id    | uuid         | FK projects                        |
-| kind          | varchar(24)  | report/appendix/presentation/other |
-| storage_uri   | text         | NOT NULL                           |
-| original_name | text         | NOT NULL                           |
-| mime_type     | varchar(128) | NOT NULL                           |
-| sha256        | char(64)     | NOT NULL                           |
-| visibility    | varchar(24)  | inherits/explicit                  |
-| uploaded_by   | uuid         | FK users                           |
-| created_at    | timestamptz  | NOT NULL                           |
-
-## repository_links
-
-| **Column** | **Type**    | **Constraint / meaning**  |
-|------------|-------------|---------------------------|
-| id         | uuid        | PK                        |
-| project_id | uuid        | FK projects               |
-| provider   | varchar(24) | github/gitlab/other       |
-| url        | text        | NOT NULL                  |
-| visibility | varchar(24) | public/private/restricted |
-| is_primary | boolean     | default false             |
-
-## research_areas
-
-| **Column**  | **Type** | **Constraint / meaning** |
-|-------------|----------|--------------------------|
-| id          | uuid     | PK                       |
-| name        | citext   | UNIQUE, NOT NULL         |
-| parent_id   | uuid     | self FK nullable         |
-| description | text     | nullable                 |
-
-## technologies
-
-| **Column** | **Type**    | **Constraint / meaning** |
-|------------|-------------|--------------------------|
-| id         | uuid        | PK                       |
-| name       | citext      | UNIQUE, NOT NULL         |
-| category   | varchar(64) | nullable                 |
-
-## project_research_areas
-
-| **Column**       | **Type**                      | **Constraint / meaning** |
-|------------------|-------------------------------|--------------------------|
-| project_id       | uuid                          | FK                       |
-| research_area_id | uuid                          | FK                       |
-| source           | varchar(16)                   | manual/inferred          |
-| confidence       | numeric(4,3)                  | nullable                 |
-| verified         | boolean                       | default false            |
-| PRIMARY KEY      | (project_id,research_area_id) |                          |
-
-## project_technologies
-
-| **Column**    | **Type**                   | **Constraint / meaning** |
-|---------------|----------------------------|--------------------------|
-| project_id    | uuid                       | FK                       |
-| technology_id | uuid                       | FK                       |
-| source        | varchar(16)                | manual/inferred          |
-| confidence    | numeric(4,3)               | nullable                 |
-| verified      | boolean                    | default false            |
-| PRIMARY KEY   | (project_id,technology_id) |                          |
-
-## project_relationships
-
-| **Column** | **Type** | **Constraint / meaning** |
-|----|----|----|
-| id | uuid | PK |
-| source_project_id | uuid | FK projects |
-| target_project_id | uuid | FK projects |
-| relationship_type | varchar(32) | RELATED_TO/EXTENDS/INSPIRED_BY/COLLABORATES_WITH |
-| origin | varchar(16) | manual/inferred/imported |
-| confidence | numeric(4,3) | nullable |
-| verified | boolean | NOT NULL default false |
-| verified_by | uuid | FK users nullable |
-| created_at | timestamptz | NOT NULL |
-
-## proposals
-
-| **Column** | **Type** | **Constraint / meaning** |
-|----|----|----|
-| id | uuid | PK |
-| student_id | uuid | FK student_profiles |
-| department_id | uuid | FK departments |
-| title | text | NOT NULL |
-| abstract | text | NOT NULL |
-| status | varchar(24) | draft/submitted/revision_requested/approved/rejected |
-| revision_no | integer | default 1 |
-| created_at | timestamptz | NOT NULL |
-| updated_at | timestamptz | NOT NULL |
-
-## proposal_matches
-
-| **Column** | **Type** | **Constraint / meaning** |
-|----|----|----|
-| proposal_id | uuid | FK proposals |
-| proposal_revision_no | integer | NOT NULL |
-| project_id | uuid | FK projects |
-| score | numeric(5,4) | 0..1 |
-| category | varchar(32) | related/strong/potential_overlap/near_duplicate |
-| evidence | jsonb | component scores/explanations |
-| created_at | timestamptz | NOT NULL |
-| PRIMARY KEY | (proposal_id,proposal_revision_no,project_id) |  |
-
-# 4. Supporting and derived tables {#supporting-and-derived-tables}
-
-| **Table** | **Purpose** | V1? |
-|----|----|----|
-| project_embeddings | Stores vector for canonical project search document; project_id PK/FK, model_id, embedding vector(n), content_hash, generated_at. | Yes |
-| proposal_embeddings | Vector per proposal revision for overlap analysis. | Yes |
-| ingestion_jobs | Tracks file processing state, errors, OCR requirement and job timestamps. | Yes |
-| extracted_fields | Field-level extraction provenance: job_id, field_name, suggested_value JSONB, confidence, source_page, source_span, verified_by. | Yes |
-| proposal_reviews | Human review decisions, rationale, reviewer, timestamp and prior state. | Yes |
-| project_evaluations | Official evaluation evidence; score + structured criteria JSONB. | Yes |
-| recognitions | Awards/publications/competition/deployment recognition with evidence URI. | Yes |
-| collaboration_requests | Student request to collaborate/extend a project with status and owner response. | Yes |
-| audit_events | Append-oriented trail for high-trust administrative actions. | Yes |
-| outbox_events | Reliable projection events to rebuild/update Neo4j and other derived views. | Yes |
-| **repository_metadata** | Cached GitHub provider metadata: languages, contributors, activity/status, fetched_at and sync state. | Yes |
-| **notification_events** | Immutable domain event facts used to derive notifications and side effects. | Yes |
-| **notifications** | Per-recipient notification with type, deep link, read state and timestamps. | Yes |
-| **notification_preferences** | Per-user/per-type in-app/email preferences. | Yes |
-| **notification_deliveries** | Tracks channel delivery attempts/status for email and future channels. | Yes |
-
-# 5. Key constraints and lifecycle rules {#key-constraints-and-lifecycle-rules}
-
-- A project relationship cannot point a project to itself.
-
-- EXTENDS and INSPIRED_BY are human-verifiable semantic claims; an inferred edge begins verified=false.
-
-- A completed/archived project must retain at least title, abstract, department and academic year; deleting such records should normally be soft/archive, not physical deletion.
-
-- A proposal overlap result is tied to a specific proposal revision. Editing title/abstract increments revision_no and invalidates current match cache.
-
-- A project document checksum prevents accidental duplicate upload and supports integrity verification.
-
-- Visibility of a document may be stricter than the project visibility; authorization uses the stricter effective policy.
-
-- Only validated/approved research records are projected into institution-wide search by default.
-
-# 6. Indexes and search structures {#indexes-and-search-structures}
-
-| **Object** | **Recommended index** | **Reason** |
-|----|----|----|
-| projects | BTREE(department_id, academic_year_id, status) | Common filtering and analytics. |
-| projects | GIN(to_tsvector(\'english\', title \|\| \' \' \|\| abstract)) | Keyword baseline and hybrid retrieval. |
-| project_embeddings | HNSW or IVFFlat on embedding with cosine distance | Semantic nearest-neighbor retrieval. |
-| project_relationships | BTREE(source_project_id), BTREE(target_project_id), BTREE(relationship_type) | Graph projection and lineage traversal. |
-| proposal_matches | BTREE(proposal_id, proposal_revision_no, score DESC) | Fast similarity report. |
-| project_documents | UNIQUE(project_id, sha256) | Duplicate prevention within project. |
-| research_areas / technologies | UNIQUE lower(name) via CITEXT | Taxonomy normalization. |
-| audit_events | BTREE(entity_type, entity_id, occurred_at DESC) | Record history and investigation. |
-
-# 7. Neo4j graph projection {#neo4j-graph-projection}
-
-Nodes: Project, Student, Lecturer, Department, ResearchArea, Technology, AcademicYear\
-Edges: CREATED, SUPERVISED, BELONGS_TO, USES, RELATED_TO, EXTENDS, INSPIRED_BY, PRODUCED_IN\
-\
-Projection rule:\
-PostgreSQL authoritative row/event -\> projection worker -\> upsert Neo4j node/edge keyed by canonical UUID\
-\
-Recovery:\
-TRUNCATE/replace graph projection -\> rebuild all nodes/edges from PostgreSQL
-
-| **Graph consistency:** Graph queries may be eventually consistent by a short interval. Project detail pages should read canonical fields from PostgreSQL, not Neo4j. |
-|----|
-
-# 8. pgvector semantic projection {#pgvector-semantic-projection}
-
-- Canonical project search text should be deterministic: title + abstract + normalized research areas + keywords + optional problem statement.
-
-- Store model_id and content_hash alongside embedding so vectors can be safely regenerated when content or model changes.
-
-- Do not embed restricted content into a shared index unless query-time authorization guarantees it cannot leak through retrieval. For V1, index only records visible to the relevant institutional scope.
-
-# 9. Migration and data quality {#migration-and-data-quality}
-
-1\. Seed departments, academic years, roles and taxonomy.
-
-2\. Import historical project metadata in a staging table.
-
-3\. Attach source documents and compute checksums.
-
-4\. Run extraction and semantic classification.
-
-5\. Human-validate uncertain fields and merge duplicate entities.
-
-6\. Commit canonical project records.
-
-7\. Generate embeddings.
-
-8\. Project approved nodes/edges to Neo4j.
-
-9\. Run reconciliation report: source count, approved count, failed/needs-review count.
-
-# 10. Mermaid ERD source {#mermaid-erd-source}
-
-erDiagram\
-DEPARTMENT \|\|\--o{ PROJECT : contains\
-DEPARTMENT \|\|\--o{ STUDENT_PROFILE : has\
-DEPARTMENT \|\|\--o{ LECTURER_PROFILE : has\
-USER \|\|\--o\| STUDENT_PROFILE : is\
-USER \|\|\--o\| LECTURER_PROFILE : is\
-PROJECT \|\|\--o{ PROJECT_MEMBER : has\
-USER \|\|\--o{ PROJECT_MEMBER : participates\
-PROJECT \|\|\--o{ SUPERVISION : supervised_by\
-LECTURER_PROFILE \|\|\--o{ SUPERVISION : supervises\
-PROJECT \|\|\--o{ PROJECT_DOCUMENT : contains\
-PROJECT \|\|\--o{ REPOSITORY_LINK : links\
-PROJECT \|\|\--o{ PROJECT_RELATIONSHIP : source\
-PROJECT \|\|\--o{ PROJECT_RELATIONSHIP : target\
-STUDENT_PROFILE \|\|\--o{ PROPOSAL : submits\
-PROPOSAL \|\|\--o{ PROPOSAL_MATCH : produces\
-PROJECT \|\|\--o{ PROPOSAL_MATCH : matched_to\
-PROJECT }o\--o{ RESEARCH_AREA : classified_as\
-PROJECT }o\--o{ TECHNOLOGY : uses
-
-# 11. Additional Mandatory V1 Tables {#additional-mandatory-v1-tables}
-
-## repository_metadata
-
-| **Column**         | **Type**     | **Constraint / meaning**          |
-|--------------------|--------------|-----------------------------------|
-| id                 | uuid         | PK                                |
-| repository_link_id | uuid         | FK repository_links UNIQUE        |
-| provider_repo_id   | varchar(128) | Provider identifier               |
-| description        | text         | nullable                          |
-| default_branch     | varchar(128) | nullable                          |
-| languages_json     | jsonb        | normalized language bytes/percent |
-| contributors_count | integer      | \>=0                              |
-| stars              | integer      | \>=0; contextual only             |
-| forks              | integer      | \>=0                              |
-| open_issues        | integer      | \>=0                              |
-| archived           | boolean      | NOT NULL default false            |
-| last_push_at       | timestamptz  | nullable                          |
-| fetched_at         | timestamptz  | NOT NULL                          |
-| sync_status        | varchar(24)  | OK/STALE/FAILED                   |
-
-## collaboration_requests
-
-| **Column**            | **Type**    | **Constraint / meaning**            |
-|-----------------------|-------------|-------------------------------------|
-| id                    | uuid        | PK                                  |
-| project_id            | uuid        | FK projects                         |
-| requester_id          | uuid        | FK users                            |
-| proposed_contribution | text        | NOT NULL                            |
-| skills_text           | text        | nullable                            |
-| message               | text        | nullable                            |
-| status                | varchar(24) | PENDING/ACCEPTED/REJECTED/WITHDRAWN |
-| reviewed_by           | uuid        | FK users nullable                   |
-| reviewed_at           | timestamptz | nullable                            |
-| created_at            | timestamptz | NOT NULL                            |
-
-## notifications
-
-| **Column**        | **Type**     | **Constraint / meaning** |
-|-------------------|--------------|--------------------------|
-| id                | uuid         | PK                       |
-| user_id           | uuid         | FK users                 |
-| event_id          | uuid         | FK notification_events   |
-| notification_type | varchar(64)  | indexed                  |
-| title             | varchar(200) | NOT NULL                 |
-| message           | text         | NOT NULL                 |
-| action_url        | text         | deep link                |
-| is_read           | boolean      | default false            |
-| created_at        | timestamptz  | NOT NULL                 |
-| read_at           | timestamptz  | nullable                 |
-
-## notification_preferences
-
-| **Column**        | **Type**    | **Constraint / meaning** |
-|-------------------|-------------|--------------------------|
-| user_id           | uuid        | FK users                 |
-| notification_type | varchar(64) | composite PK             |
-| in_app_enabled    | boolean     | default true             |
-| email_enabled     | boolean     | default false            |
-| updated_at        | timestamptz | NOT NULL                 |
-
-## notification_deliveries
-
-| **Column**      | **Type**    | **Constraint / meaning** |
-|-----------------|-------------|--------------------------|
-| id              | uuid        | PK                       |
-| notification_id | uuid        | FK notifications         |
-| channel         | varchar(20) | IN_APP/EMAIL             |
-| status          | varchar(20) | PENDING/SENT/FAILED      |
-| attempted_at    | timestamptz | nullable                 |
-| delivered_at    | timestamptz | nullable                 |
-| error           | text        | nullable                 |
-
-# 12. Additional V1 Indexes and Constraints {#additional-v1-indexes-and-constraints}
-
-| **Object** | **Index / constraint** | **Reason** |
-|----|----|----|
-| repository_metadata | UNIQUE(repository_link_id); BTREE(sync_status,fetched_at) | One cache record per link; find stale/failed syncs. |
-| collaboration_requests | BTREE(project_id,status); BTREE(requester_id,created_at DESC) | Project inbox and requester history. |
-| notifications | BTREE(user_id,is_read,created_at DESC) | Fast notification center/unread counter. |
-| notification_preferences | PRIMARY KEY(user_id,notification_type) | One preference row per type. |
-| outbox_events | BTREE(processed_at,created_at) | Reliable dispatch for Neo4j/notifications/integrations. |
-
-# 13. Revised V1 Data Rule {#revised-v1-data-rule}
-
-Neo4j, GitHub metadata caches and notification deliveries are derived/operational data. PostgreSQL remains the source of truth for institutional project state, collaboration state, recognition evidence and notification records. Docker volumes must persist PostgreSQL and Neo4j data during local development.
+| Table | Purpose |
+|---|---|
+| `standard_profiles` | Scope, version, effective dates and status |
+| `standard_rules` | Rule code, type, severity and configuration |
+| `compliance_reports` | Submission version, profile version, status and summary |
+| `compliance_findings` | Rule, outcome, message, source evidence and measured value |
+| `similarity_reports` | Submission version, provider/corpus version, aggregate metrics and status |
+| `similarity_matches` | Source work/chunk, matched spans, score and evidence |
+| `ai_analysis_reports` | Task, provider, model, policy version, output, confidence and provenance |
+| `academic_reviews` | Exact version, reviewer, decision, comments, evidence references and timestamp |
+
+`SimilarityReport`, `AIAnalysisReport` and `AcademicReview` are separate tables by design.
+
+## 8. Publication tables
+
+### `publication_requests`
+
+- `id`, `research_output_id`, `requested_by`, `status`
+- proposed metadata/full-text flags and embargo date
+- decision actor, rationale and timestamps
+
+### `publication_records`
+
+- `id`, `publication_request_id`, `research_output_id`
+- approved public metadata snapshot
+- `metadata_public`, `full_text_public`, `public_storage_key`
+- `embargo_until`, `status`, `published_at`, `withdrawn_at`
+
+Public APIs read these records rather than internal submissions.
+
+## 9. Research knowledge tables
+
+| Table | Key rules |
+|---|---|
+| `research_areas` | Governed hierarchy and unique code |
+| `technologies` | Governed normalized name and aliases |
+| `research_work_areas` | Work, area, source, confidence, validation state |
+| `research_work_technologies` | Work, technology, source, confidence, validation state |
+| `research_relationships` | From/to work, type, source, confidence, validation state; no self-edge |
+| `document_chunks` | Version, ordinal, text hash, source location and visibility metadata |
+| `chunk_embeddings` | Chunk, model/version and vector; unique compatible index version |
+
+## 10. Engagement and integration tables
+
+| Table | Purpose |
+|---|---|
+| `repository_links` | ResearchOutput-to-repository link and provider |
+| `repository_metadata` | Cached attributed metadata, sync state and timestamps |
+| `collaboration_requests` | Requester, ResearchWork, proposed contribution, status and decision history |
+| `recognitions` | Work/output, type, evidence, verifier and grant date |
+| `external_identifiers` | Entity, provider, external ID and source metadata |
+
+## 11. Events, notifications and audit
+
+| Table | Purpose |
+|---|---|
+| `domain_events` | Immutable domain facts with aggregate/version metadata |
+| `outbox_events` | Reliable pending/processed asynchronous work |
+| `notifications` | Recipient-specific in-app message, action URL and read state |
+| `notification_preferences` | User channel/event preferences |
+| `notification_deliveries` | Optional delivery provider, attempts and status |
+| `audit_records` | Actor, action, resource, before/after references and timestamp |
+
+## 12. Indexes and constraints
+
+Minimum V1 indexes include:
+
+- normalized user email and institutional identifier;
+- ResearchWork department, type, status, academic period and visibility;
+- active participant/supervision lookups;
+- workflow current stage and transition history time;
+- submission version uniqueness and checksum;
+- job status and retry schedule;
+- report status and submission-version foreign keys;
+- publication status/embargo/publication time;
+- notifications by recipient, unread state and creation time;
+- GIN/full-text indexes for metadata search; and
+- HNSW or IVFFlat vector index selected from measured corpus size.
+
+Foreign keys use explicit deletion policies. Evidence-bearing rows normally use `RESTRICT` or archival state rather than cascading hard deletion.
+
+## 13. Neo4j projection
+
+```mermaid
+flowchart TB
+    R[Researcher] -->|CONTRIBUTED_TO| W[ResearchWork]
+    R -->|SUPERVISED| W
+    W -->|BELONGS_TO| A[ResearchArea]
+    W -->|USES| T[Technology]
+    W -->|RELATED_TO or EXTENDS| W2[ResearchWork]
+    W -->|PRODUCED| O[ResearchOutput]
+    O -->|PUBLISHED_AS| P[PublicationRecord]
+```
+
+Every projected node carries the authoritative PostgreSQL ID. Projection handlers are idempotent, and a full rebuild must be supported.
+
+## 14. Migration and data quality
+
+- Map legacy `Project` to `ResearchWork(type=BSC_PROJECT)`.
+- Classify each `ProjectDocument` as a ResearchOutput, SubmissionVersion or both by purpose.
+- Preserve original identifiers, checksums and source references.
+- Reconcile duplicate people, taxonomies and repositories in staging.
+- Import one verified departmental batch before wider backfill.
+- Generate graph/vector projections only after authoritative validation.

@@ -22,9 +22,9 @@ See `docs/development/workflow.md` for agent ownership and escalation rules.
 Use Conventional Commits, for example:
 
 ```text
-feat(projects): RM-012 add project creation endpoint
+feat(research-lifecycle): RM-012 add ResearchWork creation endpoint
 fix(auth): RM-041 enforce department visibility
-docs(adr): RM-006 propose document storage decision
+docs(adr): RM-106 propose document storage decision
 ```
 
 Avoid mixed-purpose commits and meaningless messages such as `update` or `fix stuff`.

@@ -13,5 +13,9 @@ ADRs capture durable architecture decisions. Historical decisions already approv
 | [007](007-domain-event-notifications.md) | Accepted | Notifications originate from domain events |
 | [008](008-github-rest-integration.md) | Accepted | GitHub integration uses a server-side REST adapter |
 | [009](009-human-validation-of-ai-output.md) | Accepted | Academic and extracted outputs remain human-gated |
+| [010](010-research-work-central-aggregate.md) | Accepted | ResearchWork is the central institutional aggregate |
+| [011](011-immutable-submission-versions.md) | Accepted | Governed submission versions are immutable |
+| [012](012-controlled-publication-projection.md) | Accepted | Public access uses approved PublicationRecords only |
+| [013](013-provider-independent-integration-gateways.md) | Accepted | External services use replaceable adapters and gateways |
 
 Use [the template](template.md) for future decisions. Never renumber an existing ADR; supersede it with a new one.

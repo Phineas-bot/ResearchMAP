@@ -36,12 +36,12 @@ if ($Missing) {
 
 $BaselineDocuments = Get-ChildItem -LiteralPath (Join-Path $RepositoryRoot 'docs/baseline') -Filter '*.md' -File
 if ($BaselineDocuments.Count -lt 11) {
-    throw "Expected the baseline index plus ten preserved design documents; found $($BaselineDocuments.Count)."
+    throw "Expected the baseline index plus ten revised design documents; found $($BaselineDocuments.Count)."
 }
 
 $AcceptedAdrs = Get-ChildItem -LiteralPath (Join-Path $RepositoryRoot 'docs/adr') -File | Where-Object { $_.Name -match '^\d{3}-.+\.md$' }
-if ($AcceptedAdrs.Count -ne 9) {
-    throw "Expected nine accepted baseline ADRs; found $($AcceptedAdrs.Count)."
+if ($AcceptedAdrs.Count -ne 13) {
+    throw "Expected thirteen accepted architecture ADRs; found $($AcceptedAdrs.Count)."
 }
 
 foreach ($Adr in $AcceptedAdrs) {

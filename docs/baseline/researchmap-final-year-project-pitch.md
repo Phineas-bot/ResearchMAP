@@ -1,70 +1,80 @@
-**RESEARCHMAP**
+# ResearchMAP — Final-Year Project Pitch
 
-An Intelligent ICT University Research Knowledge and Collaboration Platform
+**Proposed BSc Computer Science Final-Year Project**
+**Revision:** ResearchWork-centred V1 architecture baseline
 
-**Proposed BSc Computer Science Final Year Project**
+## 1. Problem and opportunity
 
-**CORE IDEA: Turn student projects from scattered, short-lived records into a living institutional research memory that future cohorts can discover, extend, collaborate on and improve.**
+Institutional research is often fragmented across personal devices, departmental folders, printed reports and disconnected repositories. This makes it difficult to:
 
-# **1\. The Problem and Opportunity**
+- discover prior work before approving a new topic;
+- monitor research progress and submission quality;
+- preserve corrected and approved versions reliably;
+- identify research trends, lineage and collaboration opportunities; and
+- publish selected outputs without exposing internal reviews or sensitive files.
 
-Universities produce valuable student research every year, but much of it becomes fragmented across reports, personal repositories, departmental files and individual supervisors. As a result:
+## 2. Proposed solution
 
-- Students often propose projects that are highly similar to work already completed in previous years.
-- Good projects frequently end at graduation instead of being extended by future students.
-- Students struggle to discover related work, reusable code, research gaps and appropriate lecturers/supervisors.
-- The university lacks a clear longitudinal view of its student innovation, strongest projects, research trends and supervision expertise.
+ResearchMAP is an institutional platform that manages the governed path from research proposal to approved work, archive, discovery and optional public publication. It serves BSc researchers, Master's researchers, faculty researchers, supervisors, reviewers, coordinators, research administrators and public users.
 
-# **2\. Proposed Solution**
+```mermaid
+flowchart TB
+    A[Proposal] --> B[Review]
+    B --> C[Active ResearchWork]
+    C --> D[Versioned submissions]
+    D --> E[Quality and academic review]
+    E --> F[Institutional archive]
+    F --> G[Discovery]
+    F --> H[Approved publication]
+```
 
-ResearchMap will build a **semantic, connected knowledge base of student research**. It will organize projects, reports, research areas, technologies, lecturers, supervision histories, repositories and outcomes, then connect related work through semantic search and a research knowledge graph.
+## 3. Core capabilities
 
-| **FOR STUDENTS**<br><br>Discover similar projects, compare details, identify extensions, find relevant lecturers, access reports/repositories, and collaborate or continue previous work. | **FOR THE UNIVERSITY**<br><br>Track project evolution, identify duplication, map research lineages, understand lecturer expertise, highlight notable work, and monitor innovation trends across academic years. |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+- configurable proposal and research workflows;
+- supervision, review, corrections and faculty oversight;
+- immutable thesis/report submission versions;
+- standards-compliance and internal similarity evidence;
+- automatic metadata extraction and AI-assisted summarization;
+- semantic search with PostgreSQL and pgvector;
+- institutional research knowledge graph with Neo4j;
+- Research Coverage Explorer and research lineage;
+- research recognition and collaboration requests;
+- GitHub enrichment for software outputs;
+- controlled publication, embargo and public discovery; and
+- in-app notifications, audit history and role-aware access.
 
-# **3\. Core Capabilities**
+## 4. What makes ResearchMAP distinctive
 
-- **Semantic project discovery —** find related work even when titles use different wording.
-- **Similarity & duplication intelligence —** flag highly similar proposals and show evidence rather than automatically rejecting them.
-- **Research lineage mapping —** connect projects through relationships such as similar to, extends, derived from, uses technology and supervised by.
-- **Lecturer/supervisor matching —** recommend relevant lecturers using actual supervision history, research areas and previous project outcomes; final allocation remains a university decision.
-- **Continuation & collaboration —** link repositories and indicate projects that are open for extension, maintenance or collaboration.
-- **Institutional research analytics —** track top/notable projects, emerging or neglected research areas, technologies, supervision patterns and innovation trends over time.
+ResearchMAP is not only a repository of completed PDFs. It connects three responsibilities:
 
-# **4\. Example Research Lifecycle**
+| Responsibility | Value |
+|---|---|
+| Research lifecycle | Tracks proposal, supervision, submissions, corrections and approval |
+| Research quality and integrity | Produces explainable evidence for human academic review |
+| Institutional research knowledge | Makes approved work searchable, connected, reusable and selectively public |
 
-| **New idea** | **Discover <br>past work** | **Check <br>similarity** | **Extend / <br>differentiate** | **Develop & <br>collaborate** | **Publish & <br>connect** | **Future cohort <br>builds on it** |
-| ------------ | -------------------------- | ------------------------ | ------------------------------ | ----------------------------- | ------------------------- | ---------------------------------- |
+## 5. Technical feasibility
 
-The aim is to change the culture from **"avoid duplication"** to **"build on what the university already knows."**
+The V1 uses a modular monolith rather than microservices:
 
-# **5\. BSc Scope and Feasibility**
+- React frontend and public portal;
+- FastAPI backend and background worker;
+- PostgreSQL as the authoritative database;
+- pgvector for semantic indexing;
+- Neo4j for graph projection and lineage;
+- local or S3-compatible document storage; and
+- Docker Compose for local development and demonstration.
 
-The first BSc V1 implementation will remain focused on one department and a manageable collection of historical projects, while still delivering the complete approved V1 feature set:
+Core operation does not depend on paid APIs. GitHub, Crossref, ORCID, cloud LLMs and external integrity services are connected through replaceable adapters.
 
-- Project/PDF ingestion and structured metadata extraction.
-- Semantic search and similarity scoring for existing projects and new proposals.
-- Interactive knowledge graph showing projects, research areas, technologies and lecturers.
-- Lecturer/research-area discovery and evidence-based matching.
-- Project history, research-lineage and repository/collaboration links.
-- Basic analytics across academic years, including notable projects and research trends, plus role-aware in-app workflow notifications.
+## 6. Academic safety principle
 
-| **BACKEND**<br><br>Python / FastAPI | **FRONTEND**<br><br>React | **KNOWLEDGE GRAPH**<br><br>Neo4j Community | **SEMANTIC SEARCH**<br><br>SentenceTransformers + pgvector |
-| ----------------------------------- | ------------------------- | ------------------------------------------ | ---------------------------------------------------------- |
+Similarity is not automatically plagiarism, and AI-authorship risk is not proof of misconduct. ResearchMAP presents evidence; authorized supervisors, reviewers and faculty staff make academic decisions.
 
-Supporting tools: PyMuPDF/Tesseract for document extraction; PostgreSQL + pgvector for metadata. The proposed stack is open-source and can be developed locally without paid AI APIs or specialized hardware.
+## 7. V1 boundary
 
-# **6\. Main Research Question**
+The project demonstrates an integrated institutional workflow without attempting to become a journal platform, universal plagiarism crawler, automatic grading system or complex workflow engine.
 
-**Can a semantic knowledge-graph-based platform improve the discovery, continuity, originality, reuse and supervision matching of student research compared with conventional university project repositories and keyword-based search?**
+## 8. Expected value
 
-# **7\. Expected Value to ICT University**
-
-- **Preserve institutional knowledge —** student research remains discoverable and useful after graduation.
-- **Encourage continual innovation —** new cohorts can extend, improve or deliberately differentiate previous work.
-- **Support better project decisions —** students, lecturers and administrators gain evidence about similarity, expertise and prior outcomes.
-- **Build a measurable innovation history —** the university can track its strongest projects, research clusters and evolution over many years.
-
-**LONG-TERM VISION: ResearchMap becomes ICT University's institutional memory for student innovation—where every completed project strengthens the knowledge available to the next cohort.**
-
-**V1 scope revision:** The approved BSc V1 now includes Project Recognition, Research Coverage Explorer, GitHub metadata integration, Collaboration Requests, Automatic Metadata Extraction, mandatory Neo4j, Docker/Docker Compose, and an in-app Notification Engine.
+ResearchMAP should help ICT University preserve research as governed institutional knowledge, reduce avoidable topic duplication, strengthen supervision and quality assurance, reveal research coverage and enable approved work to reach future researchers and the public.

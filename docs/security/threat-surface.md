@@ -3,13 +3,16 @@
 Security review is required for changes affecting:
 
 - authentication, session/token handling, password reset, or role grants;
-- resource authorization and department/project/document visibility;
+- resource authorization and faculty/department/ResearchWork/SubmissionVersion visibility;
 - file upload, PDF/DOCX parsing, OCR, extracted content, or download paths;
 - GitHub credentials, webhook/API metadata, or repository visibility;
 - administrator and bulk-import operations;
+- academic reviews, standards, integrity evidence and workflow transitions;
+- publication approval, embargo, withdrawal and public projection;
 - collaboration requests and notification recipients;
 - semantic search, graph traversal, analytics aggregation, or cache keys that may leak restricted records;
-- SQL, Cypher, template, command, path, or prompt injection surfaces;
+- external AI/integrity providers, document egress policy and provider credentials;
+- SQL, Cypher, template, command, path or prompt injection surfaces;
 - audit logs, personal data retention, backups, and deletion workflows;
 - new dependencies or container images.
 
