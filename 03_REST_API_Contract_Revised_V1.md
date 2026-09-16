@@ -1,264 +1,233 @@
-**RESEARCHMAP**
+# ResearchMAP — REST API Contract
 
-**Engineering Artifact 3 of 5**
+**Scope:** Resource-level V1 contract for the revised ResearchWork architecture
 
-**REST API Contract**
+## 1. API conventions
 
-Versioned FastAPI interface, resources, schemas, authorization and errors
+- Base path: `/api/v1`
+- JSON uses `snake_case`; timestamps use UTC ISO 8601.
+- IDs are opaque UUID strings.
+- List endpoints support `page`, `page_size`, documented filters and stable sorting.
+- Creation commands return `201`; asynchronous analysis may return `202` with a job resource.
+- `Idempotency-Key` is supported for retriable creates/uploads/transitions where duplication is harmful.
+- ETags or version fields protect conflicting updates where appropriate.
+- Public APIs use a distinct `/public` namespace and never reuse unrestricted internal serializers.
 
-Engineering baseline v1.1 (revised V1 scope) \| 23 August 2026
+## 2. Authentication and authorization
 
-# Contents
+Authentication identifies the user. Application services then enforce:
 
-| **01** | API conventions                        |
-|--------|----------------------------------------|
-| **02** | Authentication and authorization       |
-| **03** | Common schemas                         |
-| **04** | Identity/profile endpoints             |
-| **05** | Project catalogue endpoints            |
-| **06** | Search and graph endpoints             |
-| **07** | Proposal intelligence endpoints        |
-| **08** | Lecturer and analytics endpoints       |
-| **09** | Ingestion/admin endpoints              |
-| **10** | Collaboration and repository endpoints |
-| **11** | Errors, idempotency and audit          |
-| **12** | V1 endpoint baseline                   |
+- role capability;
+- faculty/department scope;
+- ResearchWork participation or assignment;
+- resource visibility;
+- workflow stage and state; and
+- publication status for public requests.
 
-13 Notification endpoints
+System-administrator status does not automatically grant academic approval authority.
 
-14 GitHub, recognition, coverage and collaboration endpoints
+## 3. Common schemas
 
-15 Automatic extraction contract
+### Success envelope for lists
 
-# 1. API conventions {#api-conventions}
-
-| **Rule** | **Contract** |
-|----|----|
-| Base path | /api/v1 |
-| Format | application/json; UTF-8. File uploads use multipart/form-data. |
-| Identifiers | UUID strings. |
-| Dates | ISO-8601 UTC timestamps, e.g. 2026-08-23T17:20:00Z. |
-| Pagination | cursor preferred for search; page/limit acceptable for admin tables. |
-| Sorting | Explicit sort field + order; unsupported sorts return 400. |
-| Versioning | Breaking API changes require /api/v2; additive fields are allowed within v1. |
-| Authorization | Role + department scope + resource visibility. |
-| Correlation | Every response includes/returns X-Request-ID where practical. |
-
-| **Security assumption:** API examples use Authorization: Bearer \<access-token\>. In production the same access token may be delivered through a secure HTTP-only cookie if the deployment architecture prefers same-origin sessions. |
-|----|
-
-# 2. Authentication and authorization {#authentication-and-authorization}
-
-| **Method** | **Path** | **Roles** | **Purpose** |
-|----|----|----|----|
-| POST | /auth/login | Public | Authenticate local account; issue access/refresh credentials. |
-| POST | /auth/refresh | Authenticated session | Rotate/refresh access token. |
-| POST | /auth/logout | Authenticated | Revoke refresh/session. |
-| GET | /me | Authenticated | Current user, roles, department scopes and profile summary. |
-
-POST /api/v1/auth/login\
-{ \"email\": \"student@university.edu\", \"password\": \"\...\" }\
-\
-200\
-{ \"access_token\": \"\...\", \"token_type\": \"bearer\", \"expires_in\": 900,\
-\"user\": { \"id\": \"uuid\", \"display_name\": \"\...\", \"roles\": \[\"STUDENT\"\] } }
-
-# 3. Common schemas {#common-schemas}
-
-ErrorResponse = {\
-\"error\": {\
-\"code\": \"PROPOSAL_NOT_FOUND\",\
-\"message\": \"Proposal not found or not visible\",\
-\"details\": {},\
-\"request_id\": \"\...\"\
-}\
-}\
-\
-Page\[T\] = { \"items\": \[T\], \"next_cursor\": \"\...\", \"total\": 124 }\
-\
-Evidence = { \"label\": \"Abstract semantics\", \"score\": 0.84, \"explanation\": \"\...\" }
-
-# 4. Identity and profile endpoints {#identity-and-profile-endpoints}
-
-| **Method / path** | **Role** | **Request / response summary** | **Scope** |
-|----|----|----|----|
-| GET /users/{id} | Authorized | User public/internal profile according to visibility. | V1 |
-| PATCH /me/profile | Authenticated | Editable own profile fields only. | V1 |
-| GET /lecturers/{id} | Authorized | Lecturer profile + supervised project summary + research areas. | V1 |
-| GET /departments | Authenticated/Public if configured | Department catalogue. | V1 |
-| GET /academic-years | Authenticated | Academic year catalogue. | V1 |
-
-# 5. Project catalogue endpoints {#project-catalogue-endpoints}
-
-| **Method / path** | **Role** | **Purpose** | **Scope** |
-|----|----|----|----|
-| GET /projects | Authorized | Filter projects by department, year, area, technology, status, visibility. | V1 |
-| POST /projects | Admin / delegated | Create project draft/manual institutional record. | V1 |
-| GET /projects/{project_id} | Authorized | Canonical project detail including members, supervisors, areas, technologies and links. | V1 |
-| PATCH /projects/{project_id} | Owner fields / Admin | Update allowed fields using optimistic updated_at/version check. | V1 |
-| GET /projects/{project_id}/documents | Authorized | List visible project documents. | V1 |
-| POST /projects/{project_id}/documents | Owner/Admin | Upload project report/resource. | V1 |
-| GET /projects/{project_id}/relationships | Authorized | Verified + allowed inferred relationships. | V1 |
-| POST /projects/{project_id}/relationships | Lecturer/Admin | Create/verify EXTENDS, RELATED_TO, etc. | V1 |
-| PATCH /project-relationships/{id} | Lecturer/Admin | Verify/correct relationship evidence. | V1 |
-| GET /projects/{project_id}/lineage | Authorized | Normalized ancestor/descendant lineage graph. | V1 |
-| POST /projects/{project_id}/repositories | Owner/Admin | Link repository metadata. | V1 |
-
-GET /api/v1/projects/{id}\
-200\
-{\
-\"id\": \"uuid\", \"title\": \"\...\", \"abstract\": \"\...\",\
-\"status\": \"completed\", \"visibility\": \"department\",\
-\"academic_year\": {\"id\":\"uuid\",\"label\":\"2025/2026\"},\
-\"department\": {\"id\":\"uuid\",\"name\":\"Computer Science\"},\
-\"members\": \[{\"user_id\":\"uuid\",\"display_name\":\"\...\",\"role\":\"student\"}\],\
-\"supervisors\": \[{\"user_id\":\"uuid\",\"display_name\":\"\...\",\"role\":\"primary\"}\],\
-\"research_areas\": \[{\"id\":\"uuid\",\"name\":\"Cybersecurity\"}\],\
-\"technologies\": \[{\"id\":\"uuid\",\"name\":\"Python\"}\],\
-\"continuation_status\": \"open_to_extension\",\
-\"future_work\": \"\...\", \"limitations\": \"\...\"\
+```json
+{
+  "items": [],
+  "page": 1,
+  "page_size": 20,
+  "total": 0
 }
+```
 
-# 6. Search and graph endpoints {#search-and-graph-endpoints}
+### Error response
 
-| **Method / path** | **Role** | **Request / response** | **Scope** |
-|----|----|----|----|
-| GET /search/projects?q=\... | Authorized | Hybrid keyword + semantic ranked projects; optional filters. | V1 |
-| POST /search/similar-projects | Authorized | Ad-hoc text -\> related historical projects, without creating proposal. | V1 |
-| GET /graph/project/{id} | Authorized | Neighborhood graph with depth\<=2 by default. | V1 |
-| GET /graph/research-area/{id} | Authorized | Projects, lecturers and adjacent areas around research area. | V1 |
-| GET /graph/lineage/{project_id} | Authorized | Verified lineage + optional inferred related edges. | V1 |
+```json
+{
+  "error": {
+    "code": "workflow_transition_not_allowed",
+    "message": "The requested transition is not allowed.",
+    "details": {},
+    "request_id": "uuid"
+  }
+}
+```
 
-GET /api/v1/search/projects?q=intrusion+detection+for+iot&department_id=\...&limit=10\
-\
-200\
-{ \"items\": \[ {\
-\"project\": {\"id\":\"\...\",\"title\":\"IoT Intrusion Detection\"},\
-\"score\": 0.873,\
-\"category\": \"strongly_related\",\
-\"evidence\": \[\
-{\"label\":\"abstract_semantic\",\"score\":0.91},\
-{\"label\":\"research_area_overlap\",\"score\":0.80}\
-\]\
-} \], \"next_cursor\": null }
+Expected status codes include `400`, `401`, `403`, `404`, `409`, `413`, `415`, `422`, `429` and `503`.
 
-# 7. Proposal intelligence endpoints {#proposal-intelligence-endpoints}
+## 4. Identity and organization
 
-| **Method / path** | **Role** | **Purpose** | **Scope** |
-|----|----|----|----|
-| POST /proposals | Student | Create draft proposal. | V1 |
-| GET /proposals/{id} | Owner/reviewer | Proposal + revision + review state. | V1 |
-| PATCH /proposals/{id} | Owner while editable | Edit title/abstract; content change increments revision. | V1 |
-| POST /proposals/{id}/submit | Owner | Freeze current revision for review. | V1 |
-| POST /proposals/{id}/analyze | Owner/reviewer | Run/refresh overlap analysis for current revision. | V1 |
-| GET /proposals/{id}/matches | Owner/reviewer | Ranked match evidence for current/specified revision. | V1 |
-| POST /proposals/{id}/reviews | Lecturer/Coordinator | Record request-revision/approve/reject action and rationale. | V1 |
-| GET /proposals/{id}/history | Owner/reviewer | Revision + review audit history. | V1 |
-| GET /proposals/{id}/lecturer-relevance | Owner/reviewer | Evidence-based lecturer alignment candidates. | V1 |
+| Method and path | Purpose |
+|---|---|
+| `GET /me` | Current user, roles, scopes and preferences |
+| `GET /users/{id}` | Authorized profile view |
+| `GET /faculties` | Visible faculties |
+| `GET /departments` | Visible departments and filters |
+| `GET /researchers/{id}` | Authorized researcher profile and public-safe output summary |
 
-POST /api/v1/proposals/{id}/analyze\
-{ \"max_results\": 10 }\
-\
-202\
-{ \"analysis_id\": \"uuid\", \"status\": \"queued\", \"proposal_revision\": 3 }\
-\
-GET /api/v1/proposals/{id}/matches?revision=3\
-200\
-{ \"proposal_revision\": 3, \"model_id\": \"all-MiniLM-L6-v2\",\
-\"items\": \[{\"project_id\":\"\...\",\"score\":0.91,\"category\":\"potential_major_overlap\",\
-\"evidence\":{\"title_semantic\":0.88,\"abstract_semantic\":0.94,\"area_overlap\":1.0}}\] }
+Administrative identity mutation is kept behind explicit privileged endpoints and institutional policy.
 
-# 8. Lecturer and analytics endpoints {#lecturer-and-analytics-endpoints}
+## 5. Proposals
 
-| **Method / path** | **Role** | **Purpose** | **Scope** |
-|----|----|----|----|
-| GET /lecturers?research_area_id=\... | Authorized | Find lecturers and basic expertise evidence. | V1 |
-| GET /lecturers/{id}/research-profile | Authorized | Supervision clusters, areas, projects, publications if available. | V1 |
-| GET /analytics/research-trends | Lecturer/Coordinator | Counts/trends by area, year, technology. | V1 |
-| GET /analytics/continuations | Coordinator | Project lineages and continuation rate. | V1 |
-| GET /analytics/coverage | Coordinator | Research coverage/underrepresentation, clearly descriptive not normative. | V1 |
-| GET /analytics/recognition | Authorized | Official evaluated/recognized projects by period/criteria. | V1 |
+| Method and path | Purpose |
+|---|---|
+| `POST /proposals` | Create proposal draft |
+| `GET /proposals` | List proposals visible to actor |
+| `GET /proposals/{id}` | Proposal, current version and permitted history |
+| `POST /proposals/{id}/versions` | Create immutable proposal revision |
+| `POST /proposals/{id}/submit` | Submit current version |
+| `POST /proposal-versions/{id}/analyses` | Start/restart overlap analysis |
+| `GET /proposal-versions/{id}/analysis` | Explainable overlap evidence |
+| `POST /proposal-versions/{id}/reviews` | Approve, reject or request revision |
 
-# 9. Ingestion and administration endpoints {#ingestion-and-administration-endpoints}
+Proposal approval creates or links a ResearchWork within the same authoritative transaction or a safely idempotent command.
 
-| **Method / path** | **Role** | **Purpose** | **Scope** |
-|----|----|----|----|
-| POST /admin/ingestion/jobs | Research Admin | Upload source file and create ingestion job. | V1 |
-| GET /admin/ingestion/jobs/{id} | Research Admin | Job state, extraction status, errors. | V1 |
-| GET /admin/ingestion/jobs/{id}/fields | Research Admin | Suggested field values with provenance/confidence. | V1 |
-| POST /admin/ingestion/jobs/{id}/approve | Research Admin | Commit validated project data. | V1 |
-| POST /admin/ingestion/jobs/{id}/retry | Research Admin | Retry failed extraction stage. | V1 |
-| GET /admin/taxonomy/research-areas | Research Admin | Manage normalized research areas. | V1 |
-| POST /admin/taxonomy/research-areas | Research Admin | Create controlled research area. | V1 |
-| GET /admin/audit | System/Research Admin | Filter audit events by actor/entity/action/time. | V1 |
-| POST /admin/projections/rebuild | System Admin | Rebuild Neo4j/vector derived projections when authorized. | V1 |
+## 6. ResearchWorks and workflows
 
-# 10. Collaboration and repository endpoints {#collaboration-and-repository-endpoints}
+| Method and path | Purpose |
+|---|---|
+| `POST /research-works` | Privileged creation/import when not proposal-derived |
+| `GET /research-works` | Authorized catalogue with filters |
+| `GET /research-works/{id}` | ResearchWork detail |
+| `PATCH /research-works/{id}` | Update permitted metadata, not immutable evidence |
+| `GET /research-works/{id}/participants` | Participants and contribution roles |
+| `POST /research-works/{id}/participants` | Add authorized participant |
+| `GET /research-works/{id}/assignments` | Supervision/review assignments |
+| `POST /research-works/{id}/assignments` | Assign supervisor/reviewer/examiner |
+| `GET /research-works/{id}/workflow` | Current stage and transition history |
+| `POST /research-works/{id}/transitions` | Execute authorized workflow transition |
+| `GET /workflow-templates` | Available versioned templates |
 
-| **Method / path** | **Role** | **Purpose** | **Scope** |
-|----|----|----|----|
-| GET /projects/{id}/repositories | Authorized | Visible repository links/metadata. | V1 |
-| POST /projects/{id}/repositories | Project owner/Admin | Add repository link. | V1 |
-| POST /projects/{id}/collaboration-requests | Student | Request to contribute/extend. | V1 |
-| GET /collaboration-requests | Owner/Reviewer | List own or project-owned requests. | V1 |
-| PATCH /collaboration-requests/{id} | Project owner/Admin | Accept/reject/request discussion. | V1 |
+`POST /projects` is not the revised primary contract. A temporary compatibility alias may map legacy BSc project requests to `/research-works` during migration and must be marked deprecated.
 
-# 11. Errors, idempotency and audit {#errors-idempotency-and-audit}
+## 7. Research outputs and repositories
 
-| **HTTP** | **Typical use** |
-|----|----|
-| 400 | Validation/filter/query error. |
-| 401 | Missing/invalid authentication. |
-| 403 | Authenticated but not permitted. |
-| 404 | Resource absent OR intentionally concealed due to visibility. |
-| 409 | State conflict, duplicate record, stale version, invalid lifecycle transition. |
-| 413 | Upload too large. |
-| 422 | Structured validation failure. |
-| 429 | Rate limit exceeded. |
-| 500 | Unexpected internal error; request_id returned. |
-| 503 | Derived service/index temporarily unavailable; canonical data may remain available. |
+| Method and path | Purpose |
+|---|---|
+| `POST /research-works/{id}/outputs` | Create output metadata |
+| `GET /research-works/{id}/outputs` | List outputs |
+| `GET /research-outputs/{id}` | Output detail |
+| `PATCH /research-outputs/{id}` | Update permitted metadata |
+| `POST /research-outputs/{id}/repositories` | Link repository, normally for `SOFTWARE` |
+| `POST /repository-links/{id}/sync` | Refresh cached provider metadata |
+| `GET /repository-links/{id}/sync-status` | Last/active synchronization status |
 
-- Use Idempotency-Key for ingestion job creation and other retry-prone POST operations.
+Repository metadata is enrichment and remains available from cache during GitHub outages.
 
-- Every approval, review decision, relationship verification and role change must emit an audit event.
+## 8. Submissions and versions
 
-- For PATCH on high-value records, include version/updated_at precondition to prevent silent lost updates.
+| Method and path | Purpose |
+|---|---|
+| `POST /research-works/{id}/submissions` | Create governed submission requirement where authorized |
+| `GET /research-works/{id}/submissions` | List submission requirements and states |
+| `GET /submissions/{id}` | Submission detail and versions |
+| `POST /submissions/{id}/versions` | Upload a new immutable version |
+| `GET /submission-versions/{id}` | Version metadata and processing summary |
+| `GET /submission-versions/{id}/file` | Authorized original-file download |
+| `GET /submission-versions/{id}/processing` | Job/report readiness |
 
-# 12. V1 endpoint baseline {#v1-endpoint-baseline}
+Uploads use multipart form data or an approved signed-upload sequence. The server validates type, size and checksum before final acceptance.
 
-| V1 API baseline: all endpoints required by the locked V1 feature set are in scope. Implementation remains risk-first: establish catalogue -\> extraction -\> semantic search -\> proposal analysis -\> Neo4j lineage before layering recognition/coverage, GitHub/collaboration and notifications. |
-|----|
+## 9. Compliance, integrity and academic review
 
-# 13. Notification Endpoints (Mandatory V1) {#notification-endpoints-mandatory-v1}
+| Method and path | Purpose |
+|---|---|
+| `POST /submission-versions/{id}/compliance-runs` | Start compliance run |
+| `GET /submission-versions/{id}/compliance-reports` | Versioned compliance reports |
+| `POST /submission-versions/{id}/similarity-runs` | Start internal/authorized provider analysis |
+| `GET /submission-versions/{id}/similarity-reports` | Similarity reports and permitted match evidence |
+| `POST /submission-versions/{id}/ai-analyses` | Request permitted AI task |
+| `GET /submission-versions/{id}/ai-analyses` | AI results with provenance |
+| `POST /submission-versions/{id}/reviews` | Record academic review decision |
+| `GET /submission-versions/{id}/reviews` | Authorized review history |
 
-| **Method / path** | **Role** | **Purpose** |
-|----|----|----|
-| GET /notifications | Authenticated | Paginated notification center; filter unread/type. |
-| GET /notifications/unread-count | Authenticated | Fast unread badge count. |
-| PATCH /notifications/{id}/read | Recipient | Mark one notification read/unread. |
-| POST /notifications/read-all | Authenticated | Mark visible notifications read. |
-| GET /notification-preferences | Authenticated | Read per-type channel preferences. |
-| PUT /notification-preferences | Authenticated | Update in-app/email preferences. |
-| WS /ws/notifications or GET /events/notifications | Authenticated | Real-time notification/unread updates via WebSocket or SSE. |
+The API never exposes one combined integrity score. Evidence responses include status, processor/provider version, created time and provenance.
 
-# 14. GitHub, Recognition, Coverage and Collaboration Endpoints {#github-recognition-coverage-and-collaboration-endpoints}
+## 10. Standards
 
-| **Method / path** | **Role** | **Purpose** |
-|----|----|----|
-| POST /projects/{id}/repositories/{repo_id}/sync | Owner/Admin/System | Refresh approved GitHub metadata. |
-| GET /projects/{id}/repositories/{repo_id}/metadata | Authorized | Return cached provider metadata + sync status. |
-| POST /projects/{id}/collaboration-requests | Student | Create collaboration/continuation request. |
-| GET /projects/{id}/collaboration-requests | Project owner/Supervisor/Admin | Project request inbox. |
-| PATCH /collaboration-requests/{id} | Authorized reviewer/requester | Accept/reject/withdraw according to state machine. |
-| GET /analytics/coverage | Lecturer/Coordinator/Admin | Research Coverage Explorer aggregates + drill-down keys. |
-| GET /recognitions | Authorized | Filter official recognition records. |
-| POST /projects/{id}/recognitions | Coordinator/Authorized | Create evidence-backed recognition. |
-| PATCH /recognitions/{id} | Coordinator/Authorized | Correct governed recognition record. |
+| Method and path | Purpose |
+|---|---|
+| `GET /standard-profiles` | Visible standards and versions |
+| `POST /standard-profiles` | Create draft profile |
+| `POST /standard-profiles/{id}/versions` | Create new version |
+| `POST /standard-profile-versions/{id}/activate` | Activate under authorized scope |
+| `GET /standard-profile-versions/{id}/rules` | Inspect deterministic rules |
 
-# 15. Automatic Extraction Contract {#automatic-extraction-contract}
+Used versions are immutable; activation creates effective-date state rather than rewriting historical reports.
 
-- Ingestion job responses expose stage, OCR requirement, extractor version and validation-required state.
+## 11. Search, graph and analytics
 
-- Extracted-field payloads include suggested value, confidence, source page/span and verification state.
+| Method and path | Purpose |
+|---|---|
+| `GET /search/research` | Authorized hybrid research search |
+| `GET /research-works/{id}/related` | Explainable related-work results |
+| `GET /research-works/{id}/lineage` | Authorized lineage subgraph |
+| `GET /graph/research-areas/{id}` | Area-centred authorized graph |
+| `GET /analytics/coverage` | Coverage counts/trends for authorized scope |
+| `GET /analytics/coverage/drill-down` | Evidence behind selected cell/segment |
+| `GET /analytics/workflow` | Stage, queue and deadline aggregates |
 
-- Approval writes only reviewer-confirmed fields to the project source of truth and then emits projection/notification events.
+Authorization is part of the query plan. The API must not retrieve unrestricted candidates and filter them only after ranking.
+
+## 12. Collaboration, recognition and notifications
+
+| Method and path | Purpose |
+|---|---|
+| `POST /research-works/{id}/collaboration-requests` | Propose contribution/continuation |
+| `GET /research-works/{id}/collaboration-requests` | Authorized request inbox |
+| `POST /collaboration-requests/{id}/decision` | Accept, reject or request clarification |
+| `POST /research-works/{id}/recognitions` | Grant verified recognition |
+| `GET /research-works/{id}/recognitions` | View permitted recognitions |
+| `GET /notifications` | Paginated notification centre |
+| `POST /notifications/{id}/read` | Mark one notification read |
+| `POST /notifications/read-all` | Mark authorized visible notifications read |
+| `GET /notification-preferences` | Current preferences |
+| `PATCH /notification-preferences` | Change optional channel preferences |
+
+Preferences do not suppress creation of mandatory academic domain events.
+
+## 13. Publication and public APIs
+
+### Internal publication governance
+
+| Method and path | Purpose |
+|---|---|
+| `POST /research-outputs/{id}/publication-requests` | Request controlled release |
+| `GET /publication-requests` | Governance review queue |
+| `GET /publication-requests/{id}` | Request, rights and evidence summary |
+| `POST /publication-requests/{id}/decision` | Approve or reject with rationale |
+| `POST /publication-records/{id}/withdraw` | Audited withdrawal |
+
+### Public projection
+
+| Method and path | Purpose |
+|---|---|
+| `GET /public/research` | Search/list approved publication records |
+| `GET /public/research/{id}` | Public detail |
+| `GET /public/research/{id}/file` | Approved non-embargoed full text |
+| `GET /public/authors/{id}` | Public-safe author profile |
+| `GET /public/areas/{id}` | Public research by area |
+
+The public contract contains no internal SubmissionVersion, review, integrity or private-participant fields.
+
+## 14. Administration and ingestion
+
+| Method and path | Purpose |
+|---|---|
+| `POST /imports` | Create controlled historical import |
+| `POST /imports/{id}/files` | Stage files/manifest |
+| `GET /imports/{id}` | Status, warnings and progress |
+| `GET /imports/{id}/candidates` | Candidate records requiring validation |
+| `POST /imports/{id}/validate` | Accept/reject/reconcile candidates |
+| `POST /imports/{id}/commit` | Commit validated authoritative records |
+| `POST /projections/neo4j/rebuild` | Privileged rebuild command |
+| `POST /projections/vectors/rebuild` | Privileged, versioned re-index command |
+| `GET /jobs/{id}` | Background job status |
+
+## 15. Audit, idempotency and concurrency
+
+- Material commands record actor, resource, action, outcome and request ID.
+- Academic decisions and publication decisions require rationale where configured.
+- Retried idempotent requests return the original resource/result.
+- Stale transition and metadata updates return `409`.
+- Sensitive payloads and document contents are excluded from routine logs.
+- Provider responses are stored only as policy permits and always attributed.
