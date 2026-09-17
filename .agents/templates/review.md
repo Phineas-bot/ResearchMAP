@@ -13,6 +13,14 @@
 
 ## Validation performed
 
+## Boundary and risk-gate review
+
+- Authoritative data and projections:
+- Authorization and visibility:
+- Immutability, audit and provenance:
+- AI/human decision boundary:
+- Required human gates:
+
 ## Residual risks
 
 ## Recommendation

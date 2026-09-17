@@ -1,0 +1,40 @@
+version = 1
+id = "RM-EXAMPLE-001"
+title = "Demonstrate a bounded proposal-status slice"
+type = "feature"
+goal = "Let a researcher see the current status of an existing proposal."
+user_value = "Researchers can understand whether their proposal is awaiting review without contacting an administrator."
+modules = ["research-lifecycle", "backend", "frontend"]
+write_scope = ["backend/app/research_lifecycle/**", "frontend/src/features/proposals/**"]
+scope = [
+  "read-only proposal-status API",
+  "researcher-facing proposal status component",
+  "authorization and empty-state tests",
+]
+non_goals = [
+  "proposal review decisions",
+  "email notifications",
+  "workflow-template editing",
+]
+acceptance = [
+  "Given a researcher owns a proposal, when the proposal page loads, then its current status and last update time are shown.",
+  "Given a researcher does not own a proposal, when its status is requested, then no protected proposal data is returned.",
+]
+risk = "medium"
+human_gates = ["before_merge"]
+skills = [
+  "plan-vertical-slice",
+  "implement-tdd-slice",
+  "verify-change",
+  "review-boundaries",
+  "persist-handoff",
+]
+verification = [
+  "python tools/researchmap.py verify --scope all",
+  "task-specific backend, frontend and acceptance tests",
+]
+dependencies = []
+open_decisions = []
+
+[context]
+required = []

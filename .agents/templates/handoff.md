@@ -2,6 +2,8 @@
 
 ## Issue and goal
 
+## Task contract, status, owner, and branch
+
 ## What changed
 
 ## Files changed
@@ -19,5 +21,7 @@
 ## Known risks and limitations
 
 ## Human decisions required
+
+## Task-state record
 
 ## Recommended next action

@@ -37,6 +37,31 @@ body:
     validations:
       required: true
   - type: textarea
+    id: harness_route
+    attributes:
+      label: Context-routing modules, canonical skills, and write ownership
+      description: Name the context-map modules, required skills, and repository paths owned by this task.
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Harness risk level
+      options:
+        - Low
+        - Medium
+        - High
+        - Critical
+    validations:
+      required: true
+  - type: textarea
+    id: gates
+    attributes:
+      label: Required human gates and unresolved decisions
+      description: Apply harness/governance.md and identify anything that blocks implementation or merge.
+    validations:
+      required: true
+  - type: textarea
     id: acceptance
     attributes:
       label: Acceptance criteria
@@ -59,6 +84,13 @@ body:
     id: tests
     attributes:
       label: Required tests and validation commands
+    validations:
+      required: true
+  - type: textarea
+    id: demonstration
+    attributes:
+      label: Vertical demonstration path
+      description: Explain how a reviewer will exercise the complete narrow behaviour.
     validations:
       required: true
   - type: checkboxes

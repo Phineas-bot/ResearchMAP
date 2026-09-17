@@ -1,21 +1,20 @@
 # ResearchMap agent instructions
 
-These instructions apply to the entire repository. A more deeply nested `AGENTS.md` adds local rules for its subtree; when rules conflict, the more specific instruction wins unless it contradicts an accepted architecture decision or the approved product baseline.
+These instructions are the agent-neutral, always-on repository contract. A more deeply nested `AGENTS.md` adds local rules for its subtree; when rules conflict, the more specific instruction wins unless it contradicts an accepted architecture decision or the approved product baseline. Agent-specific adapters must stay thin and cannot redefine this file.
 
 ## Mission
 
 Manage BSc, Master's and faculty research as governed institutional knowledge across proposal, supervision, versioned submission, review, archive, discovery, collaboration and controlled publication.
 
-## Read before changing anything
+## Harness entry
 
-1. `docs/governance/source-of-truth.md`
-2. `docs/product/v1-scope.md`
-3. The relevant baseline specification in `docs/baseline/`
-4. Relevant accepted ADRs in `docs/adr/`
-5. The nearest scoped `AGENTS.md`
-6. The issue or task acceptance criteria
+1. Read `docs/governance/source-of-truth.md` and the bounded issue or task contract.
+2. When a structured task contract exists, run `python tools/researchmap.py context --task <task.toml>`.
+3. Read the returned files, the nearest scoped `AGENTS.md`, and the task's canonical skills under `.agents/skills/`.
+4. Load an additional baseline section or ADR only for a dependency discovered during the task; record why it was needed.
+5. Confirm the risk level and required human gates in `harness/governance.md` before editing.
 
-If these sources conflict, stop and surface the conflict. Do not silently pick a preferred interpretation.
+Do not preload every design document. The goal is minimum safe context, not minimum context at the expense of correctness. If sources conflict, stop and surface the conflict rather than silently selecting an interpretation.
 
 ## Non-negotiable architecture
 
@@ -49,7 +48,9 @@ Architecture changes require a proposed ADR and explicit human approval before i
 
 ## Required quality
 
-Every implementation change must include tests at the lowest useful level. Authorization, visibility, validation, failure states, and regressions are first-class test cases. Before handoff, run the checks relevant to the changed area and report exactly what ran and what did not.
+Deliver product behaviour as vertical, demonstrable slices. Begin with a failing behaviour-level test, add tests at the lowest useful level, and implement only the path required by the current slice. Authorization, visibility, validation, failure states, and regressions are first-class test cases.
+
+Before handoff, run the task-specific checks and `python tools/researchmap.py verify --scope all` when the environment permits. Report exactly what ran, failed, was skipped, or could not run.
 
 The Definition of Ready and Definition of Done are in `docs/development/definitions.md`.
 
@@ -58,7 +59,7 @@ The Definition of Ready and Definition of Done are in `docs/development/definiti
 - Branches: `feat/rm-xxx-description`, `fix/rm-xxx-description`, `docs/rm-xxx-description`, `test/rm-xxx-description`, or `refactor/rm-xxx-description`.
 - Use conventional commits and include the issue identifier when one exists.
 - Parallel agents use isolated branches/worktrees and must have non-overlapping write ownership unless explicitly coordinated.
-- Handoffs use `.agents/templates/handoff.md`; disclose changed files, tests, risks, open decisions, and the recommended next action.
+- Handoffs use `.agents/templates/handoff.md` and the task-state contract in `harness/contracts/task-state.md`; disclose changed files, tests, risks, open decisions, and the recommended next action.
 
 ## Stop and escalate
 

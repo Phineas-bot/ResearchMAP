@@ -1,0 +1,157 @@
+version = 1
+
+[task_types.feature]
+paths = [
+  "docs/product/v1-scope.md",
+  "docs/product/use-cases.md",
+  "docs/development/definitions.md",
+  "docs/testing/test-strategy.md",
+]
+
+[task_types.bug]
+paths = [
+  "docs/development/definitions.md",
+  "docs/testing/test-strategy.md",
+]
+
+[task_types.technical]
+paths = [
+  "docs/development/workflow.md",
+  "docs/development/dependency-policy.md",
+  "docs/testing/test-strategy.md",
+]
+
+[task_types.documentation]
+paths = [
+  "docs/README.md",
+  "docs/governance/source-of-truth.md",
+]
+
+[task_types.architecture]
+paths = [
+  "docs/architecture/system-architecture.md",
+  "docs/architecture/module-boundaries.md",
+  "docs/adr/README.md",
+  "docs/adr/template.md",
+]
+
+[task_types.experiment]
+paths = [
+  "docs/intelligence/evaluation.md",
+  "docs/intelligence/guardrails.md",
+]
+
+[task_types.security]
+paths = [
+  "SECURITY.md",
+  "docs/security/threat-surface.md",
+  "docs/testing/test-strategy.md",
+]
+
+[modules.harness]
+paths = [
+  "harness/README.md",
+  "harness/governance.md",
+  "docs/development/definitions.md",
+  "docs/development/workflow.md",
+]
+
+[modules.identity]
+paths = [
+  "docs/product/roles-and-permissions.md",
+  "docs/architecture/module-boundaries.md",
+  "docs/security/threat-surface.md",
+]
+
+[modules."research-lifecycle"]
+paths = [
+  "docs/data/proposal-lifecycle.md",
+  "docs/data/research-work-lifecycle.md",
+  "docs/adr/010-research-work-central-aggregate.md",
+]
+
+[modules."documents-submissions"]
+paths = [
+  "docs/architecture/document-processing.md",
+  "docs/data/domain-model.md",
+  "docs/adr/011-immutable-submission-versions.md",
+]
+
+[modules."review-supervision"]
+paths = [
+  "docs/product/use-cases.md",
+  "docs/data/research-work-lifecycle.md",
+  "docs/product/roles-and-permissions.md",
+]
+
+[modules."quality-integrity"]
+paths = [
+  "docs/intelligence/integrity-analysis.md",
+  "docs/intelligence/similarity-model.md",
+  "docs/intelligence/guardrails.md",
+  "docs/adr/009-human-validation-of-ai-output.md",
+]
+
+[modules."knowledge-intelligence"]
+paths = [
+  "docs/intelligence/ai-gateway.md",
+  "docs/intelligence/semantic-search.md",
+  "docs/data/knowledge-graph-ontology.md",
+  "docs/adr/003-pgvector-semantic-retrieval.md",
+  "docs/adr/004-neo4j-graph-projection.md",
+]
+
+[modules.publication]
+paths = [
+  "docs/data/visibility-model.md",
+  "docs/adr/012-controlled-publication-projection.md",
+  "docs/product/roles-and-permissions.md",
+]
+
+[modules."collaboration-recognition"]
+paths = [
+  "docs/product/requirements.md",
+  "docs/data/knowledge-graph-ontology.md",
+]
+
+[modules.notifications]
+paths = [
+  "docs/architecture/notification-architecture.md",
+  "docs/data/notification-model.md",
+  "docs/adr/007-domain-event-notifications.md",
+]
+
+[modules."governance-audit"]
+paths = [
+  "docs/data/provenance-model.md",
+  "docs/data/visibility-model.md",
+  "docs/security/threat-surface.md",
+]
+
+[modules.integrations]
+paths = [
+  "docs/adr/013-provider-independent-integration-gateways.md",
+  "docs/architecture/github-integration.md",
+  "docs/adr/008-github-rest-integration.md",
+]
+
+[modules.frontend]
+paths = [
+  "frontend/AGENTS.md",
+  "docs/baseline/04-ui-ux-screen-map.md",
+  "docs/api/api-contract.md",
+]
+
+[modules.backend]
+paths = [
+  "backend/AGENTS.md",
+  "docs/architecture/module-boundaries.md",
+  "docs/api/api-conventions.md",
+]
+
+[modules.infrastructure]
+paths = [
+  "infrastructure/AGENTS.md",
+  "docs/architecture/deployment.md",
+  "docs/adr/005-docker-compose-development.md",
+]

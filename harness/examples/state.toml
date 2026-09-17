@@ -1,0 +1,19 @@
+version = 1
+task_id = "RM-EXAMPLE-001"
+task_contract = "harness/examples/task.toml"
+status = "planned"
+owner = "implementation-agent"
+branch = "feat/rm-example-001-proposal-status"
+updated_at = "2026-09-17T00:00:00Z"
+completed_acceptance = []
+changed_files = []
+decisions = []
+risks = []
+blockers = []
+human_decisions_required = []
+next_actions = ["Run context routing and create the vertical-slice plan."]
+
+[[checks]]
+command = "python tools/researchmap.py verify --scope harness"
+result = "not_run"
+evidence = "Example task has not started."

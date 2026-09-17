@@ -2,5 +2,10 @@
 
 /docs/adr/ @Phineas-bot
 /docs/baseline/ @Phineas-bot
+/harness/ @Phineas-bot
+/.agents/skills/ @Phineas-bot
+/.agents/tasks/ @Phineas-bot
+/.claude/ @Phineas-bot
+/tools/researchmap.py @Phineas-bot
 /infrastructure/ @Phineas-bot
 /.github/ @Phineas-bot
