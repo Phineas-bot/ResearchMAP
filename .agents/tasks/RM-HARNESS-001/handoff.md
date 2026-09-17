@@ -49,10 +49,10 @@
 | Python compilation | Passed |
 | Parse all `.github` YAML | Passed |
 | `git diff --check` | Passed |
+| GitHub Actions repository-governance run `35244574254` | Passed |
 
 ## Not run or incomplete
 
-- Remote GitHub Actions have not run yet; they begin after the branch is published.
 - No ResearchMAP product feature is implemented by this harness change.
 - No autonomous orchestration, vector memory, automatic merge or deployment is included.
 
@@ -72,4 +72,4 @@
 
 ## Recommended next action
 
-Publish the branch, let CI verify the same command, resolve review findings, and merge only after the human gate is satisfied.
+Review PR #7, resolve any findings, and merge only after the human gate is satisfied.

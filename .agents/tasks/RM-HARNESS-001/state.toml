@@ -4,7 +4,7 @@ task_contract = ".agents/tasks/RM-HARNESS-001/task.toml"
 status = "ready_for_review"
 owner = "implementation-agent"
 branch = "feat/rm-001-agent-harness-v1"
-updated_at = "2026-09-17T15:56:47Z"
+updated_at = "2026-09-17T16:07:46Z"
 completed_acceptance = [
   "Context routing returns the ordered global, task-type, module and explicit context without duplicates.",
   "Invalid contracts, state records, context paths, skill packages and adapters produce validation errors.",
@@ -32,8 +32,6 @@ risks = [
 blockers = []
 human_decisions_required = ["Review and approve the Harness V1 pull request before merge."]
 next_actions = [
-  "Open the Harness V1 pull request against current main.",
-  "Confirm GitHub Actions passes on the remote branch.",
   "Obtain the required human review before merge.",
 ]
 
@@ -61,3 +59,8 @@ evidence = "All issue forms, workflows and Dependabot configuration parsed succe
 command = "python -m py_compile tools/researchmap.py tests/harness/test_researchmap_harness.py"
 result = "passed"
 evidence = "The control plane and its test module compiled successfully."
+
+[[checks]]
+command = "GitHub Actions: Repository governance run 35244574254"
+result = "passed"
+evidence = "Remote CI completed successfully on pull request #7 commit abe6c4a8774601124df0cf183c2a85e9862f5928."
