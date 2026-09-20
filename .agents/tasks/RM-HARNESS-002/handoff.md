@@ -43,6 +43,7 @@
 | Python compilation and `git diff --check` | Passed |
 | Parse all GitHub YAML and syntax-check 22 shell blocks | Passed |
 | Workflow trust-boundary audit | Passed for the new workflow |
+| GitHub Actions repository governance, run 35523742554 | Passed on published commit 7574ba5 |
 | Live issue-comment smoke test | Skipped until the workflow is present on the default branch |
 
 ## Known limitations and risks

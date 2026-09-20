@@ -4,7 +4,7 @@ task_contract = ".agents/tasks/RM-HARNESS-002/task.toml"
 status = "ready_for_review"
 owner = "implementation-agent"
 branch = "feat/rm-harness-002-v1-1"
-updated_at = "2026-09-20T16:37:27Z"
+updated_at = "2026-09-20T16:46:44Z"
 completed_acceptance = [
   "Complete supported GitHub issue events produce deterministic valid TOML with risk-derived human gates.",
   "Incomplete or unsupported issues produce actionable escaped feedback without a trusted repository mutation.",
@@ -68,6 +68,11 @@ evidence = "The control plane and all harness test modules compiled; no whitespa
 command = "Maintainer-defense repository workflow audit"
 result = "passed"
 evidence = "The new issue-contract workflow has no audit finding after action pinning and credential hardening; 11 pre-existing mutable-tag findings and one governance note remain outside this task."
+
+[[checks]]
+command = "GitHub Actions repository governance, run 35523742554"
+result = "passed"
+evidence = "The stacked draft pull request passed repository governance on published commit 7574ba5af299ae30a322c318ada57ab87efcdbb4."
 
 [[checks]]
 command = "Live GitHub issues event and bot-comment upsert"
