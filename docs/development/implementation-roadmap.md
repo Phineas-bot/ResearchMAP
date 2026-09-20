@@ -228,7 +228,31 @@ All 14 functional requirements, mandatory V1 concepts and six baseline connected
 
 Parallel execution is permitted only when write scopes do not overlap. Milestones are not implementation prompts, and agents must not implement a milestone as one change.
 
-## 9. Approval record
+## 9. Backlog publication record
+
+The approved core backlog was published on 2026-09-20 as GitHub issues
+[#10](https://github.com/Phineas-bot/ResearchMAP/issues/10) through
+[#44](https://github.com/Phineas-bot/ResearchMAP/issues/44). The issue ranges are:
+
+| Milestone | Published issues |
+|---|---|
+| M0 | `RM-000`–`RM-001` (`#10`–`#11`) |
+| M1 | `RM-010`–`RM-013` (`#12`–`#15`) |
+| M2 | `RM-020`–`RM-025` (`#16`–`#21`) |
+| M3 | `RM-030`–`RM-033` (`#22`–`#25`) |
+| M4 | `RM-040`–`RM-042` (`#26`–`#28`) |
+| M5 | `RM-050`–`RM-052` (`#29`–`#31`) |
+| M6 | `RM-060`–`RM-062` (`#32`–`#34`) |
+| M7 | `RM-070`–`RM-072` (`#35`–`#37`) |
+| M8 | `RM-080`–`RM-082` (`#38`–`#40`) |
+| M9 | `RM-090`–`RM-093` (`#41`–`#44`) |
+
+Every published issue is unassigned and remains backlog-only. No issue carries an
+`agent-ready` state, and none of the conditional `RM-C*` add-ons has been opened.
+Milestone identity is recorded in each issue title and body; GitHub milestone objects
+can be attached later without changing task identity, dependency order or scope.
+
+## 10. Approval record
 
 The human project owner approved this roadmap for backlog publication on 2026-09-20 with the following controls:
 
