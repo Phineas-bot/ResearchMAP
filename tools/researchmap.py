@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Dependency-free control plane for the ResearchMAP Agent Harness V1."""
+"""Dependency-free control plane for the ResearchMAP Agent Harness V1.1."""
 
 from __future__ import annotations
 
 import argparse
+import ast
+import html
 import json
 import re
 import subprocess
@@ -27,6 +29,34 @@ STATE_STATUSES = {
     "completed",
 }
 CHECK_RESULTS = {"passed", "failed", "skipped", "not_run"}
+ISSUE_TYPE_LABELS = {
+    "type:feature": "feature",
+    "type:bug": "bug",
+    "type:technical": "technical",
+    "type:documentation": "documentation",
+    "type:docs": "documentation",
+    "type:architecture": "architecture",
+    "type:experiment": "experiment",
+    "type:research": "experiment",
+    "type:security": "security",
+}
+ISSUE_REQUIRED_SECTIONS = (
+    "Task ID",
+    "Goal",
+    "User value",
+    "Modules",
+    "Write scope",
+    "Scope",
+    "Non-goals",
+    "Acceptance criteria",
+    "Risk",
+)
+NO_RESPONSE_VALUES = {"", "_no response_", "no response", "none", "n/a", "not applicable"}
+ISSUE_FEEDBACK_MARKER = "<!-- researchmap-harness-task-contract -->"
+MAX_ISSUE_BODY_CHARS = 40_000
+MAX_ISSUE_SECTION_CHARS = 10_000
+MAX_ISSUE_LIST_ITEMS = 100
+MAX_FEEDBACK_ERROR_CHARS = 500
 
 
 def load_toml(path: Path) -> dict[str, Any]:
@@ -69,6 +99,325 @@ def parse_frontmatter(path: Path) -> tuple[dict[str, str], str]:
             raise ValueError(f"invalid frontmatter line: {line}")
         metadata[key.strip()] = value.strip().strip('"').strip("'")
     return metadata, "\n".join(lines[closing + 1 :]).strip()
+
+
+def parse_issue_form_body(body: str) -> tuple[dict[str, str], list[str]]:
+    """Parse the stable level-three headings emitted by GitHub issue forms."""
+    sections: dict[str, str] = {}
+    errors: list[str] = []
+    current: str | None = None
+    content: list[str] = []
+
+    def store() -> None:
+        if current is None:
+            return
+        value = "\n".join(content).strip()
+        if current in sections:
+            errors.append(f"duplicate issue-form section: {current}")
+            return
+        sections[current] = value
+
+    for line in body.splitlines():
+        match = re.fullmatch(r"###\s+(.+?)\s*", line)
+        if match:
+            store()
+            current = match.group(1).strip()
+            content = []
+        elif current is not None:
+            content.append(line)
+    store()
+    return sections, errors
+
+
+def _section_value(sections: dict[str, str], name: str) -> str:
+    value = sections.get(name, "").strip()
+    return "" if value.casefold() in NO_RESPONSE_VALUES else value
+
+
+def _section_list(sections: dict[str, str], name: str) -> list[str]:
+    value = _section_value(sections, name)
+    if not value:
+        return []
+    items: list[str] = []
+    for raw_line in value.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("```"):
+            continue
+        line = re.sub(r"^[-*+]\s+(?:\[[ xX]\]\s*)?", "", line)
+        line = re.sub(r"^\d+[.)]\s+", "", line).strip()
+        if line and line.casefold() not in NO_RESPONSE_VALUES:
+            items.append(line)
+    if name == "Modules" and len(items) == 1 and "," in items[0]:
+        items = [item.strip() for item in items[0].split(",") if item.strip()]
+    return items
+
+
+def _issue_type(issue: dict[str, Any]) -> tuple[str, list[str]]:
+    labels: list[str] = []
+    raw_labels = issue.get("labels", [])
+    if not isinstance(raw_labels, list):
+        return "", ["GitHub issue labels must be a list"]
+    for item in raw_labels:
+        if isinstance(item, str):
+            labels.append(item)
+        elif isinstance(item, dict) and isinstance(item.get("name"), str):
+            labels.append(item["name"])
+    matches = sorted({ISSUE_TYPE_LABELS[label] for label in labels if label in ISSUE_TYPE_LABELS})
+    if not matches:
+        return "", [
+            "issue must have exactly one supported type label: "
+            + ", ".join(sorted(ISSUE_TYPE_LABELS))
+        ]
+    if len(matches) > 1:
+        return "", [f"issue has multiple supported type labels: {', '.join(matches)}"]
+    return matches[0], []
+
+
+def _human_gates(risk: str) -> list[str]:
+    if risk == "high":
+        return ["before_implementation", "before_merge"]
+    if risk == "critical":
+        return ["before_execution", "before_merge"]
+    return ["before_merge"]
+
+
+def _unique(items: list[str]) -> list[str]:
+    return list(dict.fromkeys(items))
+
+
+def task_from_issue_event(
+    event: dict[str, Any],
+    manifest: dict[str, Any],
+    context_map: dict[str, Any],
+    root: Path = ROOT,
+) -> tuple[dict[str, Any], list[str]]:
+    """Create an untrusted draft task from a GitHub issues event."""
+    errors: list[str] = []
+    issue = event.get("issue")
+    if not isinstance(issue, dict):
+        return {}, ["GitHub event does not contain an issue object"]
+
+    body = issue.get("body") if isinstance(issue.get("body"), str) else ""
+    if len(body) > MAX_ISSUE_BODY_CHARS:
+        errors.append(f"issue body exceeds {MAX_ISSUE_BODY_CHARS} characters")
+    sections, section_errors = parse_issue_form_body(body)
+    errors.extend(section_errors)
+    for name, value in sections.items():
+        if len(value) > MAX_ISSUE_SECTION_CHARS:
+            errors.append(f"issue-form section exceeds {MAX_ISSUE_SECTION_CHARS} characters: {name}")
+    for name in ISSUE_REQUIRED_SECTIONS:
+        if not _section_value(sections, name):
+            errors.append(f"missing issue-form section: {name}")
+
+    task_type, type_errors = _issue_type(issue)
+    errors.extend(type_errors)
+    title = issue.get("title") if isinstance(issue.get("title"), str) else ""
+    title = re.sub(r"^\[[^]]+\]\s*", "", title).strip()
+    risk = _section_value(sections, "Risk").casefold()
+    verification = [str(manifest.get("verification_command", "")).strip()]
+    verification.extend(_section_list(sections, "Additional verification"))
+    verification = _unique([item for item in verification if item])
+
+    task: dict[str, Any] = {
+        "version": 1,
+        "id": _section_value(sections, "Task ID"),
+        "title": title,
+        "source_issue": str(issue.get("html_url", "")).strip(),
+        "type": task_type,
+        "goal": _section_value(sections, "Goal"),
+        "user_value": _section_value(sections, "User value"),
+        "modules": _section_list(sections, "Modules"),
+        "write_scope": _section_list(sections, "Write scope"),
+        "scope": _section_list(sections, "Scope"),
+        "non_goals": _section_list(sections, "Non-goals"),
+        "acceptance": _section_list(sections, "Acceptance criteria"),
+        "risk": risk,
+        "human_gates": _human_gates(risk),
+        "skills": list(manifest.get("skills", [])),
+        "verification": verification,
+        "dependencies": _section_list(sections, "Dependencies"),
+        "open_decisions": _section_list(sections, "Open decisions"),
+        "context": {"required": _section_list(sections, "Additional context")},
+    }
+    for field in (
+        "modules",
+        "write_scope",
+        "scope",
+        "non_goals",
+        "acceptance",
+        "verification",
+        "dependencies",
+        "open_decisions",
+    ):
+        if len(task[field]) > MAX_ISSUE_LIST_ITEMS:
+            errors.append(f"generated task field exceeds {MAX_ISSUE_LIST_ITEMS} items: {field}")
+    errors.extend(validate_task_data(task, manifest, context_map, root))
+    return task, _unique(errors)
+
+
+def _toml_string(value: str) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _render_toml_array(name: str, values: list[str]) -> list[str]:
+    if not values:
+        return [f"{name} = []"]
+    lines = [f"{name} = ["]
+    lines.extend(f"  {_toml_string(value)}," for value in values)
+    lines.append("]")
+    return lines
+
+
+def render_task_toml(task: dict[str, Any]) -> str:
+    """Render a task using a fixed order so generated drafts are reproducible."""
+    lines = ["version = 1"]
+    for field in ("id", "title", "source_issue", "type", "goal", "user_value"):
+        value = task.get(field)
+        if field == "source_issue" and not value:
+            continue
+        lines.append(f"{field} = {_toml_string(str(value or ''))}")
+    for field in ("modules", "write_scope", "scope", "non_goals", "acceptance"):
+        lines.extend(_render_toml_array(field, list(task.get(field, []))))
+    lines.append(f"risk = {_toml_string(str(task.get('risk', '')))}")
+    for field in (
+        "human_gates",
+        "skills",
+        "verification",
+        "dependencies",
+        "open_decisions",
+    ):
+        lines.extend(_render_toml_array(field, list(task.get(field, []))))
+    lines.extend(["", "[context]"])
+    lines.extend(_render_toml_array("required", list(task.get("context", {}).get("required", []))))
+    return "\n".join(lines) + "\n"
+
+
+def render_issue_feedback(task: dict[str, Any], errors: list[str]) -> str:
+    lines = [ISSUE_FEEDBACK_MARKER]
+    if errors:
+        lines.extend(
+            [
+                "## Harness task-contract validation: needs input",
+                "",
+                "Edit the structured issue fields below. No task contract was accepted or committed.",
+                "",
+                "### Required corrections",
+                "",
+            ]
+        )
+        lines.extend(
+            f"- <code>{html.escape(error[:MAX_FEEDBACK_ERROR_CHARS])}</code>"
+            for error in errors
+        )
+    else:
+        lines.extend(
+            [
+                "## Harness task-contract validation: draft ready",
+                "",
+                "The issue produced a valid draft. Review it before deliberately "
+                "adding it to `.agents/tasks/`.",
+                "",
+                "<pre><code>",
+                html.escape(render_task_toml(task).rstrip()),
+                "</code></pre>",
+            ]
+        )
+    return "\n".join(lines) + "\n"
+
+
+def _import_target_parts(
+    node: ast.Import | ast.ImportFrom,
+    source: Path,
+    source_root: Path,
+) -> list[tuple[list[str], int]]:
+    if isinstance(node, ast.Import):
+        return [(alias.name.split("."), node.lineno) for alias in node.names]
+    if node.level == 0:
+        base = (node.module or "").split(".")
+        if node.module in {"app", "backend.app"}:
+            return [(base + alias.name.split("."), node.lineno) for alias in node.names]
+        return [(base, node.lineno)]
+    relative = source.relative_to(source_root).with_suffix("")
+    package = ["app", *relative.parts[:-1]]
+    keep = len(package) - (node.level - 1)
+    base = package[: max(keep, 0)]
+    if node.module:
+        return [(base + node.module.split("."), node.lineno)]
+    return [(base + alias.name.split("."), node.lineno) for alias in node.names]
+
+
+def _target_module(
+    parts: list[str],
+    prefixes: list[str],
+    modules: set[str],
+) -> tuple[str, list[str]] | None:
+    for raw_prefix in sorted(prefixes, key=lambda value: len(value.split(".")), reverse=True):
+        prefix = raw_prefix.split(".")
+        if parts[: len(prefix)] != prefix or len(parts) <= len(prefix):
+            continue
+        module = parts[len(prefix)]
+        if module in modules:
+            return module, parts[len(prefix) + 1 :]
+    return None
+
+
+def validate_import_boundaries(root: Path, config: dict[str, Any]) -> list[str]:
+    """Enforce public cross-module import surfaces for the Python modular monolith."""
+    errors: list[str] = []
+    if config.get("version") != 1:
+        errors.append("import-boundaries.version must equal 1")
+    backend_root = config.get("backend_root")
+    prefixes = config.get("package_prefixes")
+    module_values = config.get("modules")
+    public_values = config.get("public_surfaces")
+    for name, value in (
+        ("package_prefixes", prefixes),
+        ("modules", module_values),
+        ("public_surfaces", public_values),
+    ):
+        if not isinstance(value, list) or not value or any(not isinstance(item, str) for item in value):
+            errors.append(f"import-boundaries.{name} must be a non-empty string list")
+    if not isinstance(backend_root, str) or not backend_root:
+        errors.append("import-boundaries.backend_root must be a non-empty string")
+    if errors:
+        return errors
+
+    source_root = root / backend_root
+    if not source_root.exists():
+        return []
+    modules = set(module_values)
+    public_surfaces = set(public_values)
+    for source in sorted(source_root.rglob("*.py")):
+        relative = source.relative_to(source_root)
+        if not relative.parts or relative.parts[0] not in modules:
+            continue
+        source_module = relative.parts[0]
+        try:
+            tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
+        except (OSError, SyntaxError) as exc:
+            location = source.relative_to(root).as_posix()
+            errors.append(f"{location}: cannot parse Python for import-boundary validation: {exc}")
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.Import, ast.ImportFrom)):
+                continue
+            for parts, line in _import_target_parts(node, source, source_root):
+                target = _target_module(parts, list(prefixes), modules)
+                if target is None:
+                    continue
+                target_module, remainder = target
+                if target_module == source_module:
+                    continue
+                if remainder and remainder[0] in public_surfaces:
+                    continue
+                target_name = ".".join([target_module, *remainder])
+                allowed = ", ".join(sorted(public_surfaces))
+                location = source.relative_to(root).as_posix()
+                errors.append(
+                    f"{location}:{line}: {source_module} cannot import {target_name}; "
+                    f"cross-module imports must use one of: {allowed}"
+                )
+    return errors
 
 
 def _require_string(data: dict[str, Any], field: str, errors: list[str], prefix: str) -> None:
@@ -273,8 +622,26 @@ def validate_context_map(context_map: dict[str, Any], root: Path = ROOT) -> list
     return errors
 
 
+def validate_issue_forms(root: Path = ROOT) -> list[str]:
+    errors: list[str] = []
+    forms_root = root / ".github" / "ISSUE_TEMPLATE"
+    forms = sorted(path for path in forms_root.glob("*.yml") if path.name != "config.yml")
+    if not forms:
+        return ["no structured GitHub issue forms were found"]
+    for form in forms:
+        text = form.read_text(encoding="utf-8")
+        location = form.relative_to(root).as_posix()
+        for section in ISSUE_REQUIRED_SECTIONS:
+            if not re.search(rf"^\s+label:\s+{re.escape(section)}\s*$", text, re.MULTILINE):
+                errors.append(f"{location} is missing contract section: {section}")
+        if not any(label in text for label in ISSUE_TYPE_LABELS):
+            errors.append(f"{location} is missing a supported type label")
+    return errors
+
+
 def validate_harness(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
+    errors.extend(validate_issue_forms(root))
     try:
         manifest = load_toml(root / "harness" / "manifest.toml")
     except (OSError, tomllib.TOMLDecodeError) as exc:
@@ -287,6 +654,7 @@ def validate_harness(root: Path = ROOT) -> list[str]:
         "canonical_skill_root",
         "claude_skill_root",
         "context_map",
+        "import_boundaries",
         "task_contract",
         "state_contract",
         "governance",
@@ -439,6 +807,16 @@ def validate_repository(root: Path = ROOT) -> list[str]:
         if "- Status: Accepted" not in adr.read_text(encoding="utf-8"):
             errors.append(f"baseline ADR is not recorded as Accepted: {relative_path(adr, root)}")
 
+    import_boundaries = manifest.get("import_boundaries")
+    if isinstance(import_boundaries, str):
+        try:
+            boundary_config = load_toml(repository_path(import_boundaries, root))
+            errors.extend(validate_import_boundaries(root, boundary_config))
+        except (OSError, ValueError, tomllib.TOMLDecodeError) as exc:
+            errors.append(f"cannot load import-boundary contract: {exc}")
+    else:
+        errors.append("manifest.import_boundaries must be a repository path")
+
     git_check = subprocess.run(
         ["git", "diff", "--check", "HEAD"],
         cwd=root,
@@ -576,6 +954,34 @@ def command_context(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_draft_task(args: argparse.Namespace) -> int:
+    try:
+        event_path = Path(args.event).resolve()
+        with event_path.open("r", encoding="utf-8") as handle:
+            event = json.load(handle)
+        manifest = load_toml(MANIFEST_PATH)
+        context_map = load_toml(repository_path(manifest["context_map"]))
+        task, errors = task_from_issue_event(event, manifest, context_map, ROOT)
+    except (KeyError, OSError, ValueError, json.JSONDecodeError, tomllib.TOMLDecodeError) as exc:
+        task, errors = {}, [f"cannot generate task draft: {exc}"]
+
+    feedback = render_issue_feedback(task, errors)
+    if args.feedback:
+        Path(args.feedback).write_text(feedback, encoding="utf-8")
+    if errors:
+        print_errors("Issue task-contract generation", errors)
+        if not args.feedback:
+            print(feedback, end="")
+        return 1
+
+    rendered = render_task_toml(task)
+    if args.output:
+        Path(args.output).write_text(rendered, encoding="utf-8")
+    else:
+        print(rendered, end="")
+    return 0
+
+
 def run_harness_tests() -> int:
     completed = subprocess.run(
         [
@@ -629,6 +1035,15 @@ def build_parser() -> argparse.ArgumentParser:
     context.add_argument("--task", required=True, help="task TOML contract inside the repository")
     context.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     context.set_defaults(handler=command_context)
+
+    draft_task = commands.add_parser(
+        "draft-task",
+        help="generate and validate a draft task contract from a GitHub issue event",
+    )
+    draft_task.add_argument("--event", required=True, help="GitHub issues event JSON")
+    draft_task.add_argument("--output", help="write valid draft TOML to this path")
+    draft_task.add_argument("--feedback", help="write issue feedback Markdown to this path")
+    draft_task.set_defaults(handler=command_draft_task)
 
     verify = commands.add_parser("verify", help="run deterministic verification")
     verify.add_argument("--scope", choices=("harness", "repository", "all"), default="all")

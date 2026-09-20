@@ -1,0 +1,60 @@
+name: Issue task contract
+
+on:
+  issues:
+    types: [opened, edited, labeled, unlabeled, reopened]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: issue-contract-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  draft-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: "3.14"
+      - name: Generate and validate draft task contract
+        id: draft
+        shell: bash
+        run: |
+          set +e
+          python tools/researchmap.py draft-task \
+            --event "$GITHUB_EVENT_PATH" \
+            --output "$RUNNER_TEMP/task.toml" \
+            --feedback "$RUNNER_TEMP/feedback.md"
+          result=$?
+          set -e
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+      - name: Create or update harness feedback
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          FEEDBACK_PATH: ${{ runner.temp }}/feedback.md
+        shell: bash
+        run: |
+          set -euo pipefail
+          comments_endpoint="repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments"
+          comment_id="$(gh api --paginate --slurp "$comments_endpoint" \
+            --jq '[.[][] | select(.user.login == "github-actions[bot]") | select(.body | contains("<!-- researchmap-harness-task-contract -->"))][0].id // ""')"
+          jq -Rs '{body: .}' < "$FEEDBACK_PATH" > "$RUNNER_TEMP/comment.json"
+          if test -n "$comment_id"; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" \
+              --input "$RUNNER_TEMP/comment.json" >/dev/null
+          else
+            gh api --method POST "$comments_endpoint" \
+              --input "$RUNNER_TEMP/comment.json" >/dev/null
+          fi
+          cat "$FEEDBACK_PATH" >> "$GITHUB_STEP_SUMMARY"
+      - name: Reject incomplete task intake
+        if: steps.draft.outputs.result != '0'
+        run: exit 1

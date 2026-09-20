@@ -1,10 +1,11 @@
 version = 1
-name = "ResearchMAP Agent Harness"
+name = "ResearchMAP Agent Harness V1.1"
 minimum_python = "3.11"
 canonical_agent_instructions = "AGENTS.md"
 canonical_skill_root = ".agents/skills"
 claude_skill_root = ".claude/skills"
 context_map = "harness/context-map.toml"
+import_boundaries = "harness/import-boundaries.toml"
 task_contract = "harness/contracts/task-contract.md"
 state_contract = "harness/contracts/task-state.md"
 governance = "harness/governance.md"
@@ -35,9 +36,11 @@ required_paths = [
   "harness/README.md",
   "harness/manifest.toml",
   "harness/context-map.toml",
+  "harness/import-boundaries.toml",
   "harness/governance.md",
   "harness/contracts/task-contract.md",
   "harness/contracts/task-state.md",
+  "harness/examples/issue-event.json",
   "tools/researchmap.py",
   "tests/harness/test_researchmap_harness.py",
   "docs/README.md",
@@ -57,4 +60,5 @@ required_paths = [
   ".agents/templates/review.md",
   ".agents/tasks",
   ".github/PULL_REQUEST_TEMPLATE.md",
+  ".github/workflows/issue-contract.yml",
 ]

@@ -3,102 +3,101 @@ description: A bounded product capability derived from the approved specificatio
 title: "[Feature] "
 labels: ["type:feature"]
 body:
+  - type: markdown
+    attributes:
+      value: Complete every required field. The harness will generate and validate a draft task contract in an issue comment.
   - type: input
-    id: issue_id
+    id: task_id
     attributes:
-      label: Issue ID
-      placeholder: RM-000
+      label: Task ID
+      placeholder: RM-FEATURE-001
     validations:
       required: true
   - type: textarea
-    id: problem
+    id: goal
     attributes:
-      label: Problem and goal
-      description: State the user problem and measurable outcome.
+      label: Goal
+      description: State one observable outcome.
     validations:
       required: true
   - type: textarea
-    id: story
+    id: user_value
     attributes:
-      label: User story or workflow
+      label: User value
+      description: Explain who benefits and why.
+    validations:
+      required: true
+  - type: dropdown
+    id: modules
+    attributes:
+      label: Modules
+      multiple: true
+      options: [harness, identity, research-lifecycle, documents-submissions, review-supervision, quality-integrity, knowledge-intelligence, publication, collaboration-recognition, notifications, governance-audit, integrations, frontend, backend, infrastructure]
     validations:
       required: true
   - type: textarea
-    id: references
+    id: write_scope
     attributes:
-      label: Specification and ADR references
-      description: Link exact baseline sections and accepted decisions.
+      label: Write scope
+      description: One repository-relative file or glob per line.
+      placeholder: "- backend/app/research_lifecycle/**\n- frontend/src/features/proposals/**"
     validations:
       required: true
   - type: textarea
     id: scope
     attributes:
-      label: Affected modules and requirements
-    validations:
-      required: true
-  - type: textarea
-    id: harness_route
-    attributes:
-      label: Context-routing modules, canonical skills, and write ownership
-      description: Name the context-map modules, required skills, and repository paths owned by this task.
-    validations:
-      required: true
-  - type: dropdown
-    id: risk
-    attributes:
-      label: Harness risk level
-      options:
-        - Low
-        - Medium
-        - High
-        - Critical
-    validations:
-      required: true
-  - type: textarea
-    id: gates
-    attributes:
-      label: Required human gates and unresolved decisions
-      description: Apply harness/governance.md and identify anything that blocks implementation or merge.
-    validations:
-      required: true
-  - type: textarea
-    id: acceptance
-    attributes:
-      label: Acceptance criteria
-      placeholder: "- [ ] Given ... when ... then ..."
+      label: Scope
+      description: One included behavior per line.
     validations:
       required: true
   - type: textarea
     id: non_goals
     attributes:
       label: Non-goals
+      description: One explicitly excluded behavior per line.
     validations:
       required: true
   - type: textarea
-    id: impacts
+    id: acceptance
     attributes:
-      label: Data, API, UI, security, and migration impact
+      label: Acceptance criteria
+      placeholder: "- Given ... when ... then ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk
+      options: [Low, Medium, High, Critical]
+      default: 1
     validations:
       required: true
   - type: textarea
-    id: tests
+    id: verification
     attributes:
-      label: Required tests and validation commands
-    validations:
-      required: true
+      label: Additional verification
+      description: Optional task-specific commands in addition to full harness verification.
   - type: textarea
-    id: demonstration
+    id: dependencies
     attributes:
-      label: Vertical demonstration path
-      description: Explain how a reviewer will exercise the complete narrow behaviour.
-    validations:
-      required: true
+      label: Dependencies
+      description: Optional task IDs or prerequisites, one per line.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Optional repository paths beyond deterministic routing, one per line.
+  - type: textarea
+    id: decisions
+    attributes:
+      label: Open decisions
+      description: Decisions that still require a human answer. Leave empty when none remain.
   - type: checkboxes
     id: ready
     attributes:
       label: Ready check
       options:
-        - label: The issue meets the repository Definition of Ready.
+        - label: The scope and acceptance criteria describe one focused vertical outcome.
           required: true
-        - label: Unresolved human or architecture decisions are identified.
+        - label: No secret, credential, private research content, or personal data is included.
           required: true

@@ -10,7 +10,7 @@ This repository contains the revised V1 design baseline and the engineering gove
 - [Source-of-truth policy](docs/governance/source-of-truth.md)
 - [Revised V1 scope](docs/product/v1-scope.md)
 - [System architecture](docs/architecture/system-architecture.md)
-- [Agent Harness V1](harness/README.md)
+- [Agent Harness V1.1](harness/README.md)
 - [Development workflow](docs/development/workflow.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
@@ -58,4 +58,4 @@ scripts/             Compatibility and development utilities
 
 ## Current phase
 
-The repository now includes Agent Harness V1 on top of the engineering foundation. Product implementation must proceed as test-driven vertical slices; do not claim functionality until executable code and its required tests are merged.
+The repository includes Agent Harness V1.1 with structured issue intake, draft task generation, progressive context routing, reusable skills, deterministic verification, persistent state and initial backend import-boundary checks. Product implementation proceeds as test-driven vertical slices; functionality is complete only with executable code and its required tests.

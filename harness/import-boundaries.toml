@@ -1,0 +1,18 @@
+version = 1
+backend_root = "backend/app"
+package_prefixes = ["app", "backend.app"]
+public_surfaces = ["contracts", "events", "public"]
+modules = [
+  "identity",
+  "organization",
+  "research_lifecycle",
+  "documents_submissions",
+  "review_supervision",
+  "quality_integrity",
+  "research_knowledge",
+  "publication",
+  "collaboration_recognition",
+  "notifications",
+  "governance_audit",
+  "integrations",
+]

@@ -3,58 +3,98 @@ description: Bounded engineering work with no new product behavior
 title: "[Task] "
 labels: ["type:technical"]
 body:
-  - type: textarea
-    id: outcome
+  - type: markdown
     attributes:
-      label: Problem and technical outcome
+      value: Define one technical outcome. The harness will generate and validate a draft task contract in an issue comment.
+  - type: input
+    id: task_id
+    attributes:
+      label: Task ID
+      placeholder: RM-TECH-001
     validations:
       required: true
   - type: textarea
-    id: references
+    id: goal
     attributes:
-      label: Architecture, ADR, or specification references
+      label: Goal
+      description: State the engineering problem and observable technical outcome.
+    validations:
+      required: true
+  - type: textarea
+    id: user_value
+    attributes:
+      label: User value
+      description: Explain the delivery, reliability, security, or maintenance value.
+    validations:
+      required: true
+  - type: dropdown
+    id: modules
+    attributes:
+      label: Modules
+      multiple: true
+      options: [harness, identity, research-lifecycle, documents-submissions, review-supervision, quality-integrity, knowledge-intelligence, publication, collaboration-recognition, notifications, governance-audit, integrations, frontend, backend, infrastructure]
+    validations:
+      required: true
+  - type: textarea
+    id: write_scope
+    attributes:
+      label: Write scope
+      description: One repository-relative file or glob per line.
     validations:
       required: true
   - type: textarea
     id: scope
     attributes:
-      label: Write scope and non-goals
+      label: Scope
+      description: One included change per line.
     validations:
       required: true
   - type: textarea
-    id: harness_route
+    id: non_goals
     attributes:
-      label: Context-routing modules and canonical skills
-      description: Name the context-map modules and reusable procedures required for this task.
-    validations:
-      required: true
-  - type: dropdown
-    id: risk
-    attributes:
-      label: Harness risk level
-      options:
-        - Low
-        - Medium
-        - High
-        - Critical
-    validations:
-      required: true
-  - type: textarea
-    id: gates
-    attributes:
-      label: Human gates and open decisions
-      description: Apply harness/governance.md and identify anything that blocks implementation or merge.
+      label: Non-goals
+      description: One excluded change per line.
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
-      label: Acceptance criteria and validation commands
+      label: Acceptance criteria
+      placeholder: "- Given ..., when ..., then ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk
+      options: [Low, Medium, High, Critical]
+      default: 1
     validations:
       required: true
   - type: textarea
-    id: risks
+    id: verification
     attributes:
-      label: Security, data, compatibility, and rollback considerations
-    validations:
-      required: true
+      label: Additional verification
+      description: Task-specific commands beyond full harness verification.
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Optional repository paths, one per line.
+  - type: textarea
+    id: decisions
+    attributes:
+      label: Open decisions
+  - type: checkboxes
+    id: ready
+    attributes:
+      label: Ready check
+      options:
+        - label: The task fits one focused pull request.
+          required: true
+        - label: Architecture changes are identified and require an ADR before implementation.
+          required: true

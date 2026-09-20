@@ -1,12 +1,14 @@
 # Agent-assisted development workflow
 
 ```text
-Task contract -> Deterministic context route -> Canonical skill
+Structured issue -> Validated draft contract -> Deterministic context route -> Canonical skill
 -> Failing behaviour test -> Thin vertical implementation -> Verification
 -> Persistent handoff -> Independent/human review -> CI -> Merge
 ```
 
 The repository harness is defined in `harness/README.md`. The same task contract, canonical skills and verification command apply regardless of the coding agent. Agent-specific files are adapters only.
+
+The issue workflow generates a reviewable draft and updates one validation comment. Issue content remains untrusted; no generated contract enters `.agents/tasks/` until a contributor reviews and commits it deliberately.
 
 ## Vertical delivery and TDD
 
