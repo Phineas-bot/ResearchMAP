@@ -1,10 +1,18 @@
 # Agent-assisted development workflow
 
 ```text
-Approved baseline -> Agent-ready issue -> Isolated branch/worktree
--> Plan -> Implement + tests -> Self-check -> Independent review
--> Human architecture/product review -> CI -> Merge
+Task contract -> Deterministic context route -> Canonical skill
+-> Failing behaviour test -> Thin vertical implementation -> Verification
+-> Persistent handoff -> Independent/human review -> CI -> Merge
 ```
+
+The repository harness is defined in `harness/README.md`. The same task contract, canonical skills and verification command apply regardless of the coding agent. Agent-specific files are adapters only.
+
+## Vertical delivery and TDD
+
+Each product increment must expose one narrow but usable path through the required UI/API, application, domain, persistence and supporting boundaries. Horizontal setup is allowed only when it forms an executable walking skeleton used by the next slice. Begin with a failing behaviour-level test, implement the minimum path, and keep lower-level tests focused on important rules and failure cases.
+
+The structured context route is a starting set. Load extra material only for a discovered dependency and record the reason in task state or handoff.
 
 ## Ownership
 
@@ -16,7 +24,7 @@ Use `needs-human-decision` and stop affected work for specification conflicts, a
 
 ## Handoff
 
-Use `.agents/templates/handoff.md`. A handoff is not a claim of completion; it is an auditable account of scope, changes, checks, risks, and next action.
+Use `.agents/templates/handoff.md` and `harness/contracts/task-state.md`. A handoff is not a claim of completion; it is an auditable account of scope, changes, checks, risks, gates, and next action.
 
 ## Review severity
 

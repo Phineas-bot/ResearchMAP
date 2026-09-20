@@ -22,6 +22,31 @@ body:
     validations:
       required: true
   - type: textarea
+    id: harness_route
+    attributes:
+      label: Context-routing modules and canonical skills
+      description: Name the context-map modules and reusable procedures required for this task.
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Harness risk level
+      options:
+        - Low
+        - Medium
+        - High
+        - Critical
+    validations:
+      required: true
+  - type: textarea
+    id: gates
+    attributes:
+      label: Human gates and open decisions
+      description: Apply harness/governance.md and identify anything that blocks implementation or merge.
+    validations:
+      required: true
+  - type: textarea
     id: acceptance
     attributes:
       label: Acceptance criteria and validation commands

@@ -30,6 +30,7 @@ frontend/dist/
 # Editors and operating systems
 .idea/
 .vscode/
+CLAUDE.local.md
 .DS_Store
 Thumbs.db
 

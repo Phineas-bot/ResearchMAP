@@ -1,0 +1,59 @@
+version = 1
+id = "RM-HARNESS-001"
+title = "Establish the portable Agent Harness V1"
+type = "technical"
+goal = "Provide deterministic task routing, reusable procedures, verification and persistent handoff contracts."
+user_value = "ResearchMAP can be implemented consistently by different coding agents without loading the entire documentation set."
+modules = ["harness"]
+write_scope = [
+  "AGENTS.md",
+  "CLAUDE.md",
+  "README.md",
+  "CONTRIBUTING.md",
+  ".gitignore",
+  "harness/**",
+  ".agents/**",
+  ".claude/**",
+  "tools/**",
+  "tests/harness/**",
+  "scripts/validate-repository.ps1",
+  "docs/README.md",
+  "docs/development/**",
+  ".github/**",
+]
+scope = [
+  "agent-neutral task and state contracts",
+  "deterministic progressive context routing",
+  "canonical reusable skills with thin adapters",
+  "cross-platform verification and CI integration",
+]
+non_goals = [
+  "autonomous multi-agent orchestration",
+  "automatic merge or deployment",
+  "vector-based memory or context selection",
+]
+acceptance = [
+  "Given a valid task contract, context routing returns only global, task-type, module and explicitly required paths without duplicates.",
+  "Given an invalid contract or adapter, harness validation fails with an actionable error.",
+  "Given Codex or Claude Code, the same canonical procedures and verification command remain authoritative.",
+  "Given a new session, tracked task state and handoff contracts provide enough evidence to continue without the original conversation.",
+]
+risk = "medium"
+human_gates = ["before_merge"]
+skills = [
+  "plan-vertical-slice",
+  "implement-tdd-slice",
+  "verify-change",
+  "review-boundaries",
+  "persist-handoff",
+]
+verification = [
+  "python tools/researchmap.py context --task .agents/tasks/RM-HARNESS-001/task.toml --json",
+  "python tools/researchmap.py verify --scope all",
+  "validate every canonical and adapter skill with quick_validate.py",
+]
+dependencies = []
+open_decisions = []
+
+[context]
+required = []

@@ -2,7 +2,9 @@
 
 Roles define bounded responsibilities; they do not grant permission to ignore repository instructions, accepted ADRs, or human decision boundaries.
 
-All roles must read `AGENTS.md`, `docs/governance/source-of-truth.md`, the nearest scoped instructions, relevant baseline sections and ADRs, and the assigned issue. Use the templates in `templates/` for tasks, reviews, and handoffs.
+All roles enter through `AGENTS.md` and `harness/README.md`. Resolve the assigned task's context instead of preloading every baseline, then use the nearest scoped instructions and relevant canonical skills in `skills/`. Use the templates in `templates/` for tasks, reviews, and handoffs.
+
+Roles describe responsibility. Skills describe reusable execution procedures. Neither grants permission beyond the task contract or human gates.
 
 | Role | Contract |
 | --- | --- |

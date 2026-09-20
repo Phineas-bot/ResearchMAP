@@ -4,7 +4,14 @@
 
 ## Goal
 
-## User story or technical outcome
+## User value and observable vertical outcome
+
+## Task type, modules, and risk
+
+- Type:
+- Context-routing modules:
+- Risk: low / medium / high / critical
+- Human gates:
 
 ## Source references
 
@@ -12,6 +19,12 @@
 - ADRs:
 
 ## Affected modules and write ownership
+
+## Context route and canonical skills
+
+- Structured contract:
+- Additional context and reason:
+- Skills:
 
 ## Requirements and acceptance criteria
 
@@ -28,6 +41,8 @@
 ## Security/privacy impact
 
 ## Tests and validation commands
+
+## Demonstration path
 
 ## Dependencies and open decisions
 

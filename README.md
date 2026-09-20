@@ -10,6 +10,7 @@ This repository contains the revised V1 design baseline and the engineering gove
 - [Source-of-truth policy](docs/governance/source-of-truth.md)
 - [Revised V1 scope](docs/product/v1-scope.md)
 - [System architecture](docs/architecture/system-architecture.md)
+- [Agent Harness V1](harness/README.md)
 - [Development workflow](docs/development/workflow.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
@@ -42,16 +43,19 @@ The canonical domain record is `ResearchWork`. PostgreSQL owns authoritative sta
 ## Repository layout
 
 ```text
-.agents/             Agent role contracts and task templates
+.agents/             Canonical agent roles, skills and task templates
+.claude/             Thin Claude Code skill adapters
 .github/             Issue, pull-request, dependency and CI policy
 backend/             FastAPI application introduced through delivery increments
 frontend/            React application introduced through delivery increments
+harness/             Portable task, context, risk and state contracts
 infrastructure/      Local and deployment infrastructure
 docs/baseline/       Revised approved V1 design documents
 docs/                Canonical indexes, decisions and engineering guides
-scripts/             Repository validation and development utilities
+tools/               Cross-platform harness and verification entry point
+scripts/             Compatibility and development utilities
 ```
 
 ## Current phase
 
-The repository is in engineering-foundation setup. Do not claim product functionality until executable code and its required tests are merged.
+The repository now includes Agent Harness V1 on top of the engineering foundation. Product implementation must proceed as test-driven vertical slices; do not claim functionality until executable code and its required tests are merged.
