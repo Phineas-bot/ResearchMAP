@@ -15,3 +15,7 @@ This is a navigation summary; the baseline remains authoritative.
 | Public user | Search approved public research | Cannot traverse internal ResearchWorks, submissions or reviews |
 
 Every endpoint and background operation must check authorization and resource visibility server-side. Graph, search, analytics, and notification outputs must be filtered to the current viewer.
+
+The exact V1 transition and publication authorities are approved in
+[V1 implementation policies](v1-implementation-policies.md). This summary must
+not be interpreted to grant broader academic or publication capability.
