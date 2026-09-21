@@ -44,8 +44,9 @@ jobs:
         run: |
           set -euo pipefail
           comments_endpoint="repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments"
-          comment_id="$(gh api --paginate --slurp "$comments_endpoint" \
-            --jq '[.[][] | select(.user.login == "github-actions[bot]") | select(.body | contains("<!-- researchmap-harness-task-contract -->"))][0].id // ""')"
+          comment_ids="$(gh api --paginate "$comments_endpoint" \
+            --jq '.[] | select(.user.login == "github-actions[bot]") | select(.body | contains("<!-- researchmap-harness-task-contract -->")) | .id')"
+          comment_id="${comment_ids%%$'\n'*}"
           jq -Rs '{body: .}' < "$FEEDBACK_PATH" > "$RUNNER_TEMP/comment.json"
           if test -n "$comment_id"; then
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" \
