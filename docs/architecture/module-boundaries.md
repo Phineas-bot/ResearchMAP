@@ -18,3 +18,7 @@ The modular monolith should converge on these bounded areas. Names may be refine
 | Integration layer | GitHub, Crossref, ORCID, LLM, integrity, email and storage adapters |
 
 Modules communicate through explicit service interfaces or domain events. They may not directly mutate another module's persistence objects.
+
+## Executable import boundary
+
+The initial architecture fitness rule is configured in `harness/import-boundaries.toml` and runs through repository verification. Python code inside one backend domain module may import another module only through its `contracts`, `events`, or `public` package. Direct cross-module imports of domain, application, persistence, infrastructure, route or other internals fail verification. Static import enforcement begins before the application scaffold so each new module enters with the same boundary.

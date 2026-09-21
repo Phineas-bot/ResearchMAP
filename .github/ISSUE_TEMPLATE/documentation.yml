@@ -3,21 +3,97 @@ description: Correct or improve repository documentation
 title: "[Docs] "
 labels: ["type:docs"]
 body:
-  - type: textarea
-    id: gap
+  - type: markdown
     attributes:
-      label: Documentation gap or incorrect claim
+      value: Describe a verifiable documentation outcome. The harness will generate and validate a draft task contract in an issue comment.
+  - type: input
+    id: task_id
+    attributes:
+      label: Task ID
+      placeholder: RM-DOCS-001
     validations:
       required: true
   - type: textarea
-    id: truth
+    id: goal
     attributes:
-      label: Authoritative source and verified behavior
+      label: Goal
+      description: State the gap, incorrect claim, or required documentation outcome.
+    validations:
+      required: true
+  - type: textarea
+    id: user_value
+    attributes:
+      label: User value
+      description: Explain how the correction helps contributors, reviewers, operators, or users.
+    validations:
+      required: true
+  - type: dropdown
+    id: modules
+    attributes:
+      label: Modules
+      multiple: true
+      options: [harness, identity, research-lifecycle, documents-submissions, review-supervision, quality-integrity, knowledge-intelligence, publication, collaboration-recognition, notifications, governance-audit, integrations, frontend, backend, infrastructure]
+    validations:
+      required: true
+  - type: textarea
+    id: write_scope
+    attributes:
+      label: Write scope
+      description: Documentation paths that may change, one per line.
     validations:
       required: true
   - type: textarea
     id: scope
     attributes:
-      label: Files, diagrams, links, and acceptance criteria
+      label: Scope
+      description: Required corrections, diagrams, or links, one per line.
     validations:
       required: true
+  - type: textarea
+    id: non_goals
+    attributes:
+      label: Non-goals
+      description: Documentation or implementation excluded from this task.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk
+      options: [Low, Medium, High, Critical]
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Additional verification
+      description: Link, diagram, or rendering checks beyond full harness verification.
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Authoritative repository paths, one per line.
+  - type: textarea
+    id: decisions
+    attributes:
+      label: Open decisions
+  - type: checkboxes
+    id: ready
+    attributes:
+      label: Ready check
+      options:
+        - label: An authoritative source or verified behavior supports the requested change.
+          required: true
+        - label: The task does not silently change accepted architecture or product scope.
+          required: true
