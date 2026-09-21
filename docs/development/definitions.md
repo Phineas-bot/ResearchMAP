@@ -18,3 +18,7 @@ An issue is agent-ready when it has a clear problem, goal and user value; releva
 - CI is green and an independent reviewer has no unresolved Blocker or Major findings.
 - Required human gates are satisfied.
 - The task state and handoff accurately list validation performed, remaining limitations and the next action.
+
+For ResearchMAP V1, readiness and completion also apply the approved workflow,
+demonstration, publication, provider-egress, retention and pilot-import decisions
+in [V1 implementation policies](../product/v1-implementation-policies.md).
