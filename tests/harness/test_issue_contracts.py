@@ -160,6 +160,15 @@ class IssueContractTests(unittest.TestCase):
         self.assertNotIn("<script>", feedback)
         self.assertIn("&lt;script&gt;", feedback)
 
+    def test_issue_workflow_uses_compatible_comment_pagination(self) -> None:
+        workflow = (ROOT / ".github" / "workflows" / "issue-contract.yml").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertNotIn("--paginate --slurp", workflow)
+        self.assertIn('comment_ids="$(gh api --paginate "$comments_endpoint"', workflow)
+        self.assertIn("comment_id=\"${comment_ids%%$'\\n'*}\"", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()
