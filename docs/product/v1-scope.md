@@ -30,3 +30,6 @@ The approved BSc implementation demonstrates an institutional platform that supp
 - No product feature is considered delivered until its tests and acceptance criteria pass.
 
 Detailed requirements and priorities remain in the product specification and implementation backlog under `docs/baseline/`.
+The approved workflow authority, demonstration standard, publication allowlist,
+provider-egress, retention and historical-import decisions are defined in
+[V1 implementation policies](v1-implementation-policies.md).
