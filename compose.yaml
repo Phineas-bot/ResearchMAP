@@ -140,11 +140,13 @@ services:
       - researchmap_neo4j_data:/data
       - researchmap_neo4j_logs:/logs
     healthcheck:
-      test: ["CMD-SHELL", "cypher-shell -u $${NEO4J_USER} -p $${NEO4J_PASSWORD} 'RETURN 1;' || exit 1"]
+      test:
+        - CMD-SHELL
+        - "attempt=0; until cypher-shell -u ${NEO4J_USER} -p ${NEO4J_PASSWORD} 'RETURN 1;'; do attempt=$((attempt + 1)); [ $attempt -ge 30 ] && exit 1; sleep 2; done"
       interval: 10s
-      timeout: 10s
-      retries: 20
-      start_period: 30s
+      timeout: 70s
+      retries: 3
+      start_period: 5s
     networks: [researchmap]
 
 networks:
