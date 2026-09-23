@@ -43,6 +43,7 @@ The exact file list is recorded in `.agents/tasks/RM-010/state.toml`.
 | Smoke script syntax and static Compose structure | Passed |
 | pnpm and Python dependency audits | Passed; no known vulnerabilities |
 | `python tools/researchmap.py verify --scope all` | Passed; 17 tests |
+| GitHub Actions on `8043698` | Passed; all 5 workflows green |
 
 ## Not run or incomplete
 
