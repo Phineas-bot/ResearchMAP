@@ -1,51 +1,118 @@
 version = 1
 task_id = "RM-010"
 task_contract = ".agents/tasks/RM-010/task.toml"
-status = "planned"
+status = "in_progress"
 owner = "implementation-agent"
 branch = "feat/rm-010-walking-skeleton"
-updated_at = "2026-09-23T17:24:51Z"
-completed_acceptance = []
+updated_at = "2026-09-23T18:04:30Z"
+completed_acceptance = [
+  "Given the stack is ready, when a user opens the browser, then the ResearchMAP shell and dependency status are visible.",
+  "Given a dependency is unavailable, when the shell loads, then it displays an actionable degraded or error state rather than false readiness.",
+  "The slice has deterministic smoke tests and setup documentation.",
+]
 changed_files = [
-  ".agents/tasks/RM-010/task.toml",
   ".agents/tasks/RM-010/state.toml",
+  ".agents/tasks/RM-010/handoff.md",
+  "backend/.dockerignore",
+  "backend/Dockerfile",
+  "backend/README.md",
+  "backend/app/__init__.py",
+  "backend/app/main.py",
+  "backend/app/system/__init__.py",
+  "backend/app/system/readiness.py",
+  "backend/app/system/routes.py",
+  "backend/app/system/settings.py",
+  "backend/app/worker.py",
+  "backend/pyproject.toml",
+  "backend/tests/test_system_readiness.py",
+  "backend/uv.lock",
+  "compose.yaml",
+  "frontend/.dockerignore",
+  "frontend/.prettierignore",
+  "frontend/Dockerfile",
+  "frontend/README.md",
+  "frontend/eslint.config.js",
+  "frontend/index.html",
+  "frontend/nginx.conf",
+  "frontend/package.json",
+  "frontend/pnpm-lock.yaml",
+  "frontend/src/App.test.tsx",
+  "frontend/src/App.tsx",
+  "frontend/src/api/system.ts",
+  "frontend/src/main.tsx",
+  "frontend/src/styles.css",
+  "frontend/src/test/setup.ts",
+  "frontend/tsconfig.app.json",
+  "frontend/tsconfig.json",
+  "frontend/tsconfig.node.json",
+  "frontend/vite.config.ts",
+  "infrastructure/README.md",
+  "tests/smoke/walking_skeleton.sh",
 ]
 decisions = [
   "Use the repository's canonical compose.yaml path; do not create a parallel compose.yml.",
   "RM-010 remains a walking skeleton only: authentication, domain workflows, cloud deployment and optional providers are excluded.",
   "The primary entry points are the documented Compose command and the browser-visible application shell.",
   "No domain persistence, academic authorization, audit event or notification behavior is introduced by this slice.",
+  "Compose process health uses API liveness while /api/v1/system/readiness reports truthful dependency readiness, allowing the shell to explain degraded startup.",
+  "The API and worker use official psycopg and Neo4j clients and share one named local document-storage volume.",
 ]
 risks = [
-  "Application dependency choices must follow docs/development/dependency-policy.md and remain within the approved FastAPI/React/Compose architecture.",
-  "The implementation must show truthful degraded states without treating an unavailable dependency as ready.",
+  "Docker is unavailable in the implementation environment, so real image builds and multi-container startup remain unverified locally.",
+  "The existing integration workflow validates Compose but starts only PostgreSQL and Neo4j; the complete smoke script must run before merge.",
 ]
 blockers = []
 human_decisions_required = [
-  "Human review is required before the implementation PR may merge; this does not block implementation.",
+  "Human review is required before the implementation PR may merge.",
+  "A reviewer or CI environment with Docker must run bash tests/smoke/walking_skeleton.sh and confirm every container becomes healthy.",
 ]
 next_actions = [
-  "Run context routing for .agents/tasks/RM-010/task.toml.",
-  "Create feat/rm-010-walking-skeleton from current main.",
-  "Begin with a failing behavior-level smoke test for the real Compose-to-browser path.",
+  "Review the implementation PR against issue #12 and the RM-010 task contract.",
+  "Run bash tests/smoke/walking_skeleton.sh on a Docker-capable workstation or CI runner.",
+  "After the smoke test and human review pass, update the task state and merge the PR.",
 ]
-
-[[checks]]
-command = "GitHub issue-contract workflow run 35894994530"
-result = "passed"
-evidence = "Issue #12 produced one valid draft-ready task contract after correcting compose.yml to compose.yaml."
-
-[[checks]]
-command = "Bounded plan-vertical-slice context review"
-result = "passed"
-evidence = "Reviewed routed backend, frontend, infrastructure, deployment, dependency, API, testing and architecture guidance; no unresolved architecture or product decision was found."
 
 [[checks]]
 command = "python tools/researchmap.py context --task .agents/tasks/RM-010/task.toml"
-result = "not_run"
-evidence = "Run from the implementation checkout after this readiness contract reaches main."
+result = "passed"
+evidence = "The harness routed the global, technical, frontend, backend, infrastructure, and task-required context with the five contracted skills."
+
+[[checks]]
+command = "uv run --offline --no-project --with pytest --with fastapi --with httpx pytest backend/tests/test_system_readiness.py"
+result = "passed"
+evidence = "The required TDD red phase failed during collection with ModuleNotFoundError: app before implementation existed."
+
+[[checks]]
+command = "uv sync --all-groups --frozen && uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest"
+result = "passed"
+evidence = "Backend lockfile sync, lint, formatting, strict type checks, and 5 readiness tests passed."
+
+[[checks]]
+command = "pnpm install --frozen-lockfile && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test --run && pnpm build"
+result = "passed"
+evidence = "Frontend frozen install, lint, formatting, type checks, 3 runtime-state tests, and production build passed."
+
+[[checks]]
+command = "bash -n tests/smoke/walking_skeleton.sh and static YAML structure assertions"
+result = "passed"
+evidence = "The smoke script parses; Compose YAML contains exactly frontend, api, worker, postgres, and neo4j, each with a healthcheck."
+
+[[checks]]
+command = "pnpm audit --audit-level high"
+result = "passed"
+evidence = "No known frontend dependency vulnerabilities were found."
+
+[[checks]]
+command = "uv run --with pip-audit pip-audit"
+result = "passed"
+evidence = "No known backend dependency vulnerabilities were found; the unpublished local project itself was skipped."
 
 [[checks]]
 command = "python tools/researchmap.py verify --scope all"
+result = "passed"
+evidence = "All 17 harness unit tests and the repository contract passed."
+
+[[checks]]
+command = "docker compose config --quiet && bash tests/smoke/walking_skeleton.sh"
 result = "not_run"
-evidence = "The readiness PR CI will execute repository verification after this state file is committed."
+evidence = "Docker is not installed in this execution environment; this remains required before merge."
