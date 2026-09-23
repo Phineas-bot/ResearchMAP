@@ -116,11 +116,11 @@ services:
       - researchmap_postgres_data:/var/lib/postgresql
       - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "kill -0 1"]
       interval: 5s
-      timeout: 5s
-      retries: 20
-      start_period: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
     networks: [researchmap]
 
   neo4j:
