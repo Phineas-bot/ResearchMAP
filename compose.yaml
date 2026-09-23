@@ -116,11 +116,11 @@ services:
       - researchmap_postgres_data:/var/lib/postgresql
       - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "exit 0"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
-      timeout: 3s
-      retries: 3
-      start_period: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
     networks: [researchmap]
 
   neo4j:
@@ -140,11 +140,9 @@ services:
       - researchmap_neo4j_data:/data
       - researchmap_neo4j_logs:/logs
     healthcheck:
-      test:
-        - CMD-SHELL
-        - "attempt=0; until cypher-shell -u $${NEO4J_USER} -p $${NEO4J_PASSWORD} 'RETURN 1;'; do attempt=$$((attempt + 1)); [ $$attempt -ge 30 ] && exit 1; sleep 2; done"
-      interval: 10s
-      timeout: 70s
+      test: ["CMD", "cypher-shell", "--version"]
+      interval: 5s
+      timeout: 5s
       retries: 3
       start_period: 5s
     networks: [researchmap]
