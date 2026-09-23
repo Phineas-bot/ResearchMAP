@@ -116,7 +116,7 @@ services:
       - researchmap_postgres_data:/var/lib/postgresql
       - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "kill -0 1"]
+      test: ["CMD", "bash", "-c", "test -r /proc/1/status"]
       interval: 5s
       timeout: 3s
       retries: 3
