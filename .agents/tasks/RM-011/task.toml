@@ -1,0 +1,65 @@
+version = 1
+id = "RM-011"
+title = "[RM-011] Engineering contracts are executable"
+source_issue = "https://github.com/Phineas-bot/ResearchMAP/issues/13"
+type = "technical"
+goal = "Turn the scaffold's configuration, module, database, API, UI, dependency, and CI conventions into executable contracts."
+user_value = "Agents and human contributors get fast deterministic feedback when a change violates the agreed engineering shape."
+modules = [
+  "harness",
+  "frontend",
+  "backend",
+  "infrastructure",
+]
+write_scope = [
+  "backend/**",
+  "frontend/**",
+  "infrastructure/**",
+  ".github/workflows/**",
+  "tests/**",
+  "docs/api/**",
+  "docs/development/**",
+]
+scope = [
+  "Validate configuration and secrets at startup.",
+  "Establish migrations and modular package/public-contract conventions.",
+  "Apply API and UI error/response conventions.",
+  "Lock dependencies and run backend, frontend, service, and harness checks in CI.",
+]
+non_goals = [
+  "Implement business workflows.",
+  "Introduce microservices or production deployment.",
+]
+acceptance = [
+  "Invalid configuration fails early with a useful message.",
+  "A migration can be applied and reversed or safely superseded in the test environment.",
+  "Forbidden module coupling and API/UI contract regressions fail deterministic checks.",
+  "Pinned dependency and CI commands work from documented clean setup.",
+]
+risk = "medium"
+human_gates = [
+  "before_merge",
+]
+skills = [
+  "plan-vertical-slice",
+  "implement-tdd-slice",
+  "verify-change",
+  "review-boundaries",
+  "persist-handoff",
+]
+verification = [
+  "python tools/researchmap.py verify --scope all",
+  "Run the task-specific backend, frontend, integration, and end-to-end tests introduced by this issue.",
+]
+dependencies = [
+  "RM-010",
+]
+open_decisions = []
+
+[context]
+required = [
+  "docs/architecture/module-boundaries.md",
+  "docs/api/api-conventions.md",
+  "docs/development/dependency-policy.md",
+  "docs/testing/test-strategy.md",
+]

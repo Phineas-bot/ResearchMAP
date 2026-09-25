@@ -1,0 +1,48 @@
+version = 1
+task_id = "RM-011"
+task_contract = ".agents/tasks/RM-011/task.toml"
+status = "blocked"
+owner = "implementation-agent"
+branch = "feat/rm-011-engineering-contracts"
+updated_at = "2026-09-25T00:00:00Z"
+completed_acceptance = []
+changed_files = [
+  ".agents/tasks/RM-011/task.toml",
+  ".agents/tasks/RM-011/state.toml",
+]
+decisions = [
+  "Keep RM-011 bounded to executable engineering contracts; business workflows, microservices, and production deployment remain excluded.",
+  "Use the existing medium-risk governance policy: implementation may start once dependencies are complete, but human review is required before merge.",
+  "Treat RM-010 as a real implementation precondition because RM-011 hardens the scaffold introduced by that slice.",
+]
+risks = [
+  "RM-011 spans backend, frontend, infrastructure, CI, and harness paths; implementation must preserve the documented module boundaries and remain one reviewable vertical engineering slice.",
+  "Migration reversibility and dependency locking require deterministic clean-environment verification.",
+]
+blockers = [
+  "RM-010 is incomplete: issue #12 remains open and draft PR #49 still requires Docker Compose smoke verification and merge.",
+]
+human_decisions_required = [
+  "Human review is required before the implementation PR may merge; this does not block implementation after RM-010 is complete.",
+]
+next_actions = [
+  "Complete and merge RM-010 PR #49.",
+  "Remove the dependency blocker and change this state to planned.",
+  "Add the agent-ready label to issue #13 only after the approved contract is on main and RM-010 is complete.",
+  "Run context routing, create feat/rm-011-engineering-contracts from current main, and begin with a failing executable-contract test.",
+]
+
+[[checks]]
+command = "Bounded plan-vertical-slice context review"
+result = "passed"
+evidence = "Reviewed the issue, governance, context map, module boundaries, API conventions, dependency policy, and test strategy; no unresolved product or architecture decision was found."
+
+[[checks]]
+command = "python tools/researchmap.py context --task .agents/tasks/RM-011/task.toml"
+result = "passed"
+evidence = "Contract validated successfully and routed the expected global, technical, harness, frontend, backend, infrastructure, and explicitly required context."
+
+[[checks]]
+command = "python tools/researchmap.py verify --scope all"
+result = "not_run"
+evidence = "The readiness PR CI will execute repository verification after the contract and state are committed."
