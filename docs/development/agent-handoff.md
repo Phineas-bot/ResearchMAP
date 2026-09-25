@@ -1,5 +1,5 @@
 # Agent handoff guidance
 
-Complete `.agents/templates/handoff.md` at the end of every bounded implementation task. State facts: what changed, what was validated, what failed or was skipped, and what remains. Include specification and ADR references for non-obvious decisions.
+Use the implementation PR or final response as the default handoff. Include the outcome, important decisions, changed interfaces, exact checks and results, limitations, risks, and next action.
 
-Never write “all tests pass” unless the named commands completed successfully in the current checkout. Never label a feature complete based only on generated files or an unverified implementation.
+Create a tracked checkpoint only when work is interrupted long enough that repository state and commits cannot explain how to continue. Never claim an unrun check passed or store credentials, sensitive documents, raw conversations, or private reasoning.

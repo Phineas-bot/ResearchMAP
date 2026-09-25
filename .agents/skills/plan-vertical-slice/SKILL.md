@@ -1,18 +1,15 @@
 ---
 name: plan-vertical-slice
-description: Convert a ready ResearchMAP feature or technical task into one bounded, demonstrable vertical slice with explicit context, ownership, tests, risk gates, and non-goals.
+description: Produce a short implementation plan for cross-layer, high-risk, or genuinely ambiguous work.
 ---
 
 # Plan a vertical slice
 
-Use this before implementing product behaviour or a cross-layer engineering increment.
+1. Use the issue or user request as the source of the goal and acceptance criteria.
+2. Read only the affected scoped instructions and specifications.
+3. Identify the observable outcome, entry point, data effect, authorization boundary, failure behavior, and verification path.
+4. Select the thinnest end-to-end path and the first useful failing test.
+5. State dependencies, non-goals, rollback concerns, and any decision that truly requires a human.
+6. Apply the risk gates in `harness/governance.md`.
 
-1. Validate the task against `harness/contracts/task-contract.md`. Do not repair ambiguous product or academic policy by guessing.
-2. Run `python tools/researchmap.py context --task <task.toml>` when a structured contract exists. Read the returned context and the nearest scoped `AGENTS.md`; expand context only for a discovered dependency and record why.
-3. Confirm the risk level and required human gates in `harness/governance.md`. Stop when a gate has not been satisfied.
-4. State the single observable outcome, actors, entry point, persistence effect, authorization boundary, audit/notification effect, and failure behaviour.
-5. Define the thinnest end-to-end path that demonstrates that outcome. Preserve module boundaries; crossing layers does not authorize coupling domain internals.
-6. Order tests from acceptance or contract behaviour down to the smallest useful domain and component tests. Identify the first intentionally failing test.
-7. Record write ownership, dependencies, non-goals, verification commands, rollback concerns, and a demonstration path.
-
-The plan is ready only when another agent can implement it without loading unrelated baselines or inventing a decision.
+Record the plan where the work is coordinated. Use a durable checkpoint when work must survive a long interruption.

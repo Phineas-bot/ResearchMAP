@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("researchmap_harness", ROOT / "tools" / "researchmap.py")
+SPEC = importlib.util.spec_from_file_location("project_harness", ROOT / "tools" / "harness.py")
 assert SPEC and SPEC.loader
 harness = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(harness)

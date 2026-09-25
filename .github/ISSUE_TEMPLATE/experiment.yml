@@ -1,66 +1,26 @@
 name: Experiment or spike
-description: Reproducible investigation that produces evidence rather than production behavior
+description: Bounded investigation that produces reproducible evidence
 title: "[Experiment] "
 labels: ["type:research"]
 body:
-  - type: markdown
+  - type: textarea
+    id: question
     attributes:
-      value: Define a bounded question and reproducible evidence. The harness will generate and validate a draft task contract in an issue comment.
-  - type: input
-    id: task_id
-    attributes:
-      label: Task ID
-      placeholder: RM-EXPERIMENT-001
+      label: Question or hypothesis
     validations:
       required: true
   - type: textarea
-    id: goal
+    id: method
     attributes:
-      label: Goal
-      description: State the question, hypothesis, or decision this experiment informs.
+      label: Method and evidence
+      description: Include data provenance, metrics, constraints, and reproducibility needs.
     validations:
       required: true
   - type: textarea
-    id: user_value
+    id: success
     attributes:
-      label: User value
-      description: Explain how the evidence improves a product or engineering decision.
-    validations:
-      required: true
-  - type: dropdown
-    id: modules
-    attributes:
-      label: Modules
-      multiple: true
-      options: [harness, identity, research-lifecycle, documents-submissions, review-supervision, quality-integrity, knowledge-intelligence, publication, collaboration-recognition, notifications, governance-audit, integrations, frontend, backend, infrastructure]
-    validations:
-      required: true
-  - type: textarea
-    id: write_scope
-    attributes:
-      label: Write scope
-      description: Experiment, fixture, evaluation, and report paths, one per line.
-    validations:
-      required: true
-  - type: textarea
-    id: scope
-    attributes:
-      label: Scope
-      description: Dataset provenance, method, metrics, threshold, time box, and reproducibility requirements.
-    validations:
-      required: true
-  - type: textarea
-    id: non_goals
-    attributes:
-      label: Non-goals
-      description: Production changes and unsupported conclusions excluded from this experiment.
-    validations:
-      required: true
-  - type: textarea
-    id: acceptance
-    attributes:
-      label: Acceptance criteria
-      description: Define required evidence, reproducibility, and decision output.
+      label: Completion criteria
+      description: What evidence or decision output ends the experiment?
     validations:
       required: true
   - type: dropdown
@@ -71,29 +31,10 @@ body:
       default: 1
     validations:
       required: true
-  - type: textarea
-    id: verification
-    attributes:
-      label: Additional verification
-  - type: textarea
-    id: dependencies
-    attributes:
-      label: Dependencies
-  - type: textarea
-    id: context
-    attributes:
-      label: Additional context
-      description: Relevant evaluation and guardrail paths, one per line.
-  - type: textarea
-    id: decisions
-    attributes:
-      label: Open decisions
   - type: checkboxes
-    id: ready
+    id: safety
     attributes:
-      label: Ready check
+      label: Guardrails
       options:
-        - label: Dataset privacy, provenance, and permitted use are addressed.
-          required: true
-        - label: The experiment does not silently modify production behavior.
+        - label: Data privacy and permitted use are addressed, and production behavior will not be changed silently.
           required: true

@@ -24,7 +24,7 @@ Code is evidence of implementation, not authority to redefine the product. See `
 | API | [API conventions](api/api-conventions.md) | Contract and error conventions |
 | Security | [Threat surface](security/threat-surface.md) | Required controls and reviews |
 | Development | [Workflow](development/workflow.md) | Issue-to-merge process and agent handoffs |
-| Agent harness | [Harness V1.1](../harness/README.md) | Structured task intake, portable context routing, skills, verification, risk gates and persistent state |
+| Agent harness | [Harness guide](../harness/README.md) | Issue-to-implementation flow, portable verification and risk-based gates |
 | Testing | [Test strategy](testing/test-strategy.md) | Test layers and critical scenarios |
 | Sprints | [Sprint map](sprints/README.md) | Delivery sequence |
 | Decisions | [ADR index](adr/README.md) | Accepted architecture decisions |
