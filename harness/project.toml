@@ -1,0 +1,51 @@
+version = 2
+name = "ResearchMAP"
+minimum_python = "3.11"
+canonical_skill_root = ".agents/skills"
+claude_skill_root = ".claude/skills"
+verification_command = "python tools/harness.py verify --scope all"
+instructions = [
+  "AGENTS.md",
+  "docs/governance/source-of-truth.md",
+]
+
+[checks]
+import_boundaries = "harness/import-boundaries.toml"
+
+[repository]
+required_paths = [
+  "AGENTS.md",
+  "CLAUDE.md",
+  "README.md",
+  "SECURITY.md",
+  "compose.yaml",
+  "harness/README.md",
+  "harness/project.toml",
+  "harness/governance.md",
+  "harness/import-boundaries.toml",
+  "tools/harness.py",
+  "tools/researchmap.py",
+  "tests/harness/test_lean_harness.py",
+  "tests/harness/test_import_boundaries.py",
+  "docs/governance/source-of-truth.md",
+  "docs/product/v1-scope.md",
+  "docs/architecture/system-architecture.md",
+  "docs/development/definitions.md",
+  "docs/testing/test-strategy.md",
+  "backend/AGENTS.md",
+  "frontend/AGENTS.md",
+  "infrastructure/AGENTS.md",
+  ".github/PULL_REQUEST_TEMPLATE.md",
+  ".github/workflows/repository-governance.yml",
+]
+
+[[repository.rules]]
+description = "product baseline"
+glob = "docs/baseline/*.md"
+minimum = 11
+
+[[repository.rules]]
+description = "accepted architecture decisions"
+glob = "docs/adr/[0-9][0-9][0-9]-*.md"
+exact = 13
+contains = "- Status: Accepted"
