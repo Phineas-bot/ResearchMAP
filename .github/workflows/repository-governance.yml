@@ -9,12 +9,12 @@ permissions:
   contents: read
 
 jobs:
-  repository-contract:
+  lean-harness:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - name: Verify repository and Agent Harness V1.1
-        run: python tools/researchmap.py verify --scope all
+      - name: Verify Lean Agent Harness V2
+        run: python tools/harness.py verify --scope all

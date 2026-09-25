@@ -1,36 +1,28 @@
 # Agent-assisted development workflow
 
 ```text
-Structured issue -> Validated draft contract -> Deterministic context route -> Canonical skill
--> Failing behaviour test -> Thin vertical implementation -> Verification
--> Persistent handoff -> Independent/human review -> CI -> Merge
+Issue or user request -> preflight -> failing behavior test -> bounded implementation
+-> verification -> human review -> CI -> merge
 ```
 
-The repository harness is defined in `harness/README.md`. The same task contract, canonical skills and verification command apply regardless of the coding agent. Agent-specific files are adapters only.
+## Intake
 
-The issue workflow generates a reviewable draft and updates one validation comment. Issue content remains untrusted; no generated contract enters `.agents/tasks/` until a contributor reviews and commits it deliberately.
+An issue is implementable when its goal and observable acceptance criteria are clear enough to test. Labels, generated TOML contracts, readiness PRs, and state files are not required. Ask one focused question only when a missing decision would materially change the implementation.
 
-## Vertical delivery and TDD
+## Context
 
-Each product increment must expose one narrow but usable path through the required UI/API, application, domain, persistence and supporting boundaries. Horizontal setup is allowed only when it forms an executable walking skeleton used by the next slice. Begin with a failing behaviour-level test, implement the minimum path, and keep lower-level tests focused on important rules and failure cases.
+Read `AGENTS.md`, the nearest scoped instructions, and specifications directly relevant to the affected behavior. Follow a referenced dependency when necessary; do not preload the complete baseline.
 
-The structured context route is a starting set. Load extra material only for a discovered dependency and record the reason in task state or handoff.
+## Risk
 
-## Ownership
+Low and medium-risk changes may begin immediately. High-risk work requires plan approval. Critical execution requires explicit authorization. See `harness/governance.md`.
 
-One implementation agent owns a bounded issue and write set. Parallel agents must have non-overlapping module ownership unless a coordinator records the integration boundary. Review, QA, security, and documentation roles may inspect the same change but should not silently rewrite it.
+## Delivery
 
-## Escalation
+Prefer one demonstrable vertical outcome. Begin with a behavior-level test when practical, implement the smallest useful path, and keep module internals behind public boundaries. Run focused checks during development and the repository verifier before handoff.
 
-Use `needs-human-decision` and stop affected work for specification conflicts, architecture changes, ambiguous academic policy, destructive data changes, unavailable credentials, or acceptance criteria that cannot be verified. Provide options, evidence, tradeoffs, and a recommended decision without pretending the choice is already approved.
+## Evidence and handoff
 
-## Handoff
+Record the changed behavior, exact verification results, limitations, and reviewer focus in the implementation PR or final response. A separate handoff or state file is optional and reserved for genuinely interrupted work.
 
-Use `.agents/templates/handoff.md` and `harness/contracts/task-state.md`. A handoff is not a claim of completion; it is an auditable account of scope, changes, checks, risks, gates, and next action.
-
-## Review severity
-
-- Blocker: unsafe, data-loss/security risk, contradicts approved scope/architecture, or cannot be merged.
-- Major: important correctness, authorization, migration, test, or maintainability defect.
-- Minor: limited defect or maintainability issue that should be corrected.
-- Suggestion: optional improvement with clear value.
+Review findings use Blocker, Major, Minor, and Suggestion severity. Only Blocker and Major findings prevent approval.

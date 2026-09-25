@@ -4,18 +4,17 @@ All work is issue-driven and specification-led.
 
 ## Workflow
 
-1. Confirm the issue or task contract satisfies the Definition of Ready.
-2. Resolve its minimum safe context with `python tools/researchmap.py context --task <task.toml>` when a structured contract is present.
-3. Create a correctly named branch or isolated worktree.
-4. Apply `plan-vertical-slice` and record the bounded plan, risk gates, write ownership and non-goals.
-5. Use `implement-tdd-slice` to deliver the smallest demonstrable end-to-end behaviour.
-6. Add or update tests and documentation as part of that slice.
-7. Run task-specific checks and `python tools/researchmap.py verify --scope all`.
-8. Open a pull request using the repository template.
-9. Obtain independent review and resolve blocking findings.
-10. Persist the handoff and merge only when required CI checks and human gates pass.
+1. Confirm the issue or user request has a clear goal and observable acceptance criteria.
+2. Read only the relevant specifications and nearest scoped `AGENTS.md`.
+3. Classify risk; low and medium work may begin immediately, while high and critical work require the gates in `harness/governance.md`.
+4. Create a correctly named branch or isolated worktree.
+5. Deliver the smallest demonstrable behavior with focused tests.
+6. Update affected documentation and migrations as part of the change.
+7. Run task-specific checks and `python tools/harness.py verify --scope all`.
+8. Open one implementation pull request and include exact verification evidence.
+9. Obtain human review and resolve Blocker or Major findings before merge.
 
-See `harness/README.md` for the portable execution contract and `docs/development/workflow.md` for ownership and escalation rules.
+No readiness label, generated task contract, state file, or planning pull request is required. See `harness/README.md` for the portable workflow.
 
 ## Commit messages
 
