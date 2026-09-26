@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from app.system.readiness import build_readiness_service
+from app.system.settings import RuntimeSettings
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("researchmap.worker")
@@ -20,10 +21,11 @@ def stop_worker(_signum: int, _frame: object) -> None:
 def main() -> None:
     signal.signal(signal.SIGTERM, stop_worker)
     signal.signal(signal.SIGINT, stop_worker)
-    interval = float(os.getenv("WORKER_HEARTBEAT_SECONDS", "10"))
-    heartbeat_path = Path(os.getenv("WORKER_HEARTBEAT_PATH", "/tmp/worker/heartbeat"))
+    settings = RuntimeSettings.from_environment()
+    interval = settings.worker_heartbeat_seconds
+    heartbeat_path = Path(settings.worker_heartbeat_path)
     heartbeat_path.parent.mkdir(parents=True, exist_ok=True)
-    readiness = build_readiness_service()
+    readiness = build_readiness_service(settings)
 
     logger.info("ResearchMAP worker started")
     while running:

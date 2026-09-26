@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { isApiProblemError } from "./api/client";
 import { fetchSystemReadiness } from "./api/system";
 
 const displayNames: Record<string, string> = {
@@ -25,6 +26,7 @@ export function WorkspacePage() {
     retry: false,
     refetchInterval: 10_000,
   });
+  const problem = isApiProblemError(readiness.error) ? readiness.error : null;
 
   return (
     <main className="workspace">
@@ -67,7 +69,11 @@ export function WorkspacePage() {
         {readiness.isError ? (
           <div className="notice notice--error" role="alert">
             <strong>The API cannot be reached.</strong>
-            <span>Check the frontend and API container logs, then retry.</span>
+            <span>
+              {problem?.message ??
+                "Check the frontend and API container logs, then retry."}
+            </span>
+            {problem ? <span>Reference: {problem.requestId}</span> : null}
             <button type="button" onClick={() => readiness.refetch()}>
               Retry check
             </button>

@@ -10,6 +10,10 @@ trap cleanup EXIT
 
 "${compose[@]}" up -d --build --wait
 
+"${compose[@]}" exec -T api alembic upgrade head
+"${compose[@]}" exec -T api alembic downgrade base
+"${compose[@]}" exec -T api alembic upgrade head
+
 curl --fail --silent --show-error http://localhost:${FRONTEND_PORT:-3000}/ \
   | grep --quiet "ResearchMAP"
 

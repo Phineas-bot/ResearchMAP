@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { WorkspacePage } from "./App";
@@ -16,6 +16,7 @@ function renderWorkspace() {
 }
 
 afterEach(() => {
+  cleanup();
   vi.unstubAllGlobals();
 });
 
@@ -97,5 +98,33 @@ describe("workspace runtime status", () => {
       "The API cannot be reached",
     );
     expect(screen.getByRole("button", { name: "Retry check" })).toBeEnabled();
+  });
+
+  it("shows the API problem message and request reference", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "service_unavailable",
+              message: "The service is temporarily unavailable.",
+              details: {},
+              request_id: "82a66293-6d12-491f-a461-70e7392b1277",
+            },
+          }),
+          { status: 500, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+
+    renderWorkspace();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The service is temporarily unavailable.",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Reference: 82a66293-6d12-491f-a461-70e7392b1277",
+    );
   });
 });

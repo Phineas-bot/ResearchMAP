@@ -61,6 +61,17 @@ required_paths = ["missing.txt"]
         self.assertIn("tools/harness.py", required)
         self.assertIn("harness/project.toml", required)
 
+    def test_engineering_contract_artifacts_are_required(self) -> None:
+        project = harness.load_toml(ROOT / "harness" / "project.toml")
+        required = project["repository"]["required_paths"]
+
+        self.assertIn("backend/alembic.ini", required)
+        self.assertIn("backend/uv.lock", required)
+        self.assertIn("frontend/pnpm-lock.yaml", required)
+        self.assertIn(".github/workflows/backend.yml", required)
+        self.assertIn(".github/workflows/frontend.yml", required)
+        self.assertIn(".github/workflows/integration.yml", required)
+
 
 if __name__ == "__main__":
     unittest.main()

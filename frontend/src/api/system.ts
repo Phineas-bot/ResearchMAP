@@ -1,3 +1,5 @@
+import { requestJson } from "./client";
+
 export type DependencyStatus = "ready" | "unavailable";
 
 export interface DependencyReadiness {
@@ -14,14 +16,8 @@ export interface SystemReadiness {
 export async function fetchSystemReadiness(
   signal?: AbortSignal,
 ): Promise<SystemReadiness> {
-  const response = await fetch("/api/v1/system/readiness", {
-    headers: { Accept: "application/json" },
+  return requestJson<SystemReadiness>("/api/v1/system/readiness", {
     signal,
+    acceptedStatuses: [200, 503],
   });
-
-  if (response.status !== 200 && response.status !== 503) {
-    throw new Error(`Readiness request failed with status ${response.status}`);
-  }
-
-  return (await response.json()) as SystemReadiness;
 }
