@@ -273,3 +273,114 @@ footer a {
     animation: none;
   }
 }
+
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 28px 0 16px;
+}
+
+.app-header__user {
+  margin: 0;
+  font-weight: 700;
+}
+
+.app-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.app-nav a {
+  display: inline-block;
+  padding: 8px 14px;
+  border: 1px solid rgba(143, 202, 176, 0.2);
+  border-radius: 999px;
+  color: #cfe4da;
+  text-decoration: none;
+}
+
+.app-nav a[aria-current="page"] {
+  border-color: #75d8ad;
+  color: #75d8ad;
+}
+
+.auth-page {
+  max-width: 520px;
+  padding-top: 72px;
+}
+
+.form {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.form--inline {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(143, 202, 176, 0.14);
+}
+
+.form label,
+.role-switcher label {
+  display: grid;
+  gap: 6px;
+  color: #abc0b7;
+  font-size: 0.92rem;
+}
+
+.form input,
+.form select,
+.role-switcher select {
+  padding: 10px 12px;
+  border: 1px solid rgba(143, 202, 176, 0.28);
+  border-radius: 8px;
+  background: rgba(7, 17, 15, 0.8);
+  color: #e9f2ee;
+  font: inherit;
+}
+
+.app-header button,
+.form button,
+.admin-user button {
+  justify-self: start;
+  padding: 9px 16px;
+  border: 1px solid rgba(143, 202, 176, 0.35);
+  border-radius: 8px;
+  background: rgba(117, 216, 173, 0.12);
+  color: #e9f2ee;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+:focus-visible {
+  outline: 3px solid #75d8ad;
+  outline-offset: 2px;
+}
+
+.hint,
+.role-switcher__empty {
+  margin: 0;
+  color: #8fa69c;
+  font-size: 0.88rem;
+}
+
+.field-error {
+  margin: 0;
+  color: #f2a39a;
+}
+
+.admin-user {
+  align-items: flex-start;
+}

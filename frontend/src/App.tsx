@@ -29,7 +29,7 @@ export function WorkspacePage() {
   const problem = isApiProblemError(readiness.error) ? readiness.error : null;
 
   return (
-    <main className="workspace">
+    <div className="overview">
       <header className="hero">
         <div>
           <p className="eyebrow">Local research infrastructure</p>
@@ -113,6 +113,6 @@ export function WorkspacePage() {
         <span>Walking skeleton · local environment</span>
         <a href="/api/docs">API documentation</a>
       </footer>
-    </main>
+    </div>
   );
 }

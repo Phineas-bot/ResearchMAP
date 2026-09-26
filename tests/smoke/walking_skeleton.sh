@@ -79,6 +79,16 @@ test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${
   "${api}/me")" = "401"
 rm -f "${cookie_jar}"
 
+# The browser origin proxies the same cookie session through nginx.
+frontend_api="http://localhost:${FRONTEND_PORT:-3000}/api/v1"
+curl --fail --silent --show-error --cookie-jar "${cookie_jar}" \
+  --header 'Content-Type: application/json' \
+  --data '{"email":"researcher@researchmap.test","password":"researchmap-demo-only"}' \
+  "${frontend_api}/auth/sign-in" >/dev/null
+curl --fail --silent --show-error --cookie "${cookie_jar}" "${frontend_api}/me" \
+  | grep --quiet '"capabilities":\["workspace.research"\]'
+rm -f "${cookie_jar}"
+
 curl --fail --silent --show-error http://localhost:${FRONTEND_PORT:-3000}/ \
   | grep --quiet "ResearchMAP"
 

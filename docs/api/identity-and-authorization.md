@@ -98,3 +98,14 @@ RESEARCHMAP_ENV=development python -m app.identity.cli seed-demo
 ```
 
 `bootstrap-admin` is refused once an active system administrator exists.
+
+## Browser client
+
+The React client in `frontend/src/features/identity` and `frontend/src/app` works as follows:
+
+- It keeps the session only in the `HttpOnly` cookie.
+- It reads `/me` to decide what to render, and sends `X-CSRF-Token` on every change request.
+- It sends signed-out visitors to `/sign-in`, and shows the password-change screen while a temporary password is active.
+- Navigation comes from the active role's capabilities, and the switcher lists only the roles `/me` returned.
+- Switching roles or signing out clears every cached query, so data loaded under one role is never shown under another.
+- Routes are not the security boundary. For example, `/admin/users` renders the backend's `403` when the active role lacks `identity.administration`.

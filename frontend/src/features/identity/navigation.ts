@@ -1,0 +1,89 @@
+/**
+ * Role-aware navigation derived from the active role's capabilities.
+ *
+ * This only decides what to show. The backend enforces every capability and
+ * scope, so a hidden link is never the thing that protects a resource.
+ */
+export interface NavigationItem {
+  to: string;
+  label: string;
+  capability: string | null;
+}
+
+export const NAVIGATION: readonly NavigationItem[] = [
+  { to: "/", label: "Overview", capability: null },
+  { to: "/research", label: "My research", capability: "workspace.research" },
+  {
+    to: "/supervision",
+    label: "Supervision",
+    capability: "workspace.supervision",
+  },
+  { to: "/reviews", label: "Reviews", capability: "workspace.review" },
+  {
+    to: "/department",
+    label: "Department",
+    capability: "workspace.department",
+  },
+  { to: "/faculty", label: "Faculty", capability: "workspace.faculty" },
+  {
+    to: "/research-administration",
+    label: "Research administration",
+    capability: "workspace.research_administration",
+  },
+  {
+    to: "/admin/users",
+    label: "User administration",
+    capability: "identity.administration",
+  },
+];
+
+export function navigationFor(
+  capabilities: readonly string[],
+): NavigationItem[] {
+  return NAVIGATION.filter(
+    (item) =>
+      item.capability === null || capabilities.includes(item.capability),
+  );
+}
+
+export const ROLE_OPTIONS: readonly {
+  code: string;
+  name: string;
+  scope: "institution" | "faculty" | "department";
+}[] = [
+  { code: "researcher", name: "Researcher", scope: "department" },
+  { code: "supervisor", name: "Supervisor", scope: "department" },
+  { code: "reviewer", name: "Reviewer / Examiner", scope: "department" },
+  {
+    code: "department_coordinator",
+    name: "Department Coordinator",
+    scope: "department",
+  },
+  {
+    code: "faculty_administrator",
+    name: "Faculty Administrator / Dean",
+    scope: "faculty",
+  },
+  {
+    code: "research_administrator",
+    name: "Research Administrator",
+    scope: "institution",
+  },
+  {
+    code: "system_administrator",
+    name: "System Administrator",
+    scope: "institution",
+  },
+];
+
+export function describeScope(role: {
+  scope: {
+    level: string;
+    faculty: { name: string } | null;
+    department: { name: string } | null;
+  };
+}): string {
+  if (role.scope.department) return role.scope.department.name;
+  if (role.scope.faculty) return role.scope.faculty.name;
+  return "Institution";
+}
