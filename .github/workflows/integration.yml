@@ -2,10 +2,22 @@ name: Service integration
 
 on:
   pull_request:
-    paths: ["backend/**", "compose.yaml", "infrastructure/**", ".github/workflows/integration.yml"]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "compose.yaml"
+      - "infrastructure/**"
+      - "tests/smoke/**"
+      - ".github/workflows/integration.yml"
   push:
     branches: [main]
-    paths: ["backend/**", "compose.yaml", "infrastructure/**", ".github/workflows/integration.yml"]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "compose.yaml"
+      - "infrastructure/**"
+      - "tests/smoke/**"
+      - ".github/workflows/integration.yml"
 
 permissions:
   contents: read
@@ -18,10 +30,11 @@ jobs:
       - uses: actions/checkout@v7
       - name: Validate Compose configuration
         run: docker compose config --quiet
-      - name: Start required services
-        run: docker compose up -d --wait postgres neo4j
+      - name: Run walking-skeleton smoke test
+        run: bash tests/smoke/walking_skeleton.sh
       - name: Show service status
-        run: docker compose ps
+        if: failure()
+        run: docker compose ps --all
       - name: Stop services
         if: always()
-        run: docker compose down --volumes
+        run: docker compose down --volumes --remove-orphans
