@@ -49,6 +49,36 @@ if "${compose[@]}" exec -T -e RESEARCHMAP_ENV=production api \
 fi
 "${compose[@]}" exec -T api python -m app.system.devtools reset --confirm
 
+# Institutional sign-in yields only the user's own scoped workspace over real HTTP.
+api="http://localhost:${API_PORT:-8000}/api/v1"
+cookie_jar="$(mktemp)"
+"${compose[@]}" exec -T api python -m app.identity.cli seed-demo >/dev/null
+if "${compose[@]}" exec -T -e RESEARCHMAP_BOOTSTRAP_PASSWORD=another-strong-password api \
+  python -m app.identity.cli bootstrap-admin --email second@researchmap.test --display-name Second; then
+  echo "bootstrap-admin ran although an administrator exists" >&2
+  exit 1
+fi
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' "${api}/me")" = "401"
+me_response="$(curl --fail --silent --show-error --cookie-jar "${cookie_jar}" \
+  --header 'Content-Type: application/json' \
+  --data '{"email":"coordinator@researchmap.test","password":"researchmap-demo-only"}' \
+  "${api}/auth/sign-in")"
+grep --quiet '"role_code":"department_coordinator"' <<<"${me_response}"
+grep --quiet '"capabilities":\["users.read_scoped","workspace.department"\]' <<<"${me_response}"
+csrf_token="$(sed -E 's/.*"csrf_token":"([^"]+)".*/\1/' <<<"${me_response}")"
+mathematician_id="$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" \
+  -d "${POSTGRES_DB:-researchmap}" -tAc \
+  "SELECT id FROM users WHERE email = 'mathematician@researchmap.test'")"
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+  "${api}/users/${mathematician_id}")" = "404"
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+  --request POST "${api}/auth/sign-out")" = "403"
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+  --header "X-CSRF-Token: ${csrf_token}" --request POST "${api}/auth/sign-out")" = "204"
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+  "${api}/me")" = "401"
+rm -f "${cookie_jar}"
+
 curl --fail --silent --show-error http://localhost:${FRONTEND_PORT:-3000}/ \
   | grep --quiet "ResearchMAP"
 

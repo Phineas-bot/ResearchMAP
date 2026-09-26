@@ -1,0 +1,185 @@
+from dataclasses import replace
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request, Response, status
+from sqlalchemy import Engine
+
+from app.governance_audit.public import record_audit
+from app.identity.passwords import password_problems
+from app.identity.public import (
+    SESSION_COOKIE,
+    authenticated_principal,
+    database_engine,
+    require_principal,
+    utc_now,
+)
+from app.identity.schemas import (
+    ActiveRoleRequest,
+    MeResponse,
+    PasswordChangeRequest,
+    SignInRequest,
+    UserProfileResponse,
+)
+from app.identity.service import (
+    SESSION_ABSOLUTE_TIMEOUT,
+    Principal,
+    can_view_profile,
+    change_password,
+    load_profile,
+    resolve_principal,
+    revoke_session,
+    sign_in,
+    switch_active_role,
+)
+from app.identity.views import me_view, researcher_profile_view
+from app.system.problems import ApplicationProblem
+
+router = APIRouter()
+
+EngineDependency = Annotated[Engine, Depends(database_engine)]
+SessionPrincipal = Annotated[Principal, Depends(authenticated_principal)]
+WorkspacePrincipal = Annotated[Principal, Depends(require_principal)]
+
+
+def _secure_cookies(request: Request) -> bool:
+    return bool(request.app.state.secure_cookies)
+
+
+def _set_session_cookie(request: Request, response: Response, token: str) -> None:
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=int(SESSION_ABSOLUTE_TIMEOUT.total_seconds()),
+        path="/api",
+        secure=_secure_cookies(request),
+        httponly=True,
+        samesite="lax",
+    )
+
+
+def _clear_session_cookie(request: Request, response: Response) -> None:
+    response.delete_cookie(
+        SESSION_COOKIE,
+        path="/api",
+        secure=_secure_cookies(request),
+        httponly=True,
+        samesite="lax",
+    )
+
+
+@router.post("/auth/sign-in", response_model=MeResponse)
+def sign_in_route(
+    body: SignInRequest,
+    request: Request,
+    response: Response,
+    engine: EngineDependency,
+) -> MeResponse:
+    now = utc_now()
+    view: MeResponse | None = None
+    with engine.begin() as connection:
+        issued = sign_in(connection, email=body.email, password=body.password, now=now)
+        if issued is not None:
+            principal = resolve_principal(connection, issued.token, now=now)
+            assert principal is not None
+            view = me_view(connection, principal, now=now)
+    if issued is None or view is None:
+        raise ApplicationProblem(401, "invalid_credentials", "The email or password is incorrect.")
+    _set_session_cookie(request, response, issued.token)
+    return view
+
+
+@router.post("/auth/sign-out", status_code=status.HTTP_204_NO_CONTENT)
+def sign_out_route(
+    principal: SessionPrincipal,
+    request: Request,
+    response: Response,
+    engine: EngineDependency,
+) -> None:
+    now = utc_now()
+    with engine.begin() as connection:
+        revoke_session(connection, principal.session_id, now=now)
+        record_audit(
+            connection,
+            action="identity.signed_out",
+            resource_type="user",
+            resource_id=principal.user_id,
+            actor_user_id=principal.user_id,
+            actor_role=None if principal.active_role is None else principal.active_role.role_code,
+            occurred_at=now,
+            details={"session_id": str(principal.session_id)},
+        )
+    _clear_session_cookie(request, response)
+
+
+@router.post("/auth/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password_route(
+    body: PasswordChangeRequest,
+    principal: SessionPrincipal,
+    engine: EngineDependency,
+) -> None:
+    problems = password_problems(body.new_password)
+    if problems:
+        raise ApplicationProblem(
+            422,
+            "validation_failed",
+            "The new password does not meet the password policy.",
+            {"field_errors": [{"field": "body.new_password", "message": p} for p in problems]},
+        )
+    with engine.begin() as connection:
+        changed = change_password(
+            connection,
+            principal,
+            current_password=body.current_password,
+            new_password=body.new_password,
+            now=utc_now(),
+        )
+    if not changed:
+        raise ApplicationProblem(403, "invalid_credentials", "The current password is incorrect.")
+
+
+@router.get("/me", response_model=MeResponse)
+def me_route(principal: SessionPrincipal, engine: EngineDependency) -> MeResponse:
+    with engine.connect() as connection:
+        return me_view(connection, principal, now=utc_now())
+
+
+@router.put("/me/active-role", response_model=MeResponse)
+def switch_role_route(
+    body: ActiveRoleRequest,
+    principal: WorkspacePrincipal,
+    engine: EngineDependency,
+) -> MeResponse:
+    now = utc_now()
+    view: MeResponse | None = None
+    with engine.begin() as connection:
+        assignment = switch_active_role(connection, principal, body.assignment_id, now=now)
+        if assignment is not None:
+            view = me_view(connection, replace(principal, active_role=assignment), now=now)
+    if view is None:
+        raise ApplicationProblem(
+            403,
+            "role_assignment_unavailable",
+            "That role is not available to you.",
+        )
+    return view
+
+
+@router.get("/users/{user_id}", response_model=UserProfileResponse)
+def user_profile_route(
+    user_id: UUID,
+    principal: WorkspacePrincipal,
+    engine: EngineDependency,
+) -> UserProfileResponse:
+    with engine.connect() as connection:
+        profile = load_profile(connection, user_id)
+        # Out-of-scope and missing users are indistinguishable to the caller.
+        if profile is None or not can_view_profile(principal, profile):
+            raise ApplicationProblem(404, "not_found", "Resource not found.")
+        return UserProfileResponse(
+            id=profile.id,
+            display_name=profile.display_name,
+            email=profile.email,
+            status="active" if profile.status == "active" else "inactive",
+            researcher_profile=researcher_profile_view(connection, profile.researcher_profile),
+        )

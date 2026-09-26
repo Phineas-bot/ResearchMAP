@@ -10,6 +10,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import Connection, Engine, func, select
 
+from app.schema import metadata
 from app.system import diagnostics
 from app.system.devtools import run as run_devtools
 from app.system.diagnostics import (
@@ -29,7 +30,6 @@ from app.system.work import (
     background_jobs,
     claim_job,
     execute_job,
-    metadata,
     outbox_events,
     relay_outbox,
     run_next_job,

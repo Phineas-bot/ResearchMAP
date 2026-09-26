@@ -23,7 +23,6 @@ from sqlalchemy import (
     Engine,
     Index,
     Integer,
-    MetaData,
     String,
     Table,
     Uuid,
@@ -35,18 +34,11 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 
+from app.system.database import metadata
 from app.system.observability import correlation_scope
 
 LOGGER = logging.getLogger(__name__)
 
-metadata = MetaData(
-    naming_convention={
-        "ix": "ix_%(table_name)s_%(column_0_N_name)s",
-        "uq": "uq_%(table_name)s_%(column_0_N_name)s",
-        "ck": "ck_%(table_name)s_%(constraint_name)s",
-        "pk": "pk_%(table_name)s",
-    }
-)
 
 _JSON = JSON().with_variant(JSONB(), "postgresql")
 _TIMESTAMP = DateTime(timezone=True)

@@ -45,6 +45,27 @@ class ProblemResponse(BaseModel):
     error: ProblemDetail
 
 
+class ApplicationProblem(Exception):
+    """A domain failure mapped to the stable API problem envelope.
+
+    Messages and details must be safe to show to the caller: they may not reveal
+    records, credentials, or internal state outside the caller's authority.
+    """
+
+    def __init__(
+        self,
+        status_code: int,
+        code: str,
+        message: str,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.code = code
+        self.message = message
+        self.details = details or {}
+
+
 def _request_id(request: Request) -> str:
     value = getattr(request.state, "request_id", None)
     return value if isinstance(value, str) else str(uuid4())
@@ -95,6 +116,20 @@ async def _http_exception_handler(
         status_code=exception.status_code,
         code=code,
         message=message,
+    )
+
+
+async def _application_problem_handler(
+    request: Request,
+    exception: Exception,
+) -> JSONResponse:
+    assert isinstance(exception, ApplicationProblem)
+    return _problem(
+        request,
+        status_code=exception.status_code,
+        code=exception.code,
+        message=exception.message,
+        details=exception.details,
     )
 
 
@@ -153,4 +188,5 @@ def install_problem_handling(app: FastAPI) -> None:
 
     app.add_exception_handler(StarletteHTTPException, _http_exception_handler)
     app.add_exception_handler(RequestValidationError, _validation_exception_handler)
+    app.add_exception_handler(ApplicationProblem, _application_problem_handler)
     app.add_exception_handler(Exception, _unexpected_exception_handler)
