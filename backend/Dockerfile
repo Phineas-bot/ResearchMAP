@@ -1,6 +1,6 @@
 FROM ghcr.io/astral-sh/uv:0.12.17 AS uv
 
-FROM python:3.14-slim AS runtime
+FROM python:3.14-slim AS base
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -9,7 +9,21 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 COPY --from=uv /uv /usr/local/bin/uv
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+
+# Test image: the full locked toolchain plus tests, used by the integration smoke test.
+FROM base AS test
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --all-groups --no-install-project
+COPY app ./app
+COPY migrations ./migrations
+COPY alembic.ini ./
+COPY tests ./tests
+CMD ["pytest"]
+
+# Runtime image (default target): production dependencies only, no tests.
+FROM base AS runtime
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-install-project
 COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini ./

@@ -41,6 +41,8 @@ class RuntimeSettings:
     dependency_timeout_seconds: float
     worker_heartbeat_path: str
     worker_heartbeat_seconds: float
+    worker_poll_seconds: float
+    job_lease_seconds: float
 
     @classmethod
     def from_environment(
@@ -62,6 +64,8 @@ class RuntimeSettings:
         timeout_value = values.get("DEPENDENCY_TIMEOUT_SECONDS", "2").strip()
         worker_heartbeat_path = values.get("WORKER_HEARTBEAT_PATH", "/tmp/worker/heartbeat").strip()
         heartbeat_value = values.get("WORKER_HEARTBEAT_SECONDS", "10").strip()
+        poll_value = values.get("WORKER_POLL_SECONDS", "2").strip()
+        lease_value = values.get("JOB_LEASE_SECONDS", "60").strip()
 
         errors: list[str] = []
         if environment not in {"development", "test", "production"}:
@@ -86,6 +90,8 @@ class RuntimeSettings:
         worker_heartbeat_seconds = _parse_duration(
             "WORKER_HEARTBEAT_SECONDS", heartbeat_value, 300, errors
         )
+        worker_poll_seconds = _parse_duration("WORKER_POLL_SECONDS", poll_value, 60, errors)
+        job_lease_seconds = _parse_duration("JOB_LEASE_SECONDS", lease_value, 3600, errors)
 
         if environment == "production":
             if parsed_database_url.password is None:
@@ -109,4 +115,6 @@ class RuntimeSettings:
             dependency_timeout_seconds=dependency_timeout_seconds,
             worker_heartbeat_path=worker_heartbeat_path,
             worker_heartbeat_seconds=worker_heartbeat_seconds,
+            worker_poll_seconds=worker_poll_seconds,
+            job_lease_seconds=job_lease_seconds,
         )

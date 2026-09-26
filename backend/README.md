@@ -17,6 +17,16 @@ uv run alembic upgrade head
 
 The migration contract test applies, reverses, and reapplies the revision chain against an isolated test database.
 
+Background work is durable and PostgreSQL-backed: a transactional outbox, leased jobs with retries and idempotency keys, checksum-verified local storage, and JSON logs that carry one correlation identifier. See `docs/architecture/durable-work.md`. The worker (`python -m app.worker`) relays outbox events and runs jobs; `WORKER_POLL_SECONDS` and `JOB_LEASE_SECONDS` tune polling and the lease after which a stalled job is resumed.
+
+Non-production developer commands exercise the reference storage diagnostic:
+
+```bash
+RESEARCHMAP_ENV=development uv run python -m app.system.devtools seed
+uv run python -m app.system.devtools status <correlation-id>
+RESEARCHMAP_ENV=development uv run python -m app.system.devtools reset --confirm
+```
+
 Run backend checks from this directory:
 
 ```bash
@@ -26,3 +36,5 @@ uv run ruff format --check .
 uv run pyright
 uv run pytest
 ```
+
+Tests marked `postgres` need a disposable, migratable database and skip without one. Point `TEST_DATABASE_URL` at it (the tests downgrade and upgrade its schema); set `RESEARCHMAP_REQUIRE_POSTGRES_TESTS=1` to fail instead of skipping. The Compose smoke test runs them through the Dockerfile `test` stage.
