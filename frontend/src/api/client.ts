@@ -35,9 +35,14 @@ export function isApiProblemError(value: unknown): value is ApiProblemError {
   );
 }
 
-interface RequestJsonOptions {
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+export interface RequestJsonOptions {
   signal?: AbortSignal;
   acceptedStatuses?: readonly number[];
+  method?: HttpMethod;
+  body?: unknown;
+  headers?: Record<string, string>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -61,12 +66,25 @@ export async function requestJson<T>(
   url: string,
   options: RequestJsonOptions = {},
 ): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...options.headers,
+  };
+  if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
   const response = await fetch(url, {
-    headers: { Accept: "application/json" },
+    method: options.method ?? "GET",
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    credentials: "same-origin",
     signal: options.signal,
   });
-  const payload: unknown = await response.json().catch(() => undefined);
-  const acceptedStatuses = options.acceptedStatuses ?? [200];
+  const payload: unknown =
+    response.status === 204
+      ? undefined
+      : await response.json().catch(() => undefined);
+  const acceptedStatuses = options.acceptedStatuses ?? [200, 201, 204];
 
   if (acceptedStatuses.includes(response.status)) {
     return payload as T;
