@@ -1,11 +1,24 @@
 from fastapi import FastAPI
+from sqlalchemy import Engine
 
+from app.identity.admin_routes import router as identity_admin_router
+from app.identity.routes import router as identity_router
+from app.organization.routes import router as organization_router
+from app.system.database import create_database_engine
 from app.system.problems import ProblemResponse, install_problem_handling
 from app.system.readiness import ReadinessService, build_readiness_service
 from app.system.routes import router as system_router
+from app.system.settings import RuntimeSettings
+
+NON_PRODUCTION_ENVIRONMENTS = frozenset({"development", "test"})
 
 
-def create_app(readiness_service: ReadinessService | None = None) -> FastAPI:
+def create_app(
+    readiness_service: ReadinessService | None = None,
+    database_engine: Engine | None = None,
+    settings: RuntimeSettings | None = None,
+) -> FastAPI:
+    runtime = settings or RuntimeSettings.from_environment()
     app = FastAPI(
         title="ResearchMAP API",
         version="0.1.0",
@@ -13,14 +26,23 @@ def create_app(readiness_service: ReadinessService | None = None) -> FastAPI:
         openapi_url="/api/openapi.json",
         responses={
             400: {"model": ProblemResponse, "description": "Invalid request"},
+            401: {"model": ProblemResponse, "description": "Authentication required"},
+            403: {"model": ProblemResponse, "description": "Not permitted"},
             404: {"model": ProblemResponse, "description": "Resource not found"},
+            409: {"model": ProblemResponse, "description": "Conflict with current state"},
             422: {"model": ProblemResponse, "description": "Validation failed"},
             500: {"model": ProblemResponse, "description": "Unexpected server error"},
         },
     )
     install_problem_handling(app)
-    app.state.readiness_service = readiness_service or build_readiness_service()
+    app.state.readiness_service = readiness_service or build_readiness_service(runtime)
+    # Engines connect lazily, so creating the app does not require a live database.
+    app.state.database_engine = database_engine or create_database_engine(runtime.database_url)
+    app.state.secure_cookies = runtime.environment not in NON_PRODUCTION_ENVIRONMENTS
     app.include_router(system_router, prefix="/api/v1/system", tags=["system"])
+    app.include_router(identity_router, prefix="/api/v1", tags=["identity"])
+    app.include_router(identity_admin_router, prefix="/api/v1", tags=["identity administration"])
+    app.include_router(organization_router, prefix="/api/v1", tags=["organization"])
     return app
 
 

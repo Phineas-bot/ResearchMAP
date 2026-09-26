@@ -36,5 +36,12 @@ def postgres_engine() -> Iterator[Engine]:
 @pytest.fixture
 def database(postgres_engine: Engine) -> Engine:
     with postgres_engine.begin() as connection:
-        connection.execute(text("TRUNCATE background_jobs, outbox_events, stored_objects"))
+        # Roles are reference data seeded by migration and are kept.
+        connection.execute(
+            text(
+                "TRUNCATE background_jobs, outbox_events, stored_objects, audit_records, "
+                "auth_sessions, researcher_profiles, user_roles, users, academic_periods, "
+                "departments, faculties"
+            )
+        )
     return postgres_engine

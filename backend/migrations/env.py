@@ -4,8 +4,8 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from app.schema import metadata
 from app.system.database import normalize_database_url
-from app.system.work import metadata
 
 config = context.config
 if config.config_file_name is not None:

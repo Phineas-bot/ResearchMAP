@@ -1,0 +1,19 @@
+"""The complete authoritative schema: every module's tables on the shared metadata.
+
+Alembic and schema-drift tests import this module so no table is left unregistered.
+"""
+
+from app.governance_audit import tables as governance_audit_tables
+from app.identity import tables as identity_tables
+from app.organization import tables as organization_tables
+from app.system import work as system_work
+from app.system.database import metadata
+
+REGISTERED_TABLE_MODULES = (
+    governance_audit_tables,
+    identity_tables,
+    organization_tables,
+    system_work,
+)
+
+__all__ = ["REGISTERED_TABLE_MODULES", "metadata"]
