@@ -10,7 +10,7 @@ This repository contains the revised V1 design baseline and the engineering gove
 - [Source-of-truth policy](docs/governance/source-of-truth.md)
 - [Revised V1 scope](docs/product/v1-scope.md)
 - [System architecture](docs/architecture/system-architecture.md)
-- [Agent Harness V1.1](harness/README.md)
+- [Agent harness](harness/README.md)
 - [Development workflow](docs/development/workflow.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
@@ -43,19 +43,19 @@ The canonical domain record is `ResearchWork`. PostgreSQL owns authoritative sta
 ## Repository layout
 
 ```text
-.agents/             Canonical agent roles, skills and task templates
+.agents/             Canonical agent roles, skills and optional checkpoints
 .claude/             Thin Claude Code skill adapters
 .github/             Issue, pull-request, dependency and CI policy
 backend/             FastAPI application introduced through delivery increments
 frontend/            React application introduced through delivery increments
-harness/             Portable task, context, risk and state contracts
+harness/             Portable harness configuration, risk policy and boundary rules
 infrastructure/      Local and deployment infrastructure
 docs/baseline/       Revised approved V1 design documents
 docs/                Canonical indexes, decisions and engineering guides
 tools/               Cross-platform harness and verification entry point
-scripts/             Compatibility and development utilities
+scripts/             Development utilities
 ```
 
 ## Current phase
 
-The repository includes Agent Harness V1.1 with structured issue intake, draft task generation, progressive context routing, reusable skills, deterministic verification, persistent state and initial backend import-boundary checks. Product implementation proceeds as test-driven vertical slices; functionality is complete only with executable code and its required tests.
+The repository harness guides work from an issue or user request through risk preflight, implementation, verification and review. Its portable verifier enforces repository integrity and backend import boundaries.

@@ -1,24 +1,23 @@
-# Definition of Ready and Done
+# Delivery criteria
 
-## Definition of Ready
+## Start
 
-An issue is agent-ready when it has a clear problem, goal and user value; relevant specification links; bounded modules and write ownership; explicit acceptance criteria and non-goals; dependencies; data/API/UI/security impact; a risk level and required human gates; required context and skills; verification commands; and identified unresolved decisions. It should fit one focused pull request and one demonstrable vertical outcome. The executable format is defined in `harness/contracts/task-contract.md`.
+Implementation can begin when:
 
-## Definition of Done
+- the desired outcome and observable acceptance criteria are understandable;
+- required product or architecture decisions already exist;
+- any real dependency needed to implement or verify the outcome is available;
+- the affected risk can be classified.
+
+When these conditions hold, implementation can begin without inventing policy or architecture.
+
+## Completion
 
 - Acceptance criteria are demonstrably met.
-- The vertical slice can be exercised through its declared entry point and persistence/integration boundaries.
-- Required unit, integration, contract, component, and regression tests exist and pass.
-- Formatting, linting, type checks, migration checks, and builds pass for affected areas.
-- Authorization, visibility, error, empty, and loading states are covered where relevant.
-- Migrations, seed/import changes, and rollback considerations are included.
-- Public API, architecture, setup, and user-facing documentation are updated when affected.
-- Security-sensitive changes received appropriate review.
+- Relevant behavior and regression tests pass.
+- Affected authorization, visibility, validation, failure, empty, loading, accessibility, migration, and rollback behavior is covered where applicable.
+- Formatting, linting, type checks, builds, and migrations pass for affected areas.
+- API, architecture, setup, and user-facing documentation are updated when behavior changed.
 - No secrets, generated artifacts, or unrelated changes are included.
-- CI is green and an independent reviewer has no unresolved Blocker or Major findings.
-- Required human gates are satisfied.
-- The task state and handoff accurately list validation performed, remaining limitations and the next action.
-
-For ResearchMAP V1, readiness and completion also apply the approved workflow,
-demonstration, publication, provider-egress, retention and pilot-import decisions
-in [V1 implementation policies](../product/v1-implementation-policies.md).
+- Verification results and limitations are reported accurately.
+- CI is green and required human review or risk approval is satisfied.

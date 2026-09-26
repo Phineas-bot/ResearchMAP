@@ -1,67 +1,21 @@
 name: Feature
-description: A bounded product capability derived from the approved specification
+description: A bounded product capability
 title: "[Feature] "
 labels: ["type:feature"]
 body:
-  - type: markdown
-    attributes:
-      value: Complete every required field. The harness will generate and validate a draft task contract in an issue comment.
-  - type: input
-    id: task_id
-    attributes:
-      label: Task ID
-      placeholder: RM-FEATURE-001
-    validations:
-      required: true
   - type: textarea
     id: goal
     attributes:
-      label: Goal
-      description: State one observable outcome.
-    validations:
-      required: true
-  - type: textarea
-    id: user_value
-    attributes:
-      label: User value
-      description: Explain who benefits and why.
-    validations:
-      required: true
-  - type: dropdown
-    id: modules
-    attributes:
-      label: Modules
-      multiple: true
-      options: [harness, identity, research-lifecycle, documents-submissions, review-supervision, quality-integrity, knowledge-intelligence, publication, collaboration-recognition, notifications, governance-audit, integrations, frontend, backend, infrastructure]
-    validations:
-      required: true
-  - type: textarea
-    id: write_scope
-    attributes:
-      label: Write scope
-      description: One repository-relative file or glob per line.
-      placeholder: "- backend/app/research_lifecycle/**\n- frontend/src/features/proposals/**"
-    validations:
-      required: true
-  - type: textarea
-    id: scope
-    attributes:
-      label: Scope
-      description: One included behavior per line.
-    validations:
-      required: true
-  - type: textarea
-    id: non_goals
-    attributes:
-      label: Non-goals
-      description: One explicitly excluded behavior per line.
+      label: Goal and user value
+      description: Who needs what outcome, and why?
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
       label: Acceptance criteria
-      placeholder: "- Given ... when ... then ..."
+      description: Describe the observable success and important failure behavior.
+      placeholder: "- Given ..., when ..., then ..."
     validations:
       required: true
   - type: dropdown
@@ -73,31 +27,14 @@ body:
     validations:
       required: true
   - type: textarea
-    id: verification
-    attributes:
-      label: Additional verification
-      description: Optional task-specific commands in addition to full harness verification.
-  - type: textarea
-    id: dependencies
-    attributes:
-      label: Dependencies
-      description: Optional task IDs or prerequisites, one per line.
-  - type: textarea
     id: context
     attributes:
-      label: Additional context
-      description: Optional repository paths beyond deterministic routing, one per line.
-  - type: textarea
-    id: decisions
-    attributes:
-      label: Open decisions
-      description: Decisions that still require a human answer. Leave empty when none remain.
+      label: Useful context
+      description: Optional specification links, constraints, dependencies, or exclusions.
   - type: checkboxes
-    id: ready
+    id: safety
     attributes:
-      label: Ready check
+      label: Safety
       options:
-        - label: The scope and acceptance criteria describe one focused vertical outcome.
-          required: true
-        - label: No secret, credential, private research content, or personal data is included.
+        - label: No credentials, secrets, or private research content are included.
           required: true

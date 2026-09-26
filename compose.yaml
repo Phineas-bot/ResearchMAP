@@ -41,9 +41,9 @@ services:
       - researchmap_document_storage:/var/lib/researchmap/documents
     depends_on:
       postgres:
-        condition: service_started
+        condition: service_healthy
       neo4j:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       test:
         - CMD
@@ -82,9 +82,9 @@ services:
       - researchmap_document_storage:/var/lib/researchmap/documents
     depends_on:
       postgres:
-        condition: service_started
+        condition: service_healthy
       neo4j:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       test:
         - CMD
@@ -138,11 +138,15 @@ services:
       - researchmap_neo4j_data:/data
       - researchmap_neo4j_logs:/logs
     healthcheck:
-      test: ["CMD", "/bin/bash", "-c", "exit 0"]
+      test:
+        - CMD-SHELL
+        - >-
+          cypher-shell -u "${NEO4J_AUTH%%/*}" -p "${NEO4J_AUTH#*/}"
+          "RETURN 1" >/dev/null 2>&1
       interval: 5s
       timeout: 5s
-      retries: 3
-      start_period: 5s
+      retries: 20
+      start_period: 30s
     networks: [researchmap]
 
 networks:

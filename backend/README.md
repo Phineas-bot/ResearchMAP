@@ -1,5 +1,7 @@
 # Backend
 
+The backend follows the FastAPI modular-monolith architecture and the scoped instructions in `backend/AGENTS.md`. Add capabilities as bounded increments with focused tests and repository verification.
+
 The walking skeleton exposes two system endpoints:
 
 - `GET /api/v1/system/health` reports process liveness and is used by Compose.

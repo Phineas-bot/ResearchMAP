@@ -6,10 +6,10 @@ if (-not $Python) {
     $Python = Get-Command python3 -ErrorAction SilentlyContinue
 }
 if (-not $Python) {
-    throw 'Python 3.11 or later is required to validate the ResearchMAP repository contract.'
+    throw 'Python 3.11 or later is required to validate this repository.'
 }
 
-& $Python.Source (Join-Path $RepositoryRoot 'tools/researchmap.py') validate --target repository
+& $Python.Source (Join-Path $RepositoryRoot 'tools/harness.py') validate --target repository
 if ($LASTEXITCODE -ne 0) {
-    throw 'ResearchMAP repository contract validation failed.'
+    throw 'Repository validation failed.'
 }

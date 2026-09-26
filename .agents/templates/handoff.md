@@ -1,27 +1,8 @@
-# Agent handoff
+# Optional interruption checkpoint
 
-## Issue and goal
-
-## Task contract, status, owner, and branch
-
-## What changed
-
-## Files changed
-
-## Decisions and specification references
-
-## Validation performed
-
-| Command/check | Result |
-| --- | --- |
-|  |  |
-
-## Not run or incomplete
-
-## Known risks and limitations
-
-## Human decisions required
-
-## Task-state record
-
-## Recommended next action
+- Goal and current status:
+- Branch and important commits:
+- What changed:
+- Checks run and exact results:
+- Remaining blocker or limitation:
+- Next action:
