@@ -20,16 +20,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - name: Audit backend dependencies when scaffolded
-        shell: bash
+      - name: Audit locked backend dependencies
         run: |
-          if test -f backend/pyproject.toml && test -f backend/uv.lock; then
-            python -m pip install uv
-            uv export --project backend --frozen --no-dev --output-file /tmp/researchmap-requirements.txt
-            uvx pip-audit -r /tmp/researchmap-requirements.txt
-          else
-            echo "Backend dependency manifest is not scaffolded yet."
-          fi
+          python -m pip install uv
+          uv export --project backend --frozen --no-dev --output-file /tmp/researchmap-requirements.txt
+          uvx pip-audit -r /tmp/researchmap-requirements.txt
   frontend-audit:
     runs-on: ubuntu-latest
     steps:
@@ -37,14 +32,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
-      - name: Audit frontend dependencies when scaffolded
-        shell: bash
+      - name: Audit locked frontend dependencies
+        working-directory: frontend
         run: |
-          if test -f frontend/package.json && test -f frontend/pnpm-lock.yaml; then
-            corepack enable
-            cd frontend
-            pnpm install --frozen-lockfile
-            pnpm audit --prod
-          else
-            echo "Frontend dependency manifest is not scaffolded yet."
-          fi
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm audit --prod

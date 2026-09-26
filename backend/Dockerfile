@@ -11,6 +11,8 @@ COPY --from=uv /uv /usr/local/bin/uv
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY app ./app
+COPY migrations ./migrations
+COPY alembic.ini ./
 
 RUN groupadd --system --gid 10001 researchmap \
     && useradd --system --uid 10001 --gid researchmap --home /app researchmap \

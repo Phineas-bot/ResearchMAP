@@ -32,10 +32,19 @@ required_paths = [
   "docs/development/definitions.md",
   "docs/testing/test-strategy.md",
   "backend/AGENTS.md",
+  "backend/alembic.ini",
+  "backend/migrations/env.py",
+  "backend/migrations/versions/20260926_0001_migration_baseline.py",
+  "backend/uv.lock",
   "frontend/AGENTS.md",
+  "frontend/pnpm-lock.yaml",
   "infrastructure/AGENTS.md",
   ".github/PULL_REQUEST_TEMPLATE.md",
+  ".github/workflows/backend.yml",
+  ".github/workflows/frontend.yml",
+  ".github/workflows/integration.yml",
   ".github/workflows/repository-governance.yml",
+  ".github/workflows/security.yml",
 ]
 
 [[repository.rules]]

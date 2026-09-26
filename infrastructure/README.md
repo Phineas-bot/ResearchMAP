@@ -6,9 +6,10 @@ The Compose environment starts the browser client, FastAPI service, worker, Post
 
 1. Copy `.env.example` to `.env` and keep it untracked.
 2. Run `docker compose up -d --build --wait`.
-3. Open `http://localhost:3000` and confirm every dependency is ready.
-4. Run `docker compose ps` to inspect container health. Process health and dependency readiness are intentionally separate so the browser can explain degraded startup.
-5. Run `docker compose down` to stop services without deleting data.
+3. Run `docker compose exec -T api alembic upgrade head` to apply the locked migration chain.
+4. Open `http://localhost:3000` and confirm every dependency is ready.
+5. Run `docker compose ps` to inspect container health. Process health and dependency readiness are intentionally separate so the browser can explain degraded startup.
+6. Run `docker compose down` to stop services without deleting data.
 
 The API is available at `http://localhost:8000`; its OpenAPI documentation is at `/api/docs` and dependency readiness is at `/api/v1/system/readiness`. Override host ports with `FRONTEND_PORT`, `API_PORT`, `POSTGRES_PORT`, `NEO4J_HTTP_PORT`, or `NEO4J_BOLT_PORT` in the untracked `.env` file.
 
