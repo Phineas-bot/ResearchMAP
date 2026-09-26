@@ -1,6 +1,108 @@
 name: researchmap
 
 services:
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${FRONTEND_PORT:-3000}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [researchmap]
+
+  api:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    init: true
+    environment:
+      RESEARCHMAP_ENV: ${RESEARCHMAP_ENV:-development}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-researchmap}:${POSTGRES_PASSWORD:-researchmap-local-only}@postgres:5432/${POSTGRES_DB:-researchmap}
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: ${NEO4J_USER:-neo4j}
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-researchmap-local-only}
+      DOCUMENT_STORAGE_PATH: /var/lib/researchmap/documents
+      DEPENDENCY_TIMEOUT_SECONDS: ${DEPENDENCY_TIMEOUT_SECONDS:-2}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - researchmap_document_storage:/var/lib/researchmap/documents
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/system/health', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [researchmap]
+
+  worker:
+    build:
+      context: ./backend
+    command: ["python", "-m", "app.worker"]
+    restart: unless-stopped
+    init: true
+    environment:
+      RESEARCHMAP_ENV: ${RESEARCHMAP_ENV:-development}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-researchmap}:${POSTGRES_PASSWORD:-researchmap-local-only}@postgres:5432/${POSTGRES_DB:-researchmap}
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: ${NEO4J_USER:-neo4j}
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-researchmap-local-only}
+      DOCUMENT_STORAGE_PATH: /var/lib/researchmap/documents
+      DEPENDENCY_TIMEOUT_SECONDS: ${DEPENDENCY_TIMEOUT_SECONDS:-2}
+      WORKER_HEARTBEAT_PATH: /tmp/worker/heartbeat
+      WORKER_HEARTBEAT_SECONDS: ${WORKER_HEARTBEAT_SECONDS:-10}
+    volumes:
+      - researchmap_document_storage:/var/lib/researchmap/documents
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,time; path='/tmp/worker/heartbeat'; assert os.path.exists(path) and time.time()-os.path.getmtime(path) < 30"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [researchmap]
+
   postgres:
     image: ${POSTGRES_IMAGE:-pgvector/pgvector:pg18}
     restart: unless-stopped
@@ -11,7 +113,7 @@ services:
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - researchmap_postgres_data:/var/lib/postgresql/data
+      - researchmap_postgres_data:/var/lib/postgresql
       - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -26,8 +128,6 @@ services:
     restart: unless-stopped
     environment:
       NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-researchmap-local-only}
-      NEO4J_USER: ${NEO4J_USER:-neo4j}
-      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-researchmap-local-only}
       NEO4J_server_memory_heap_initial__size: 512m
       NEO4J_server_memory_heap_max__size: 512m
       NEO4J_server_memory_pagecache_size: 512m
@@ -38,9 +138,14 @@ services:
       - researchmap_neo4j_data:/data
       - researchmap_neo4j_logs:/logs
     healthcheck:
-      test: ["CMD-SHELL", "cypher-shell -u $${NEO4J_USER} -p $${NEO4J_PASSWORD} 'RETURN 1;' || exit 1"]
-      interval: 10s
-      timeout: 10s
+      test:
+        - CMD-SHELL
+        - >-
+          cypher-shell -u "${NEO4J_USER:-neo4j}"
+          -p "${NEO4J_PASSWORD:-researchmap-local-only}"
+          "RETURN 1" >/dev/null 2>&1
+      interval: 5s
+      timeout: 5s
       retries: 20
       start_period: 30s
     networks: [researchmap]
@@ -53,3 +158,4 @@ volumes:
   researchmap_postgres_data:
   researchmap_neo4j_data:
   researchmap_neo4j_logs:
+  researchmap_document_storage:

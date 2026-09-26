@@ -1,3 +1,15 @@
 # Frontend
 
-The React and TypeScript client will be scaffolded through Sprint 0. This directory currently records the constraints that all UI implementation must follow.
+The React shell polls `GET /api/v1/system/readiness` through a centralized API client and shows loading, ready, degraded, and unreachable states. React Router owns browser routing and TanStack Query owns server state.
+
+Run frontend checks from this directory:
+
+```bash
+corepack enable
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm format:check
+pnpm typecheck
+pnpm test --run
+pnpm build
+```
