@@ -17,7 +17,18 @@ In this slice, a draft is visible only to its owner. The owner must be acting in
 | Active role without `workspace.research` (for example Supervisor or Coordinator) | `403 forbidden` on every proposal endpoint |
 | Any other user, or the owner acting in another department | `404 not_found`, identical to a missing proposal; lists exclude it |
 
-Access for coordinators and reviewers to *submitted* proposals arrives with proposal submission.
+### Approved visibility policy by status
+
+The product owner approved this policy on 2026-09-26. Submission is the boundary where a proposal enters the review queue. Later slices must implement the other statuses as listed here.
+
+| Status | Who may see it | Implemented |
+| --- | --- | --- |
+| `DRAFT` | The owner only, acting in the Researcher role for the proposal's department | Yes (this slice) |
+| `SUBMITTED` / `UNDER_REVIEW` | The authorized coordinator for the proposal's department, plus explicitly assigned reviewers; the owner keeps access | With submission (RM-021) |
+| `REVISION_REQUESTED` | The coordinator keeps the previously submitted revision. The owner's new working draft stays private until it is resubmitted. | With the review decision |
+| `APPROVED` / `REJECTED` | Visible within the authorized organizational scope, subject to the retention policy | With the review decision |
+
+**Drafts never leak.** Before submission, drafts are excluded from coordinator and reviewer search results, counts, notifications and dashboards, so titles and research topics are not exposed. Any future aggregate or queue query must filter out drafts at query time, not after retrieval. In this slice that holds because `GET /proposals` returns only the caller's own drafts, and roles without `workspace.research` receive `403`.
 
 ## Endpoints
 
