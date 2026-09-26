@@ -41,11 +41,13 @@ The product owner approved this policy on 2026-09-26. Submission is the boundary
 | `GET /api/v1/proposal-versions/{id}` | One earlier revision, exactly as saved |
 
 **Saving a revision.** The request sends `base_version_number`, the revision being edited, together with the full content.
+
 - `409 stale_revision`: a newer revision exists, for example one saved from another tab. Reload before saving.
 - `409 revision_unchanged`: the content is identical to the current revision.
 - `409 proposal_not_editable`: the proposal is no longer a draft.
 
 **Validation (`422`).**
+
 - The title is required and at most 300 characters, after trimming.
 - The abstract and methodology summary are each at most 5,000 characters.
 - There can be at most 10 keywords, each 1 to 50 characters and unique regardless of case.
