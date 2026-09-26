@@ -1,3 +1,3 @@
 # Backend
 
-The FastAPI modular monolith will be scaffolded through Sprint 0. Until then this directory contains its agent contracts and intelligence boundary. Product features must be introduced through agent-ready issues and the repository Definition of Done.
+The backend follows the FastAPI modular-monolith architecture and the scoped instructions in `backend/AGENTS.md`. Add capabilities as bounded increments with focused tests and repository verification.

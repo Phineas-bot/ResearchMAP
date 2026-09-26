@@ -1,102 +1,36 @@
 name: Architecture proposal
-description: Propose and evaluate an architecture decision before implementation
+description: Evaluate a material architecture decision before implementation
 title: "[Architecture] "
 labels: ["type:architecture", "needs-human-decision"]
 body:
   - type: markdown
     attributes:
-      value: Architecture changes require an accepted ADR and explicit human approval before implementation. The generated contract remains a draft.
-  - type: input
-    id: task_id
+      value: Architecture changes require an ADR and explicit approval before implementation.
+  - type: textarea
+    id: decision
     attributes:
-      label: Task ID
-      placeholder: RM-ARCH-001
+      label: Decision and context
+      description: What must be decided, and what forces or constraints matter?
     validations:
       required: true
   - type: textarea
-    id: goal
+    id: options
     attributes:
-      label: Goal
-      description: State the decision to make and the evidence needed.
-    validations:
-      required: true
-  - type: textarea
-    id: user_value
-    attributes:
-      label: User value
-      description: Explain the system or delivery value of resolving the decision.
-    validations:
-      required: true
-  - type: dropdown
-    id: modules
-    attributes:
-      label: Modules
-      multiple: true
-      options: [harness, identity, research-lifecycle, documents-submissions, review-supervision, quality-integrity, knowledge-intelligence, publication, collaboration-recognition, notifications, governance-audit, integrations, frontend, backend, infrastructure]
-    validations:
-      required: true
-  - type: textarea
-    id: write_scope
-    attributes:
-      label: Write scope
-      description: Proposal and ADR paths only, one per line.
-    validations:
-      required: true
-  - type: textarea
-    id: scope
-    attributes:
-      label: Scope
-      description: Context, alternatives, tradeoffs, compatibility, validation, rollout, and rollback.
-    validations:
-      required: true
-  - type: textarea
-    id: non_goals
-    attributes:
-      label: Non-goals
-      description: Implementation work excluded until the decision is accepted.
+      label: Options and tradeoffs
+      description: Compare realistic alternatives, compatibility, rollout, and rollback.
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
-      label: Acceptance criteria
-      description: Define the evidence and human decision required to close the proposal.
-    validations:
-      required: true
-  - type: dropdown
-    id: risk
-    attributes:
-      label: Risk
-      options: [Low, Medium, High, Critical]
-      default: 3
-    validations:
-      required: true
-  - type: textarea
-    id: verification
-    attributes:
-      label: Additional verification
-  - type: textarea
-    id: dependencies
-    attributes:
-      label: Dependencies
-  - type: textarea
-    id: context
-    attributes:
-      label: Additional context
-      description: Affected baselines and ADR paths, one per line.
-  - type: textarea
-    id: decisions
-    attributes:
-      label: Open decisions
-      description: Record the architecture decision awaiting human approval.
+      label: Decision criteria
+      description: What evidence and human decision will close this proposal?
     validations:
       required: true
   - type: checkboxes
-    id: ready
+    id: gate
     attributes:
       label: Governance
       options:
-        - label: No implementation will begin until the required human gate and ADR status are satisfied.
-          required: true
-        - label: Alternatives and rollback implications are included in scope.
+        - label: Implementation will wait for an accepted ADR and explicit approval.
           required: true

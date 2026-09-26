@@ -5,61 +5,18 @@ labels: ["type:security", "review-required"]
 body:
   - type: markdown
     attributes:
-      value: Do not disclose a vulnerability, secret, token, personal data, or exploit here. Use the repository private security reporting link.
-  - type: input
-    id: task_id
-    attributes:
-      label: Task ID
-      placeholder: RM-SECURITY-001
-    validations:
-      required: true
+      value: Do not disclose vulnerabilities, secrets, personal data, or exploit details here. Use private security reporting when necessary.
   - type: textarea
-    id: goal
+    id: boundary
     attributes:
-      label: Goal
-      description: State the security question, boundary, or control to verify.
-    validations:
-      required: true
-  - type: textarea
-    id: user_value
-    attributes:
-      label: User value
-      description: Explain which users, data, or institutional process the review protects.
-    validations:
-      required: true
-  - type: dropdown
-    id: modules
-    attributes:
-      label: Modules
-      multiple: true
-      options: [harness, identity, research-lifecycle, documents-submissions, review-supervision, quality-integrity, knowledge-intelligence, publication, collaboration-recognition, notifications, governance-audit, integrations, frontend, backend, infrastructure]
-    validations:
-      required: true
-  - type: textarea
-    id: write_scope
-    attributes:
-      label: Write scope
-      description: Review, test, and authorized remediation paths, one per line.
-    validations:
-      required: true
-  - type: textarea
-    id: scope
-    attributes:
-      label: Scope
-      description: Assets, actors, trust boundaries, data flows, controls, abuse cases, and sanitized evidence.
-    validations:
-      required: true
-  - type: textarea
-    id: non_goals
-    attributes:
-      label: Non-goals
-      description: Systems, attack classes, or remediation excluded from this review.
+      label: Security boundary or question
+      description: Identify the assets, actors, trust boundary, or control to verify.
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
-      label: Acceptance criteria
+      label: Review criteria
       description: Include authorization and negative-path evidence where applicable.
     validations:
       required: true
@@ -71,29 +28,10 @@ body:
       default: 2
     validations:
       required: true
-  - type: textarea
-    id: verification
-    attributes:
-      label: Additional verification
-  - type: textarea
-    id: dependencies
-    attributes:
-      label: Dependencies
-  - type: textarea
-    id: context
-    attributes:
-      label: Additional context
-      description: Security and architecture paths, one per line.
-  - type: textarea
-    id: decisions
-    attributes:
-      label: Open decisions
   - type: checkboxes
-    id: ready
+    id: safety
     attributes:
-      label: Ready check
+      label: Safety
       options:
-        - label: Sensitive details are excluded and private reporting will be used when required.
-          required: true
-        - label: Required human approval gates match the stated risk.
+        - label: Sensitive details are excluded and private reporting will be used if needed.
           required: true

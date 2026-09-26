@@ -13,4 +13,4 @@ The authoritative backlog is `docs/baseline/05-implementation-backlog-and-sprint
 9. I9 — AI/scholarly enrichment: AI Gateway, Crossref and optional providers.
 10. I10 — Hardening: import pilot, evaluation, recovery, security and accessibility.
 
-Milestones describe sequencing, not permission to omit V1 features. An increment advances only after its exit gate and repository Definition of Done are satisfied.
+Milestones describe sequencing, not permission to omit V1 features. An increment advances only after its exit gate and repository completion criteria are satisfied.
