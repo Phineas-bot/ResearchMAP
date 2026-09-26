@@ -1,16 +1,24 @@
-import json
 import logging
 import os
 import signal
+import socket
 import time
 from pathlib import Path
+from uuid import uuid4
 
+from sqlalchemy import Engine
+
+from app.system.database import create_database_engine
+from app.system.diagnostics import job_handlers, outbox_handlers
+from app.system.observability import configure_json_logging
 from app.system.readiness import build_readiness_service
 from app.system.settings import RuntimeSettings
+from app.system.storage import LocalObjectStorage
+from app.system.work import relay_outbox, run_next_job
 
-logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("researchmap.worker")
 running = True
+MAX_JOBS_PER_CYCLE = 20
 
 
 def stop_worker(_signum: int, _frame: object) -> None:
@@ -18,28 +26,69 @@ def stop_worker(_signum: int, _frame: object) -> None:
     running = False
 
 
+def process_available_work(
+    engine: Engine,
+    storage: LocalObjectStorage,
+    *,
+    worker_id: str,
+    lease_seconds: float,
+) -> int:
+    """Relay committed outbox events, then run eligible jobs from PostgreSQL."""
+    processed = relay_outbox(engine, outbox_handlers())
+    handlers = job_handlers(storage)
+    for _ in range(MAX_JOBS_PER_CYCLE):
+        if not running:
+            break
+        outcome = run_next_job(engine, handlers, worker_id=worker_id, lease_seconds=lease_seconds)
+        if outcome is None:
+            break
+        processed += 1
+    return processed
+
+
 def main() -> None:
+    configure_json_logging(os.getenv("LOG_LEVEL", "INFO"))
     signal.signal(signal.SIGTERM, stop_worker)
     signal.signal(signal.SIGINT, stop_worker)
     settings = RuntimeSettings.from_environment()
-    interval = settings.worker_heartbeat_seconds
     heartbeat_path = Path(settings.worker_heartbeat_path)
     heartbeat_path.parent.mkdir(parents=True, exist_ok=True)
     readiness = build_readiness_service(settings)
+    engine = create_database_engine(settings.database_url)
+    storage = LocalObjectStorage(Path(settings.document_storage_path))
+    worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid4().hex[:8]}"
 
-    logger.info("ResearchMAP worker started")
+    logger.info("ResearchMAP worker started", extra={"worker_id": worker_id})
+    next_heartbeat = 0.0
     while running:
-        checks = readiness.check()
-        payload = {
-            "status": "ready" if all(check.ready for check in checks) else "degraded",
-            "dependencies": {
-                check.name: "ready" if check.ready else "unavailable" for check in checks
-            },
-        }
-        heartbeat_path.touch()
-        logger.info("worker heartbeat %s", json.dumps(payload, sort_keys=True))
-        time.sleep(interval)
-    logger.info("ResearchMAP worker stopped")
+        if time.monotonic() >= next_heartbeat:
+            checks = readiness.check()
+            heartbeat_path.touch()
+            logger.info(
+                "worker heartbeat",
+                extra={
+                    "status": "ready" if all(check.ready for check in checks) else "degraded",
+                    "dependencies": {
+                        check.name: "ready" if check.ready else "unavailable" for check in checks
+                    },
+                },
+            )
+            next_heartbeat = time.monotonic() + settings.worker_heartbeat_seconds
+        try:
+            process_available_work(
+                engine,
+                storage,
+                worker_id=worker_id,
+                lease_seconds=settings.job_lease_seconds,
+            )
+        except Exception as error:
+            logger.warning(
+                "durable work unavailable; will retry",
+                extra={"error_type": type(error).__name__},
+            )
+        time.sleep(settings.worker_poll_seconds)
+    engine.dispose()
+    logger.info("ResearchMAP worker stopped", extra={"worker_id": worker_id})
 
 
 if __name__ == "__main__":

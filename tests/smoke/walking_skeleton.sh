@@ -14,6 +14,41 @@ trap cleanup EXIT
 "${compose[@]}" exec -T api alembic downgrade base
 "${compose[@]}" exec -T api alembic upgrade head
 
+# PostgreSQL-backed backend tests run against a disposable database on the Compose network.
+postgres_user="${POSTGRES_USER:-researchmap}"
+"${compose[@]}" exec -T postgres createdb -U "${postgres_user}" researchmap_test
+docker build --target test -t researchmap-backend-test backend
+docker run --rm --network researchmap \
+  -e TEST_DATABASE_URL="postgresql://${postgres_user}:${POSTGRES_PASSWORD:-researchmap-local-only}@postgres:5432/researchmap_test" \
+  -e RESEARCHMAP_REQUIRE_POSTGRES_TESTS=1 \
+  researchmap-backend-test pytest -m postgres
+
+# Durable work queued while the worker is down completes after it restarts.
+"${compose[@]}" stop worker
+seed_output="$("${compose[@]}" exec -T api python -m app.system.devtools seed)"
+correlation_id="$(sed -E 's/.*"correlation_id": "([0-9a-f-]+)".*/\1/' <<<"${seed_output}")"
+"${compose[@]}" start worker
+
+work_status=""
+for _attempt in $(seq 1 30); do
+  work_status="$("${compose[@]}" exec -T api python -m app.system.devtools status "${correlation_id}")"
+  if grep --quiet '"status": "succeeded"' <<<"${work_status}"; then
+    break
+  fi
+  sleep 2
+done
+grep --quiet '"status": "succeeded"' <<<"${work_status}"
+grep --quiet '"verification_status": "verified"' <<<"${work_status}"
+"${compose[@]}" logs worker | grep "${correlation_id}" | grep --quiet '"message": "job succeeded"'
+
+# Destructive development reset is refused in production.
+if "${compose[@]}" exec -T -e RESEARCHMAP_ENV=production api \
+  python -m app.system.devtools reset --confirm; then
+  echo "development reset ran with RESEARCHMAP_ENV=production" >&2
+  exit 1
+fi
+"${compose[@]}" exec -T api python -m app.system.devtools reset --confirm
+
 curl --fail --silent --show-error http://localhost:${FRONTEND_PORT:-3000}/ \
   | grep --quiet "ResearchMAP"
 

@@ -9,6 +9,8 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.system.observability import correlation_scope
+
 LOGGER = logging.getLogger(__name__)
 REQUEST_ID_HEADER = "X-Request-ID"
 
@@ -144,7 +146,8 @@ def install_problem_handling(app: FastAPI) -> None:
         except ValueError:
             request_id = str(uuid4())
         request.state.request_id = request_id
-        response = await call_next(request)
+        with correlation_scope(request_id):
+            response = await call_next(request)
         response.headers[REQUEST_ID_HEADER] = request_id
         return response
 

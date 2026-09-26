@@ -24,6 +24,7 @@ dev = [
 addopts = "-q"
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["postgres: requires TEST_DATABASE_URL pointing at a disposable PostgreSQL database"]
 
 [tool.ruff]
 line-length = 100
