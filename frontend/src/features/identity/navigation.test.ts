@@ -11,7 +11,11 @@ describe("role-aware navigation", () => {
   });
 
   it("maps each capability to its workspace area", () => {
-    expect(labels(["workspace.research"])).toEqual(["Overview", "My research"]);
+    expect(labels(["workspace.research"])).toEqual([
+      "Overview",
+      "My research",
+      "My proposals",
+    ]);
     expect(labels(["workspace.department", "users.read_scoped"])).toEqual([
       "Overview",
       "Department",

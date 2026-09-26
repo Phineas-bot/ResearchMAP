@@ -1,13 +1,21 @@
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Engine, text
+from api_support import PASSWORD
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, select, text
 
+from app.identity.cli import seed_demo
+from app.identity.public import utc_now
+from app.identity.tables import users
+from app.main import create_app
 from app.system.database import create_database_engine
+from app.system.readiness import ReadinessService
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
@@ -39,9 +47,45 @@ def database(postgres_engine: Engine) -> Engine:
         # Roles are reference data seeded by migration and are kept.
         connection.execute(
             text(
-                "TRUNCATE background_jobs, outbox_events, stored_objects, audit_records, "
-                "auth_sessions, researcher_profiles, user_roles, users, academic_periods, "
+                "TRUNCATE proposal_versions, research_proposals, background_jobs, "
+                "outbox_events, stored_objects, audit_records, auth_sessions, "
+                "researcher_profiles, user_roles, users, academic_periods, "
                 "departments, faculties"
             )
         )
     return postgres_engine
+
+
+@pytest.fixture
+def people(database: Engine) -> dict[str, UUID]:
+    """Seed the demo institution; maps each user's email local part to their id."""
+    with database.begin() as connection:
+        seed_demo(connection, password=PASSWORD, now=utc_now())
+    with database.connect() as connection:
+        rows = connection.execute(select(users.c.email, users.c.id)).all()
+    return {email.split("@")[0]: user_id for email, user_id in rows}
+
+
+AppFactory = Callable[[], TestClient]
+
+
+@pytest.fixture
+def app_factory(database: Engine) -> Iterator[AppFactory]:
+    """Independent clients (separate cookie jars) against one migrated database."""
+    clients: list[TestClient] = []
+
+    def make() -> TestClient:
+        client = TestClient(
+            create_app(readiness_service=ReadinessService(checkers=[]), database_engine=database)
+        )
+        clients.append(client)
+        return client
+
+    yield make
+    for client in clients:
+        client.close()
+
+
+@pytest.fixture
+def client(app_factory: AppFactory) -> TestClient:
+    return app_factory()

@@ -1,0 +1,108 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render } from "@testing-library/react";
+import { createElement } from "react";
+import { MemoryRouter } from "react-router-dom";
+import { vi } from "vitest";
+
+import { AppRoutes } from "../app/routes";
+import type { Me, RoleAssignment } from "../features/identity/api";
+
+export type Handler = (
+  init: RequestInit | undefined,
+) => Response | Promise<Response>;
+
+export function json(status: number, body?: unknown): Response {
+  return new Response(body === undefined ? null : JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+export function problem(
+  status: number,
+  code: string,
+  message: string,
+): Response {
+  return json(status, {
+    error: { code, message, details: {}, request_id: "req-1" },
+  });
+}
+
+export const signedOut = () =>
+  problem(401, "authentication_required", "Sign in to continue.");
+
+export function role(code: string, name: string, id: string): RoleAssignment {
+  return {
+    assignment_id: id,
+    role_code: code,
+    role_name: name,
+    scope: {
+      level: "department",
+      faculty: null,
+      department: { id: "cs", code: "CS", name: "Computer Science" },
+    },
+    starts_at: "2026-09-01T00:00:00Z",
+    ends_at: null,
+  };
+}
+
+export const researcherRole = role("researcher", "Researcher", "a-research");
+export const supervisorRole = role("supervisor", "Supervisor", "a-supervise");
+
+export function me(overrides: Partial<Me> = {}): Me {
+  return {
+    user: { id: "u1", email: "rui@researchmap.test", display_name: "Rui" },
+    password_change_required: false,
+    active_role: researcherRole,
+    roles: [researcherRole, supervisorRole],
+    capabilities: ["workspace.research"],
+    researcher_profile: null,
+    csrf_token: "csrf-123",
+    ...overrides,
+  };
+}
+
+export const readiness = () => json(200, { status: "ready", dependencies: [] });
+
+/** Route fetch calls by "METHOD path"; each key may hold a queue of handlers. */
+export function mockApi(routes: Record<string, Handler | Handler[]>) {
+  const calls: { key: string; init: RequestInit | undefined }[] = [];
+  const fetchMock = vi.fn(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), "http://localhost");
+      const key = `${init?.method ?? "GET"} ${url.pathname}`;
+      calls.push({ key, init });
+      const route = routes[key];
+      const handler = Array.isArray(route)
+        ? route.length > 1
+          ? route.shift()
+          : route[0]
+        : route;
+      if (!handler) throw new Error(`Unexpected request: ${key}`);
+      return handler(init);
+    },
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return calls;
+}
+
+export function header(init: RequestInit | undefined, name: string) {
+  return (init?.headers as Record<string, string> | undefined)?.[name];
+}
+
+export function renderAt(path: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(
+        MemoryRouter,
+        { initialEntries: [path] },
+        createElement(AppRoutes),
+      ),
+    ),
+  );
+}

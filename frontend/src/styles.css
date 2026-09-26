@@ -384,3 +384,49 @@ button:disabled {
 .admin-user {
   align-items: flex-start;
 }
+
+.form textarea {
+  padding: 10px 12px;
+  border: 1px solid rgba(143, 202, 176, 0.28);
+  border-radius: 8px;
+  background: rgba(7, 17, 15, 0.8);
+  color: #e9f2ee;
+  font: inherit;
+  resize: vertical;
+}
+
+.button-link {
+  padding: 9px 16px;
+  border: 1px solid rgba(143, 202, 176, 0.35);
+  border-radius: 8px;
+  color: #e9f2ee;
+  text-decoration: none;
+}
+
+.dependency-card a,
+.revision-history a,
+.status-panel > a {
+  color: #96c9b3;
+}
+
+.revision {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) 1fr;
+  gap: 8px 18px;
+  margin: 20px 0;
+}
+
+.revision dt {
+  color: #8eb7a5;
+}
+
+.revision dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.revision-history {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
+}

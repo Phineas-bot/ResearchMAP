@@ -1,84 +1,29 @@
-from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any, cast
 from uuid import UUID, uuid4
 
 import pytest
+from api_support import (
+    API,
+    PASSWORD,
+    body,
+    csrf,
+    error_without_request_id,
+    role_assignment,
+    sign_in,
+)
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select, text, update
 from sqlalchemy.exc import DBAPIError
 
 from app.governance_audit.public import audit_trail
-from app.identity.cli import bootstrap_admin, seed_demo
+from app.identity.cli import bootstrap_admin
 from app.identity.policy import ROLE_DEFINITIONS
-from app.identity.public import CSRF_HEADER, SESSION_COOKIE, utc_now
+from app.identity.public import SESSION_COOKIE, utc_now
 from app.identity.tables import auth_sessions, roles, user_roles, users
-from app.main import create_app
 from app.system.devtools import GuardRefused
-from app.system.readiness import ReadinessService
 
 pytestmark = pytest.mark.postgres
-
-PASSWORD = "correct-horse-battery"
-API = "/api/v1"
-
-
-@pytest.fixture
-def people(database: Engine) -> dict[str, UUID]:
-    with database.begin() as connection:
-        seed_demo(connection, password=PASSWORD, now=utc_now())
-    with database.connect() as connection:
-        rows = connection.execute(select(users.c.email, users.c.id)).all()
-    return {email.split("@")[0]: user_id for email, user_id in rows}
-
-
-@pytest.fixture
-def app_factory(database: Engine) -> Iterator[Any]:
-    clients: list[TestClient] = []
-
-    def make() -> TestClient:
-        client = TestClient(
-            create_app(readiness_service=ReadinessService(checkers=[]), database_engine=database)
-        )
-        clients.append(client)
-        return client
-
-    yield make
-    for client in clients:
-        client.close()
-
-
-@pytest.fixture
-def client(app_factory: Any) -> TestClient:
-    return app_factory()
-
-
-def sign_in(client: TestClient, name: str, password: str = PASSWORD) -> dict[str, Any]:
-    response = client.post(
-        f"{API}/auth/sign-in",
-        json={"email": f"{name}@researchmap.test", "password": password},
-    )
-    assert response.status_code == 200, response.text
-    return response.json()
-
-
-def body(response: Any) -> dict[str, Any]:
-    return cast(dict[str, Any], response.json())
-
-
-def csrf(me: dict[str, Any]) -> dict[str, str]:
-    return {CSRF_HEADER: me["csrf_token"]}
-
-
-def error_without_request_id(response: Any) -> dict[str, Any]:
-    body = response.json()["error"]
-    body.pop("request_id")
-    return body
-
-
-def role_assignment(me: dict[str, Any], role_code: str) -> str:
-    return next(role["assignment_id"] for role in me["roles"] if role["role_code"] == role_code)
-
 
 # --- Authentication -----------------------------------------------------------------
 
