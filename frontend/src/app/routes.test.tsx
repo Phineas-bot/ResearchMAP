@@ -1,106 +1,19 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Me, RoleAssignment } from "../features/identity/api";
-import { AppRoutes } from "./routes";
-
-type Handler = (init: RequestInit | undefined) => Response;
-
-function json(status: number, body?: unknown): Response {
-  return new Response(body === undefined ? null : JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
-function problem(status: number, code: string, message: string): Response {
-  return json(status, {
-    error: { code, message, details: {}, request_id: "req-1" },
-  });
-}
-
-const signedOut = () =>
-  problem(401, "authentication_required", "Sign in to continue.");
-
-function role(code: string, name: string, id: string): RoleAssignment {
-  return {
-    assignment_id: id,
-    role_code: code,
-    role_name: name,
-    scope: {
-      level: "department",
-      faculty: null,
-      department: { id: "cs", code: "CS", name: "Computer Science" },
-    },
-    starts_at: "2026-09-01T00:00:00Z",
-    ends_at: null,
-  };
-}
-
-const researcherRole = role("researcher", "Researcher", "a-research");
-const supervisorRole = role("supervisor", "Supervisor", "a-supervise");
-
-function me(overrides: Partial<Me> = {}): Me {
-  return {
-    user: { id: "u1", email: "rui@researchmap.test", display_name: "Rui" },
-    password_change_required: false,
-    active_role: researcherRole,
-    roles: [researcherRole, supervisorRole],
-    capabilities: ["workspace.research"],
-    researcher_profile: null,
-    csrf_token: "csrf-123",
-    ...overrides,
-  };
-}
-
-const readiness = () => json(200, { status: "ready", dependencies: [] });
-
-/** Route fetch calls by "METHOD path"; each key may hold a queue of handlers. */
-function mockApi(routes: Record<string, Handler | Handler[]>) {
-  const calls: { key: string; init: RequestInit | undefined }[] = [];
-  const fetchMock = vi.fn(
-    async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = new URL(String(input), "http://localhost");
-      const key = `${init?.method ?? "GET"} ${url.pathname}`;
-      calls.push({ key, init });
-      const route = routes[key];
-      const handler = Array.isArray(route)
-        ? route.length > 1
-          ? route.shift()
-          : route[0]
-        : route;
-      if (!handler) throw new Error(`Unexpected request: ${key}`);
-      return handler(init);
-    },
-  );
-  vi.stubGlobal("fetch", fetchMock);
-  return calls;
-}
-
-function header(init: RequestInit | undefined, name: string) {
-  return (init?.headers as Record<string, string> | undefined)?.[name];
-}
-
-function renderAt(path: string) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[path]}>
-        <AppRoutes />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
-}
+import type { RoleAssignment } from "../features/identity/api";
+import {
+  header,
+  json,
+  me,
+  mockApi,
+  problem,
+  readiness,
+  renderAt,
+  role,
+  signedOut,
+  supervisorRole,
+} from "../test/api";
 
 afterEach(() => {
   cleanup();

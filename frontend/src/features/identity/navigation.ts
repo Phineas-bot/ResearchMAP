@@ -14,6 +14,11 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { to: "/", label: "Overview", capability: null },
   { to: "/research", label: "My research", capability: "workspace.research" },
   {
+    to: "/proposals",
+    label: "My proposals",
+    capability: "workspace.research",
+  },
+  {
     to: "/supervision",
     label: "Supervision",
     capability: "workspace.supervision",

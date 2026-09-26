@@ -8,6 +8,13 @@ import { ProblemNotice } from "../features/identity/ProblemNotice";
 import { useSession } from "../features/identity/session";
 import { SignInPage } from "../features/identity/SignInPage";
 import { UserAdministrationPage } from "../features/identity/UserAdministrationPage";
+import {
+  EditProposalPage,
+  NewProposalPage,
+  ProposalDetailPage,
+  ProposalListPage,
+  RevisionPage,
+} from "../features/proposals/pages";
 import { AppShell } from "./AppShell";
 
 function WorkspaceArea({ label }: { label: string }) {
@@ -35,8 +42,19 @@ function AuthenticatedApp({ me }: { me: Me }) {
           path="admin/users"
           element={<UserAdministrationPage me={me} />}
         />
+        <Route path="proposals" element={<ProposalListPage />} />
+        <Route path="proposals/new" element={<NewProposalPage me={me} />} />
+        <Route path="proposals/:proposalId" element={<ProposalDetailPage />} />
+        <Route
+          path="proposals/:proposalId/edit"
+          element={<EditProposalPage me={me} />}
+        />
+        <Route
+          path="proposals/:proposalId/revisions/:revisionId"
+          element={<RevisionPage />}
+        />
         {NAVIGATION.filter(
-          (item) => item.to !== "/" && item.to !== "/admin/users",
+          (item) => !["/", "/admin/users", "/proposals"].includes(item.to),
         ).map((item) => (
           <Route
             key={item.to}
