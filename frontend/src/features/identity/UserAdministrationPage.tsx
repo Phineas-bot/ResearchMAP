@@ -1,7 +1,22 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { useId, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 
 import { isApiProblemError } from "../../api/client";
+import { Badge } from "../../ui/Badge";
+import { Button } from "../../ui/Button";
+import { ErrorSummary } from "../../ui/ErrorSummary";
+import { Field, PasswordInput, SelectInput } from "../../ui/Field";
+import {
+  applyServerErrors,
+  type FormField,
+  formLevelError,
+  summaryItems,
+} from "../../ui/forms";
+import { Icon } from "../../ui/Icon";
+import { PageHeader } from "../../ui/PageHeader";
+import { EmptyState, Notice, ProblemNotice, Skeleton } from "../../ui/States";
 import {
   type AdminUser,
   createUser,
@@ -14,90 +29,145 @@ import {
   setUserStatus,
 } from "./api";
 import { describeScope, ROLE_OPTIONS } from "./navigation";
-import { ProblemNotice } from "./ProblemNotice";
+import {
+  createUserSchema,
+  grantRoleSchema,
+  MIN_PASSWORD_LENGTH,
+} from "./schemas";
 
 const USERS_KEY = ["identity", "admin", "users"] as const;
 
+type CreateUserValues = {
+  email: string;
+  display_name: string;
+  temporary_password: string;
+};
+
+const CREATE_FIELDS: readonly FormField<CreateUserValues>[] = [
+  { name: "email", id: "create-user-email", label: "Email" },
+  { name: "display_name", id: "create-user-name", label: "Display name" },
+  {
+    name: "temporary_password",
+    id: "create-user-password",
+    label: "Temporary password",
+  },
+];
+
 function CreateUserForm({ me }: { me: Me }) {
   const queryClient = useQueryClient();
-  const [email, setEmail] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [temporaryPassword, setTemporaryPassword] = useState("");
+  const [summaryFocus, setSummaryFocus] = useState(0);
+  const form = useForm({
+    // The error summary takes focus instead of the first invalid field.
+    shouldFocusError: false,
+    resolver: zodResolver(createUserSchema),
+    defaultValues: { email: "", display_name: "", temporary_password: "" },
+  });
   const mutation = useMutation({
-    mutationFn: () =>
-      createUser(me.csrf_token, {
-        email,
-        display_name: displayName,
-        temporary_password: temporaryPassword,
-      }),
+    mutationFn: (values: CreateUserValues) => createUser(me.csrf_token, values),
     onSuccess: () => {
-      setEmail("");
-      setDisplayName("");
-      setTemporaryPassword("");
+      form.reset();
       void queryClient.invalidateQueries({ queryKey: USERS_KEY });
     },
+    onError: (error) => {
+      if (applyServerErrors(error, form.setError, CREATE_FIELDS)) {
+        setSummaryFocus((count) => count + 1);
+      }
+    },
   });
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    mutation.mutate();
-  }
+  const errors = form.formState.errors;
+  const submit = form.handleSubmit(
+    (values) => mutation.mutate(values),
+    () => setSummaryFocus((count) => count + 1),
+  );
 
   return (
-    <form
-      className="form form--inline"
-      onSubmit={submit}
-      aria-labelledby="create-user-heading"
-    >
-      <h3 id="create-user-heading">Create user</h3>
-      <label>
-        Email
-        <input
-          type="email"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
+    <section className="panel" aria-labelledby="create-user-heading">
+      <div className="panel__head">
+        <h2 id="create-user-heading" className="panel__title">
+          Create user
+        </h2>
+      </div>
+      <form
+        className="form panel__body"
+        noValidate
+        onSubmit={submit}
+        aria-labelledby="create-user-heading"
+      >
+        <ErrorSummary
+          action="creating the user"
+          items={summaryItems(errors, CREATE_FIELDS)}
+          focusKey={summaryFocus}
         />
-      </label>
-      <label>
-        Display name
-        <input
-          required
-          value={displayName}
-          onChange={(event) => setDisplayName(event.target.value)}
+        {mutation.isSuccess ? (
+          <Notice tone="success" role="status" title="User created.">
+            They must change the temporary password at sign-in.
+          </Notice>
+        ) : null}
+        <ProblemNotice
+          error={formLevelError(mutation.error)}
+          fallback="The user could not be created."
         />
-      </label>
-      <label>
-        Temporary password
-        <input
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={12}
-          value={temporaryPassword}
-          onChange={(event) => setTemporaryPassword(event.target.value)}
-        />
-      </label>
-      <ProblemNotice
-        error={mutation.error}
-        fallback="The user could not be created."
-      />
-      {mutation.isSuccess ? (
-        <p role="status">
-          User created. They must change the temporary password at sign-in.
-        </p>
-      ) : null}
-      <button type="submit" disabled={mutation.isPending}>
-        {mutation.isPending ? "Creating…" : "Create user"}
-      </button>
-    </form>
+        <Field
+          id="create-user-email"
+          label="Email"
+          error={errors.email?.message}
+        >
+          <input
+            className="input"
+            type="email"
+            autoComplete="off"
+            {...form.register("email")}
+          />
+        </Field>
+        <Field
+          id="create-user-name"
+          label="Display name"
+          error={errors.display_name?.message}
+        >
+          <input
+            className="input"
+            autoComplete="off"
+            {...form.register("display_name")}
+          />
+        </Field>
+        <Field
+          id="create-user-password"
+          label="Temporary password"
+          hint={`At least ${MIN_PASSWORD_LENGTH} characters. Share it securely; they must change it at sign-in.`}
+          error={errors.temporary_password?.message}
+        >
+          <PasswordInput
+            autoComplete="new-password"
+            {...form.register("temporary_password")}
+          />
+        </Field>
+        <div className="form-actions">
+          <Button type="submit" variant="primary" disabled={mutation.isPending}>
+            {mutation.isPending ? "Creating…" : "Create user"}
+          </Button>
+        </div>
+      </form>
+    </section>
   );
 }
 
+type GrantValues = { role_code: string; unit_id: string };
+
 function GrantRoleForm({ me, user }: { me: Me; user: AdminUser }) {
   const queryClient = useQueryClient();
-  const [roleCode, setRoleCode] = useState("researcher");
-  const [unitId, setUnitId] = useState("");
+  const baseId = useId();
+  const fields: readonly FormField<GrantValues>[] = [
+    { name: "role_code", id: `${baseId}-role`, label: "Role" },
+    { name: "unit_id", id: `${baseId}-unit`, label: "Unit" },
+  ];
+  const [summaryFocus, setSummaryFocus] = useState(0);
+  const form = useForm({
+    // The error summary takes focus instead of the first invalid field.
+    shouldFocusError: false,
+    resolver: zodResolver(grantRoleSchema),
+    defaultValues: { role_code: "researcher", unit_id: "" },
+  });
+  const roleCode = useWatch({ control: form.control, name: "role_code" });
   const role = ROLE_OPTIONS.find((option) => option.code === roleCode);
   const departments = useQuery({
     queryKey: ["identity", "admin", "departments"],
@@ -116,71 +186,90 @@ function GrantRoleForm({ me, user }: { me: Me; user: AdminUser }) {
         ? (faculties.data?.items ?? [])
         : [];
   const mutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (values: GrantValues) =>
       grantRole(me.csrf_token, user.id, {
-        role_code: roleCode,
-        ...(role?.scope === "department" ? { department_id: unitId } : {}),
-        ...(role?.scope === "faculty" ? { faculty_id: unitId } : {}),
+        role_code: values.role_code,
+        ...(role?.scope === "department"
+          ? { department_id: values.unit_id }
+          : {}),
+        ...(role?.scope === "faculty" ? { faculty_id: values.unit_id } : {}),
       }),
     onSuccess: () => {
-      setUnitId("");
+      form.setValue("unit_id", "");
       void queryClient.invalidateQueries({ queryKey: USERS_KEY });
     },
   });
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    mutation.mutate();
-  }
+  const errors = form.formState.errors;
+  const unitLabel = role?.scope === "faculty" ? "Faculty" : "Department";
+  const submit = form.handleSubmit(
+    (values) => mutation.mutate(values),
+    () => setSummaryFocus((count) => count + 1),
+  );
 
   return (
     <form
-      className="form form--inline"
+      className="form grant__form"
+      noValidate
       onSubmit={submit}
       aria-label={`Grant role to ${user.display_name}`}
     >
-      <label>
-        Role
-        <select
-          value={roleCode}
-          onChange={(event) => {
-            setRoleCode(event.target.value);
-            setUnitId("");
-          }}
-        >
-          {ROLE_OPTIONS.map((option) => (
-            <option key={option.code} value={option.code}>
-              {option.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {role && role.scope !== "institution" ? (
-        <label>
-          {role.scope === "department" ? "Department" : "Faculty"}
-          <select
-            required
-            value={unitId}
-            onChange={(event) => setUnitId(event.target.value)}
+      <ErrorSummary
+        action="granting the role"
+        items={summaryItems(errors, fields).map((item) =>
+          item.fieldId === `${baseId}-unit`
+            ? { ...item, label: unitLabel }
+            : item,
+        )}
+        focusKey={summaryFocus}
+      />
+      <div className="grant__fields">
+        <Field id={`${baseId}-role`} label="Role">
+          <SelectInput
+            {...form.register("role_code", {
+              onChange: () => form.setValue("unit_id", ""),
+            })}
           >
-            <option value="" disabled>
-              Choose…
-            </option>
-            {units.map((unit) => (
-              <option key={unit.id} value={unit.id}>
-                {unit.name}
+            {ROLE_OPTIONS.map((option) => (
+              <option key={option.code} value={option.code}>
+                {option.name}
               </option>
             ))}
-          </select>
-        </label>
-      ) : null}
+          </SelectInput>
+        </Field>
+        {role && role.scope !== "institution" ? (
+          <Field
+            id={`${baseId}-unit`}
+            label={unitLabel}
+            error={errors.unit_id?.message}
+          >
+            <SelectInput {...form.register("unit_id")}>
+              <option value="" disabled>
+                Choose…
+              </option>
+              {units.map((unit) => (
+                <option key={unit.id} value={unit.id}>
+                  {unit.name}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+        ) : null}
+      </div>
       <ProblemNotice
         error={mutation.error}
         fallback="The role could not be granted."
       />
-      <button type="submit" disabled={mutation.isPending}>
-        Grant role
-      </button>
+      <div>
+        <Button
+          type="submit"
+          variant="secondary"
+          size="sm"
+          disabled={mutation.isPending}
+        >
+          Grant role{" "}
+          <span className="visually-hidden">to {user.display_name}</span>
+        </Button>
+      </div>
     </form>
   );
 }
@@ -189,13 +278,10 @@ function UserRow({ me, user }: { me: Me; user: AdminUser }) {
   const queryClient = useQueryClient();
   const refresh = () =>
     void queryClient.invalidateQueries({ queryKey: USERS_KEY });
+  const active = user.status === "active";
   const status = useMutation({
     mutationFn: () =>
-      setUserStatus(
-        me.csrf_token,
-        user.id,
-        user.status === "active" ? "inactive" : "active",
-      ),
+      setUserStatus(me.csrf_token, user.id, active ? "inactive" : "active"),
     onSuccess: refresh,
   });
   const revoke = useMutation({
@@ -205,46 +291,70 @@ function UserRow({ me, user }: { me: Me; user: AdminUser }) {
   });
 
   return (
-    <li className="dependency-card admin-user">
-      <div>
-        <h3>{user.display_name}</h3>
-        <p>
-          {user.email} · {user.status}
-          {user.password_change_required ? " · temporary password" : ""}
-        </p>
-        <ul aria-label={`Roles of ${user.display_name}`}>
-          {user.roles.length === 0 ? <li>No roles</li> : null}
+    <li className="rows__row user-row">
+      <div className="user-row__who">
+        <span className="user-row__name">{user.display_name}</span>
+        <span className="user-row__email">{user.email}</span>
+      </div>
+      <div className="user-row__status">
+        <Badge tone={active ? "success" : "neutral"}>
+          {active ? "Active" : "Inactive"}
+        </Badge>
+        {user.password_change_required ? (
+          <span className="muted">Temporary password</span>
+        ) : null}
+      </div>
+      <div className="user-row__roles">
+        <ul className="role-list" aria-label={`Roles of ${user.display_name}`}>
+          {user.roles.length === 0 ? <li className="muted">No roles</li> : null}
           {user.roles.map((role) => (
-            <li key={role.assignment_id}>
-              {role.role_name} · {describeScope(role)}{" "}
-              <button
-                type="button"
+            <li className="role-list__item" key={role.assignment_id}>
+              <span>
+                {role.role_name} · {describeScope(role)}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
                 disabled={revoke.isPending}
                 onClick={() => revoke.mutate(role.assignment_id)}
               >
-                Revoke {role.role_name}
-              </button>
+                Revoke{" "}
+                <span className="visually-hidden">
+                  {role.role_name} from {user.display_name}
+                </span>
+              </Button>
             </li>
           ))}
         </ul>
+        <details className="grant">
+          <summary className="grant__summary">
+            <Icon name="plus" />
+            Grant a role
+          </summary>
+          <GrantRoleForm me={me} user={user} />
+        </details>
         <ProblemNotice
           error={revoke.error ?? status.error}
           fallback="The change could not be saved."
         />
-        <GrantRoleForm me={me} user={user} />
       </div>
-      <button
-        type="button"
-        disabled={status.isPending}
-        onClick={() => status.mutate()}
-      >
-        {user.status === "active" ? "Deactivate" : "Activate"}
-      </button>
+      <div className="user-row__actions">
+        <Button
+          variant={active ? "danger" : "secondary"}
+          size="sm"
+          disabled={status.isPending}
+          onClick={() => status.mutate()}
+        >
+          {active ? "Deactivate" : "Activate"}{" "}
+          <span className="visually-hidden">{user.display_name}</span>
+        </Button>
+      </div>
     </li>
   );
 }
 
 export function UserAdministrationPage({ me }: { me: Me }) {
+  const usersHeadingId = useId();
   const users = useQuery({
     queryKey: USERS_KEY,
     queryFn: ({ signal }) => listUsers(signal),
@@ -254,42 +364,69 @@ export function UserAdministrationPage({ me }: { me: Me }) {
     isApiProblemError(users.error) && users.error.code === "forbidden";
 
   return (
-    <section className="status-panel" aria-labelledby="admin-heading">
-      <p className="eyebrow">Identity administration</p>
-      <h2 id="admin-heading">Users and roles</h2>
+    <div className="page">
+      <PageHeader
+        title="Users and roles"
+        description="Create accounts, grant roles and deactivate access. Every change is written to the audit log."
+      />
       {forbidden ? (
-        <div className="notice notice--warning" role="alert">
-          <strong>Your active role cannot administer users.</strong>
-          <span>Switch to a system administrator role if you hold one.</span>
-        </div>
+        <Notice
+          tone="warning"
+          role="alert"
+          title="Your active role cannot administer users."
+        >
+          Switch to a system administrator role if you hold one.
+        </Notice>
+      ) : users.isPending ? (
+        <Skeleton label="Loading users…" rows={4} />
+      ) : users.isError ? (
+        <ProblemNotice
+          variant="page"
+          error={users.error}
+          title="Users couldn't be loaded"
+          fallback="Check your connection, then try again."
+          onRetry={() => void users.refetch()}
+        />
       ) : (
-        <>
-          {users.isPending ? (
-            <div className="notice notice--loading" role="status">
-              <span className="spinner" aria-hidden="true" />
-              Loading users…
-            </div>
-          ) : null}
-          <ProblemNotice
-            error={users.error}
-            fallback="Users could not be loaded."
-          />
-          {users.data ? (
-            <>
-              <CreateUserForm me={me} />
+        <div className="split">
+          <div className="split__main">
+            <section className="section" aria-labelledby={usersHeadingId}>
+              <div className="section__head">
+                <h2 id={usersHeadingId} className="section__title">
+                  People
+                </h2>
+                <span className="muted num">
+                  {users.data.total === 1
+                    ? "1 user"
+                    : `${users.data.total} users`}
+                </span>
+              </div>
               {users.data.items.length === 0 ? (
-                <p>No users yet.</p>
+                <EmptyState icon="info" title="No users yet">
+                  <p>Create the first account with the form on this page.</p>
+                </EmptyState>
               ) : (
-                <ul className="dependency-grid" aria-label="Users">
-                  {users.data.items.map((user) => (
-                    <UserRow key={user.id} me={me} user={user} />
-                  ))}
-                </ul>
+                <div className="rows rows--users">
+                  <div className="rows__head" aria-hidden="true">
+                    <span>Person</span>
+                    <span>Status</span>
+                    <span>Roles</span>
+                    <span />
+                  </div>
+                  <ul className="rows__list" aria-label="Users">
+                    {users.data.items.map((user) => (
+                      <UserRow key={user.id} me={me} user={user} />
+                    ))}
+                  </ul>
+                </div>
               )}
-            </>
-          ) : null}
-        </>
+            </section>
+          </div>
+          <div className="split__aside">
+            <CreateUserForm me={me} />
+          </div>
+        </div>
       )}
-    </section>
+    </div>
   );
 }

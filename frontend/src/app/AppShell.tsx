@@ -1,55 +1,191 @@
-import { useMutation } from "@tanstack/react-query";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Dialog, DropdownMenu } from "radix-ui";
+import { useState } from "react";
+import { NavLink, Outlet } from "react-router-dom";
 
-import { signOut, type Me } from "../features/identity/api";
-import { navigationFor } from "../features/identity/navigation";
-import { ProblemNotice } from "../features/identity/ProblemNotice";
+import {
+  initialsOf,
+  useSignOut,
+  useSwitchRole,
+} from "../features/identity/actions";
+import type { Me } from "../features/identity/api";
+import {
+  type NavigationItem,
+  navigationFor,
+} from "../features/identity/navigation";
 import { RoleSwitcher } from "../features/identity/RoleSwitcher";
-import { useResetWorkspaceCache } from "../features/identity/session";
+import { Brand } from "../ui/Brand";
+import { Icon } from "../ui/Icon";
+import { ProblemNotice } from "../ui/States";
 
-export function AppShell({ me }: { me: Me }) {
-  const resetCache = useResetWorkspaceCache();
-  const navigate = useNavigate();
-  const signOutMutation = useMutation({
-    mutationFn: () => signOut(me.csrf_token),
-    onSuccess: () => {
-      resetCache(null);
-      navigate("/sign-in", { replace: true });
-    },
-  });
-
+function AccountMenu({
+  me,
+  pending,
+  onSignOut,
+}: {
+  me: Me;
+  pending: boolean;
+  onSignOut: () => void;
+}) {
   return (
-    <div className="workspace">
-      <header className="app-header">
-        <div>
-          <p className="eyebrow">ResearchMAP</p>
-          <p className="app-header__user">{me.user.display_name}</p>
-        </div>
-        <RoleSwitcher me={me} />
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
         <button
           type="button"
-          onClick={() => signOutMutation.mutate()}
-          disabled={signOutMutation.isPending}
+          className="avatar-button"
+          aria-label={`Account: ${me.user.display_name}`}
         >
-          Sign out
+          <span className="avatar" aria-hidden="true">
+            {initialsOf(me.user.display_name)}
+          </span>
         </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className="menu" align="end" sideOffset={6}>
+          <DropdownMenu.Label className="menu__label">
+            <span className="menu__name">{me.user.display_name}</span>
+            <span className="menu__email">{me.user.email}</span>
+          </DropdownMenu.Label>
+          <DropdownMenu.Separator className="menu__separator" />
+          <DropdownMenu.Item
+            className="menu__item"
+            disabled={pending}
+            onSelect={onSignOut}
+          >
+            <Icon name="signOut" />
+            Sign out
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+/** Phone navigation (design rule 8): one top bar whose menu holds nav and role. */
+function PhoneMenu({
+  me,
+  items,
+  switching,
+  onSwitchRole,
+}: {
+  me: Me;
+  items: NavigationItem[];
+  switching: boolean;
+  onSwitchRole: (assignmentId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger asChild>
+        <button
+          type="button"
+          className="icon-button shell-header__menu"
+          aria-label="Open menu"
+        >
+          <Icon name="menu" size={22} />
+        </button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="sheet-overlay" />
+        <Dialog.Content className="sheet" aria-describedby={undefined}>
+          <div className="sheet__head">
+            <Dialog.Title className="sheet__title">Menu</Dialog.Title>
+            <Dialog.Close asChild>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Close menu"
+              >
+                <Icon name="close" size={22} />
+              </button>
+            </Dialog.Close>
+          </div>
+          <RoleSwitcher
+            me={me}
+            pending={switching}
+            onSwitch={(assignmentId) => {
+              setOpen(false);
+              onSwitchRole(assignmentId);
+            }}
+          />
+          <ul className="sheet__nav">
+            {items.map((item) => (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to}
+                  end={item.to === "/"}
+                  onClick={() => setOpen(false)}
+                >
+                  {item.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+export function AppShell({ me }: { me: Me }) {
+  const signOut = useSignOut(me);
+  const switchRole = useSwitchRole(me);
+  const items = navigationFor(me.capabilities);
+
+  return (
+    <div className="shell">
+      <a className="skip-link" href="#content">
+        Skip to main content
+      </a>
+      <header className="shell-header">
+        <div className="shell-header__bar">
+          <div className="shell-header__start">
+            <PhoneMenu
+              me={me}
+              items={items}
+              switching={switchRole.isPending}
+              onSwitchRole={(assignmentId) => switchRole.mutate(assignmentId)}
+            />
+            <Brand home="/" />
+          </div>
+          <div className="shell-header__tools">
+            <RoleSwitcher
+              me={me}
+              pending={switchRole.isPending}
+              onSwitch={(assignmentId) => switchRole.mutate(assignmentId)}
+              className="shell-header__role"
+            />
+            <AccountMenu
+              me={me}
+              pending={signOut.isPending}
+              onSignOut={() => signOut.mutate()}
+            />
+          </div>
+        </div>
+        <nav aria-label="Workspace" className="shell-nav">
+          <ul>
+            {items.map((item) => (
+              <li key={item.to}>
+                <NavLink to={item.to} end={item.to === "/"}>
+                  {item.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </header>
-      <ProblemNotice
-        error={signOutMutation.error}
-        fallback="Sign-out failed. Try again."
-      />
-      <nav aria-label="Workspace" className="app-nav">
-        <ul>
-          {navigationFor(me.capabilities).map((item) => (
-            <li key={item.to}>
-              <NavLink to={item.to} end={item.to === "/"}>
-                {item.label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <main id="content">
+      {signOut.error || switchRole.error ? (
+        <div className="shell-alerts">
+          <ProblemNotice
+            error={signOut.error}
+            fallback="Sign-out failed. Try again."
+          />
+          <ProblemNotice
+            error={switchRole.error}
+            fallback="The role could not be switched."
+          />
+        </div>
+      ) : null}
+      <main id="content" className="shell-main" tabIndex={-1}>
         <Outlet />
       </main>
     </div>

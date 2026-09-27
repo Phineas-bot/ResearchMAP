@@ -75,7 +75,10 @@ describe("identity-aware workspace", () => {
 
     const nav = await screen.findByRole("navigation", { name: "Workspace" });
     expect(
-      within(nav).getByRole("link", { name: "My research" }),
+      within(nav).getByRole("link", { name: "Research" }),
+    ).toBeInTheDocument();
+    expect(
+      within(nav).getByRole("link", { name: "Proposals" }),
     ).toBeInTheDocument();
     expect(
       within(nav).queryByRole("link", { name: "Supervision" }),
@@ -109,7 +112,7 @@ describe("identity-aware workspace", () => {
       await within(nav).findByRole("link", { name: "Supervision" }),
     ).toBeInTheDocument();
     expect(
-      within(nav).queryByRole("link", { name: "My research" }),
+      within(nav).queryByRole("link", { name: "Research" }),
     ).not.toBeInTheDocument();
     const switchCall = calls.find(
       (call) => call.key === "PUT /api/v1/me/active-role",
@@ -141,7 +144,11 @@ describe("identity-aware workspace", () => {
     });
     renderAt("/");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    fireEvent.keyDown(
+      await screen.findByRole("button", { name: "Account: Rui" }),
+      { key: "Enter" },
+    );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
 
     expect(
       await screen.findByRole("heading", { name: "Sign in" }),
@@ -224,7 +231,7 @@ describe("identity-aware workspace", () => {
       screen.getByRole("link", { name: "User administration" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("link", { name: "My research" }),
+      screen.queryByRole("link", { name: "Research" }),
     ).not.toBeInTheDocument();
   });
 });

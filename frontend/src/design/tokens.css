@@ -1,0 +1,141 @@
+/*
+ * Ledger design tokens: the only stylesheet that may contain raw colour values.
+ * Components use these semantic tokens; design.test.ts enforces both rules and
+ * checks the WCAG 2.2 AA contrast of every text and control pairing.
+ *
+ * Theming:
+ * - An institution overrides --color-accent at runtime (src/design/InstitutionProvider.tsx).
+ *   The derived accent tokens follow automatically.
+ * - A dark theme redefines these same tokens under a [data-theme="dark"] selector.
+ *   Components never change.
+ */
+:root {
+  color-scheme: light;
+
+  /* Neutrals */
+  --color-page: #f9f8f3;
+  --color-surface: #fefdfb;
+  --color-sunken: #f3f1ea;
+  --color-border: #d9d6cd;
+  --color-hairline: #ebe8df;
+  --color-text: #10223c;
+  --color-text-body: #33415a;
+  --color-text-muted: #515c6c;
+  --color-input-border: #7f8792;
+  --color-inverse-fill: var(--color-text);
+  --color-inverse-text: var(--color-surface);
+  --color-overlay: rgba(16, 34, 60, 0.36);
+
+  /* Accent (institution-overridable) */
+  --color-accent: #0c6785;
+  --color-accent-contrast: #ffffff;
+  --color-accent-strong: color-mix(in srgb, var(--color-accent) 80%, #000000);
+  --color-accent-soft: color-mix(
+    in srgb,
+    var(--color-accent) 12%,
+    var(--color-surface)
+  );
+  --color-focus: var(--color-accent);
+
+  /* Workflow status: text on fill, with a border for badges */
+  --status-draft-text: #575e69;
+  --status-draft-fill: #ebeff4;
+  --status-draft-border: #cfd5de;
+  --status-submitted-text: #2e5e9a;
+  --status-submitted-fill: #e4f0ff;
+  --status-submitted-border: #bcd3f0;
+  --status-review-text: #815b1f;
+  --status-review-fill: #fdf1d8;
+  --status-review-border: #ecd9a8;
+  --status-revision-text: #a24e10;
+  --status-revision-fill: #ffebde;
+  --status-revision-border: #f0c8ab;
+  --status-approved-text: #2c6d3e;
+  --status-approved-fill: #e3f6e6;
+  --status-approved-border: #b9dfc3;
+  --status-rejected-text: #a43b38;
+  --status-rejected-fill: #ffeae8;
+  --status-rejected-border: #f1c9c6;
+
+  /* Feedback */
+  --color-error-text: #a43b38;
+  --color-error-fill: #fff6f5;
+  --color-error-border: #f1c9c6;
+  --color-warning-text: #815b1f;
+  --color-warning-fill: #fdf1d8;
+  --color-warning-border: #ecd9a8;
+  --color-success-text: #2c6d3e;
+  --color-success-fill: #e3f6e6;
+  --color-success-border: #b9dfc3;
+  --color-info-text: #2e5e9a;
+  --color-info-fill: #e4f0ff;
+  --color-info-border: #bcd3f0;
+
+  /* Advisory evidence: AI, similarity and compliance output */
+  --color-advisory-text: #605378;
+  --color-advisory-fill: #f7f5fb;
+  --color-advisory-border: #b9afcf;
+
+  /* Typography */
+  --font-sans:
+    "IBM Plex Sans", "IBM Plex Sans Fallback", "Segoe UI", "Helvetica Neue",
+    Arial, sans-serif;
+  --font-mono:
+    "IBM Plex Mono", "IBM Plex Mono Fallback", Consolas, "Courier New",
+    monospace;
+  --text-2xs: 0.75rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-md: 0.9375rem;
+  --text-base: 1rem;
+  --text-writing: 1.03125rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.1875rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.75rem;
+  --leading-tight: 1.25;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --leading-writing: 1.7;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Space */
+  --space-1: 0.25rem;
+  --space-1-5: 0.375rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* Shape and elevation */
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-pill: 999px;
+  --shadow-overlay: 0 16px 40px rgba(16, 34, 60, 0.2);
+
+  /* Layout */
+  --touch-target: 44px;
+  --control-height: 36px;
+  --input-height: 42px;
+  --header-row-height: 56px;
+  --nav-row-height: 44px;
+  --aside-width: 23.25rem;
+  --content-max-width: 1280px;
+  --page-gutter: var(--space-8);
+}
+
+@media (max-width: 640px) {
+  :root {
+    --page-gutter: var(--space-4);
+    --control-height: var(--touch-target);
+    --input-height: 48px;
+  }
+}

@@ -1,0 +1,223 @@
+/* Sign-in, password change and user administration. Colours come only from tokens. */
+
+.auth {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.auth__header {
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  padding: 0 var(--page-gutter);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.auth__main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 28.75rem) minmax(0, 23.75rem);
+  justify-content: center;
+  align-content: center;
+  gap: var(--space-8) 5rem;
+  padding: var(--space-12) var(--page-gutter);
+}
+
+.auth__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-8);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.auth__intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.auth__title {
+  font-size: var(--text-3xl);
+  letter-spacing: -0.01em;
+}
+
+.auth__lede {
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+  line-height: 1.55;
+}
+
+.auth__note {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.auth__aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding-top: var(--space-2);
+}
+
+.auth__privacy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.checklist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-size: var(--text-md);
+  list-style: none;
+}
+
+.checklist li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.checklist .icon {
+  color: var(--color-accent);
+}
+
+/* User administration */
+.rows--users {
+  --rows-columns: minmax(0, 1.4fr) 7rem minmax(0, 1.4fr) 7.5rem;
+}
+
+.user-row__actions {
+  justify-self: end;
+}
+
+.user-row__who,
+.user-row__status,
+.user-row__roles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.user-row__name {
+  font-weight: var(--weight-semibold);
+}
+
+.user-row__email {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.user-row__status {
+  align-items: flex-start;
+  font-size: var(--text-xs);
+}
+
+.user-row__roles {
+  gap: var(--space-2);
+}
+
+.role-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.role-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.grant__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 32px;
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  list-style: none;
+}
+
+.grant__summary::-webkit-details-marker {
+  display: none;
+}
+
+.grant[open] .grant__summary {
+  margin-bottom: var(--space-2);
+}
+
+.grant__form {
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-sunken);
+}
+
+.grant__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 900px) {
+  .auth__main {
+    grid-template-columns: minmax(0, 28.75rem);
+    align-content: start;
+  }
+
+  .user-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .user-row__status {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+  }
+}
+
+@media (max-width: 640px) {
+  .auth__header {
+    min-height: 56px;
+  }
+
+  .auth__main {
+    padding: var(--space-5) var(--page-gutter) var(--space-8);
+  }
+
+  .auth__card {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .auth__title {
+    font-size: var(--text-2xl);
+  }
+
+  .auth__aside {
+    padding-top: 0;
+  }
+
+  .grant__summary {
+    min-height: var(--touch-target);
+  }
+}

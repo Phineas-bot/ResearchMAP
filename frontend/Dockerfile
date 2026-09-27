@@ -5,6 +5,10 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
+# Optional institution branding, read by Vite at build time (docs/design/ui-system.md).
+ARG VITE_INSTITUTION_NAME=""
+ARG VITE_INSTITUTION_LOGO_URL=""
+ARG VITE_INSTITUTION_ACCENT=""
 RUN pnpm build
 
 FROM nginxinc/nginx-unprivileged:1.28-alpine AS runtime

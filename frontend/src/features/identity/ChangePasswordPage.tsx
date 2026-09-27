@@ -1,93 +1,137 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
 
+import { Button } from "../../ui/Button";
+import { ErrorSummary } from "../../ui/ErrorSummary";
+import { Field, PasswordInput } from "../../ui/Field";
+import {
+  applyServerErrors,
+  type FormField,
+  formLevelError,
+  summaryItems,
+} from "../../ui/forms";
+import { ProblemNotice } from "../../ui/States";
 import { changePassword, fetchMe, type Me } from "./api";
-import { ProblemNotice } from "./ProblemNotice";
+import { AuthLayout } from "./AuthLayout";
+import { changePasswordSchema, MIN_PASSWORD_LENGTH } from "./schemas";
 import { useSetSession } from "./session";
 
-const MIN_LENGTH = 12;
+type PasswordValues = { current: string; next: string; confirmation: string };
+
+const FIELDS: readonly FormField<PasswordValues>[] = [
+  {
+    name: "current",
+    id: "password-current",
+    label: "Temporary password",
+    server: "current_password",
+  },
+  {
+    name: "next",
+    id: "password-next",
+    label: "New password",
+    server: "new_password",
+  },
+  {
+    name: "confirmation",
+    id: "password-confirmation",
+    label: "Confirm new password",
+  },
+];
 
 export function ChangePasswordPage({ me }: { me: Me }) {
   const setSession = useSetSession();
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [confirmation, setConfirmation] = useState("");
-  const mismatch = confirmation.length > 0 && next !== confirmation;
+  const [summaryFocus, setSummaryFocus] = useState(0);
+  const form = useForm({
+    // The error summary takes focus instead of the first invalid field.
+    shouldFocusError: false,
+    resolver: zodResolver(changePasswordSchema),
+    defaultValues: { current: "", next: "", confirmation: "" },
+  });
 
   const mutation = useMutation({
-    mutationFn: async () => {
-      await changePassword(me.csrf_token, current, next);
+    mutationFn: async (values: PasswordValues) => {
+      await changePassword(me.csrf_token, values.current, values.next);
       return fetchMe();
     },
     onSuccess: (updated) => setSession(updated),
+    onError: (error) => {
+      if (applyServerErrors(error, form.setError, FIELDS)) {
+        setSummaryFocus((count) => count + 1);
+      }
+    },
   });
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!mismatch) mutation.mutate();
-  }
+  const errors = form.formState.errors;
+  const submit = form.handleSubmit(
+    (values) => mutation.mutate(values),
+    () => setSummaryFocus((count) => count + 1),
+  );
 
   return (
-    <main className="workspace auth-page">
-      <section className="status-panel" aria-labelledby="password-heading">
-        <p className="eyebrow">Account security</p>
-        <h1 id="password-heading">Choose a new password</h1>
-        <p className="lede">
-          Your account uses a temporary password. Choose your own password to
-          continue.
-        </p>
-        <form className="form" onSubmit={submit}>
-          <label>
-            Temporary password
-            <input
-              type="password"
-              autoComplete="current-password"
-              required
-              value={current}
-              onChange={(event) => setCurrent(event.target.value)}
-            />
-          </label>
-          <label>
-            New password
-            <input
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={MIN_LENGTH}
-              aria-describedby="password-rules"
-              value={next}
-              onChange={(event) => setNext(event.target.value)}
-            />
-          </label>
-          <p id="password-rules" className="hint">
-            At least {MIN_LENGTH} characters, without leading or trailing
-            spaces.
+    <AuthLayout>
+      <section className="auth__card" aria-labelledby="password-heading">
+        <div className="auth__intro">
+          <h1 id="password-heading" className="auth__title">
+            Choose a new password
+          </h1>
+          <p className="auth__lede">
+            Your account uses a temporary password. Choose your own password to
+            continue.
           </p>
-          <label>
-            Confirm new password
-            <input
-              type="password"
-              autoComplete="new-password"
-              required
-              aria-invalid={mismatch}
-              value={confirmation}
-              onChange={(event) => setConfirmation(event.target.value)}
-            />
-          </label>
-          {mismatch ? (
-            <p className="field-error" role="alert">
-              The passwords do not match.
-            </p>
-          ) : null}
+        </div>
+        <form className="form" noValidate onSubmit={submit}>
+          <ErrorSummary
+            action="continuing"
+            items={summaryItems(errors, FIELDS)}
+            focusKey={summaryFocus}
+          />
           <ProblemNotice
-            error={mutation.error}
+            error={formLevelError(mutation.error)}
             fallback="The password could not be changed."
           />
-          <button type="submit" disabled={mutation.isPending || mismatch}>
+          <Field
+            id="password-current"
+            label="Temporary password"
+            error={errors.current?.message}
+          >
+            <PasswordInput
+              autoComplete="current-password"
+              {...form.register("current")}
+            />
+          </Field>
+          <Field
+            id="password-next"
+            label="New password"
+            hint={`At least ${MIN_PASSWORD_LENGTH} characters, without spaces at the start or end.`}
+            error={errors.next?.message}
+          >
+            <PasswordInput
+              autoComplete="new-password"
+              {...form.register("next")}
+            />
+          </Field>
+          <Field
+            id="password-confirmation"
+            label="Confirm new password"
+            error={errors.confirmation?.message}
+          >
+            <PasswordInput
+              autoComplete="new-password"
+              {...form.register("confirmation")}
+            />
+          </Field>
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            disabled={mutation.isPending}
+          >
             {mutation.isPending ? "Saving…" : "Save password"}
-          </button>
+          </Button>
         </form>
       </section>
-    </main>
+    </AuthLayout>
   );
 }
