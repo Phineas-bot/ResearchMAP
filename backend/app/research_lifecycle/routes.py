@@ -1,4 +1,4 @@
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from typing import Annotated, Literal, cast
@@ -12,6 +12,8 @@ from app.identity.public import (
     Capability,
     Principal,
     database_engine,
+    display_names,
+    require_any_capability,
     require_capability,
     utc_now,
 )
@@ -22,12 +24,15 @@ from app.research_lifecycle.proposals import (
     ProposalVersion,
     ResearchType,
     RevisionContent,
+    audience,
     create_proposal,
     get_proposal,
     get_version_by_id,
     list_proposals,
     list_versions,
     save_revision,
+    submit_proposal,
+    versions_by_id,
 )
 from app.system.problems import ApplicationProblem
 
@@ -35,8 +40,14 @@ router = APIRouter()
 
 EngineDependency = Annotated[Engine, Depends(database_engine)]
 Researcher = Annotated[Principal, Depends(require_capability(Capability.WORKSPACE_RESEARCH))]
+# Researchers read their own proposals; Department Coordinators read submitted ones.
+ProposalReader = Annotated[
+    Principal,
+    Depends(require_any_capability(Capability.WORKSPACE_RESEARCH, Capability.WORKSPACE_DEPARTMENT)),
+]
 MAX_KEYWORDS = 10
-_RULE_STATUS = {"not_found": 404, "conflict": 409}
+_RULE_STATUS = {"not_found": 404, "conflict": 409, "invalid": 422}
+ProposalStatus = Literal["draft", "submitted"]
 
 
 class RevisionFields(BaseModel):
@@ -74,10 +85,21 @@ class SaveRevisionRequest(RevisionFields):
     base_version_number: int = Field(ge=1)
 
 
+class SubmitProposalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    base_version_number: int = Field(ge=1)
+
+
 class DepartmentView(BaseModel):
     id: UUID
     code: str
     name: str
+
+
+class PersonView(BaseModel):
+    id: UUID
+    display_name: str
 
 
 class RevisionView(BaseModel):
@@ -103,11 +125,14 @@ class ProposalSummary(BaseModel):
     id: UUID
     title: str
     research_type: ResearchType
-    status: Literal["draft"]
+    status: ProposalStatus
     department: DepartmentView
+    owner: PersonView
     current_version_number: int
     created_at: datetime
     updated_at: datetime
+    submitted_at: datetime | None
+    submitted_version_number: int | None
 
 
 class ProposalDetail(ProposalSummary):
@@ -128,7 +153,9 @@ def _transaction(engine: Engine, *, write: bool) -> Generator[Connection]:
         with engine.begin() if write else engine.connect() as connection:
             yield connection
     except ProposalRuleError as error:
-        raise ApplicationProblem(_RULE_STATUS[error.kind], error.code, error.message) from error
+        raise ApplicationProblem(
+            _RULE_STATUS[error.kind], error.code, error.message, error.details
+        ) from error
 
 
 def _department(connection: Connection, department_id: UUID) -> DepartmentView:
@@ -151,24 +178,54 @@ def _revision(version: ProposalVersion) -> RevisionView:
     )
 
 
-def _summary(connection: Connection, proposal: Proposal) -> ProposalSummary:
+def _summary(
+    connection: Connection,
+    principal: Principal,
+    proposal: Proposal,
+    *,
+    submitted: ProposalVersion | None,
+    names: Mapping[UUID, str],
+) -> ProposalSummary:
+    title = proposal.title
+    current_version_number = proposal.current_version_number
+    updated_at = proposal.updated_at
+    if audience(principal, proposal) == "coordinator":
+        # Coordinators see the submitted revision, never the owner's later working state.
+        assert submitted is not None and proposal.submitted_at is not None
+        title = submitted.content.title
+        current_version_number = submitted.version_number
+        updated_at = proposal.submitted_at
     return ProposalSummary(
         id=proposal.id,
-        title=proposal.title,
+        title=title,
         research_type=cast(ResearchType, proposal.research_type),
-        status="draft",
+        status=cast(ProposalStatus, proposal.status),
         department=_department(connection, proposal.department_id),
-        current_version_number=proposal.current_version_number,
+        owner=PersonView(
+            id=proposal.owner_user_id, display_name=names.get(proposal.owner_user_id, "")
+        ),
+        current_version_number=current_version_number,
         created_at=proposal.created_at,
-        updated_at=proposal.updated_at,
+        updated_at=updated_at,
+        submitted_at=proposal.submitted_at,
+        submitted_version_number=None if submitted is None else submitted.version_number,
     )
 
 
-def _detail(connection: Connection, proposal: Proposal) -> ProposalDetail:
-    versions = list_versions(connection, proposal)
-    current = next(v for v in versions if v.id == proposal.current_version_id)
+def _detail(connection: Connection, principal: Principal, proposal: Proposal) -> ProposalDetail:
+    versions = list_versions(connection, principal, proposal)
+    by_id = {version.id: version for version in versions}
+    submitted = (
+        None if proposal.submitted_version_id is None else by_id[proposal.submitted_version_id]
+    )
+    current = (
+        submitted
+        if audience(principal, proposal) == "coordinator" and submitted is not None
+        else by_id[proposal.current_version_id]
+    )
+    names = display_names(connection, [proposal.owner_user_id])
     return ProposalDetail(
-        **_summary(connection, proposal).model_dump(),
+        **_summary(connection, principal, proposal, submitted=submitted, names=names).model_dump(),
         current_revision=_revision(current),
         revisions=[
             RevisionSummary(
@@ -184,7 +241,7 @@ def _detail(connection: Connection, proposal: Proposal) -> ProposalDetail:
 
 @router.get("/proposals", response_model=ProposalPage)
 def list_route(
-    principal: Researcher,
+    principal: ProposalReader,
     engine: EngineDependency,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -193,8 +250,26 @@ def list_route(
         items, total = list_proposals(
             connection, principal, offset=(page - 1) * page_size, limit=page_size
         )
+        submitted = versions_by_id(
+            connection,
+            [item.submitted_version_id for item in items if item.submitted_version_id],
+        )
+        names = display_names(connection, [item.owner_user_id for item in items])
         return ProposalPage(
-            items=[_summary(connection, item) for item in items],
+            items=[
+                _summary(
+                    connection,
+                    principal,
+                    item,
+                    submitted=(
+                        None
+                        if item.submitted_version_id is None
+                        else submitted[item.submitted_version_id]
+                    ),
+                    names=names,
+                )
+                for item in items
+            ],
             page=page,
             page_size=page_size,
             total=total,
@@ -213,15 +288,15 @@ def create_route(
             content=body.content(),
             now=utc_now(),
         )
-        return _detail(connection, get_proposal(connection, principal, proposal_id))
+        return _detail(connection, principal, get_proposal(connection, principal, proposal_id))
 
 
 @router.get("/proposals/{proposal_id}", response_model=ProposalDetail)
 def detail_route(
-    proposal_id: UUID, principal: Researcher, engine: EngineDependency
+    proposal_id: UUID, principal: ProposalReader, engine: EngineDependency
 ) -> ProposalDetail:
     with _transaction(engine, write=False) as connection:
-        return _detail(connection, get_proposal(connection, principal, proposal_id))
+        return _detail(connection, principal, get_proposal(connection, principal, proposal_id))
 
 
 @router.post(
@@ -244,12 +319,30 @@ def save_revision_route(
             content=body.content(),
             now=utc_now(),
         )
-        return _detail(connection, get_proposal(connection, principal, proposal_id))
+        return _detail(connection, principal, get_proposal(connection, principal, proposal_id))
+
+
+@router.post("/proposals/{proposal_id}/submit", response_model=ProposalDetail)
+def submit_route(
+    proposal_id: UUID,
+    body: SubmitProposalRequest,
+    principal: Researcher,
+    engine: EngineDependency,
+) -> ProposalDetail:
+    with _transaction(engine, write=True) as connection:
+        submit_proposal(
+            connection,
+            principal,
+            proposal_id,
+            base_version_number=body.base_version_number,
+            now=utc_now(),
+        )
+        return _detail(connection, principal, get_proposal(connection, principal, proposal_id))
 
 
 @router.get("/proposal-versions/{version_id}", response_model=RevisionView)
 def revision_route(
-    version_id: UUID, principal: Researcher, engine: EngineDependency
+    version_id: UUID, principal: ProposalReader, engine: EngineDependency
 ) -> RevisionView:
     with _transaction(engine, write=False) as connection:
         return _revision(get_version_by_id(connection, principal, version_id))

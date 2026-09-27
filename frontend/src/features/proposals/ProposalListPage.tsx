@@ -93,12 +93,22 @@ function ProposalRow({ proposal }: { proposal: ProposalSummary }) {
             <>
               You saved <Rev n={proposal.current_version_number} />
             </>
+          ) : status === "submitted" ? (
+            <>
+              You submitted{" "}
+              <Rev
+                n={
+                  proposal.submitted_version_number ??
+                  proposal.current_version_number
+                }
+              />
+            </>
           ) : (
             "Updated"
           )}
         </span>
         <span className="muted">
-          <When value={proposal.updated_at} />
+          <When value={proposal.submitted_at ?? proposal.updated_at} />
         </span>
       </div>
       <div className="proposal-row__vis">

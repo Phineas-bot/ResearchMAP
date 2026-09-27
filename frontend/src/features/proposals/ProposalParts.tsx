@@ -34,8 +34,18 @@ export function ProposalMeta({
         <Icon name={visibility.icon} size={14} />
         <span>
           {editing ? "Editing " : null}
-          <Rev n={proposal.current_version_number} />
-          {editing ? null : (
+          <Rev
+            n={
+              proposal.submitted_version_number ??
+              proposal.current_version_number
+            }
+          />
+          {editing ? null : proposal.submitted_at ? (
+            <>
+              {" "}
+              submitted <When value={proposal.submitted_at} />
+            </>
+          ) : (
             <>
               {" "}
               saved <When value={proposal.updated_at} />
@@ -153,13 +163,16 @@ export function PageLoading({ label }: { label: string }) {
 }
 
 /** Missing and forbidden proposals look the same, so nothing leaks. */
-export function ProposalUnavailable({ error }: { error: unknown }) {
+export function ProposalUnavailable({
+  error,
+  back = { label: "Proposals", to: "/proposals" },
+}: {
+  error: unknown;
+  back?: { label: string; to: string };
+}) {
   return (
     <div className="page">
-      <PageHeader
-        breadcrumb={[{ label: "Proposals", to: "/proposals" }]}
-        title="Proposal unavailable"
-      />
+      <PageHeader breadcrumb={[back]} title="Proposal unavailable" />
       {isNotFound(error) ? (
         <Notice tone="warning" role="alert" title="Proposal not found.">
           It may not exist, or it is not available to your active role.

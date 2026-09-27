@@ -146,21 +146,21 @@ def test_other_users_cannot_discover_or_access_a_draft(
     proposal = create(owner, owner_me)
     version_id = proposal["current_revision"]["id"]
     other_me = sign_in(other, intruder)
-    if intruder == "coordinator":
-        # The coordinator has no drafting role at all.
-        assert other.get(f"{API}/proposals").status_code == 403
-        return
     missing = other.get(f"{API}/proposals/{uuid4()}")
 
+    # A coordinator reads only submitted proposals, so a draft is invisible to them too.
     assert body(other.get(f"{API}/proposals"))["items"] == []
     for response in (
         other.get(f"{API}/proposals/{proposal['id']}"),
         other.get(f"{API}/proposal-versions/{version_id}"),
-        revise(other, other_me, proposal, title="Hijacked"),
     ):
         assert response.status_code == 404
         assert error_without_request_id(response) == error_without_request_id(missing)
         assert "campus energy" not in response.text
+    hijack = revise(other, other_me, proposal, title="Hijacked")
+    # Other researchers cannot tell the draft exists; coordinators cannot write at all.
+    assert hijack.status_code == (403 if intruder == "coordinator" else 404)
+    assert "campus energy" not in hijack.text
     assert body(owner.get(f"{API}/proposals/{proposal['id']}"))["current_version_number"] == 1
 
 

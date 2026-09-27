@@ -84,8 +84,10 @@ function ProposalOverview() {
               <h3 className="next-step__title">{latest.title}</h3>
               <p className="next-step__text">
                 {RESEARCH_TYPE_LABELS[latest.research_type]} ·{" "}
-                <Rev n={latest.current_version_number} /> saved{" "}
-                <When value={latest.updated_at} />. {visibility.sentence}.
+                <Rev n={latest.current_version_number} />{" "}
+                {latest.submitted_at ? "submitted" : "saved"}{" "}
+                <When value={latest.submitted_at ?? latest.updated_at} />.{" "}
+                {visibility.sentence}.
               </p>
             </div>
             <StatusBadge status={latest.status} />
@@ -131,7 +133,8 @@ function ProposalOverview() {
                 </div>
                 <StatusBadge status={proposal.status} />
                 <span className="compact-list__meta">
-                  Saved <When value={proposal.updated_at} />
+                  {proposal.submitted_at ? "Submitted" : "Saved"}{" "}
+                  <When value={proposal.submitted_at ?? proposal.updated_at} />
                 </span>
               </li>
             ))}

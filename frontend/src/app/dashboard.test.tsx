@@ -19,6 +19,9 @@ const older: ProposalSummary = {
   research_type: "BSC_PROJECT",
   status: "draft",
   department: { id: "cs", code: "CS", name: "Computer Science" },
+  owner: { id: "u1", display_name: "Rui Researcher" },
+  submitted_at: null,
+  submitted_version_number: null,
   current_version_number: 4,
   created_at: "2026-05-01T10:00:00Z",
   updated_at: "2026-05-12T10:00:00Z",
@@ -84,6 +87,35 @@ describe("researcher dashboard", () => {
     expect(
       screen.getByRole("heading", { name: "Service status" }),
     ).toBeInTheDocument();
+  });
+
+  it("offers no editing once the latest proposal is submitted", async () => {
+    mockApi({
+      "GET /api/v1/me": () => json(200, me()),
+      "GET /api/v1/proposals": () =>
+        page([
+          {
+            ...latest,
+            status: "submitted",
+            submitted_at: "2026-09-26T11:00:00Z",
+            submitted_version_number: 3,
+          },
+        ]),
+      "GET /api/v1/system/readiness": readiness,
+    });
+
+    renderAt("/");
+
+    const nextStep = (
+      await screen.findByRole("heading", { name: "Your next step" })
+    ).closest("section") as HTMLElement;
+    expect(nextStep).toHaveTextContent("submitted");
+    expect(nextStep).toHaveTextContent(
+      "You and your department coordinator can see it.",
+    );
+    expect(
+      within(nextStep).queryByRole("link", { name: "Continue editing" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows a loading skeleton for proposals", async () => {
@@ -165,8 +197,8 @@ describe("dashboard for other roles", () => {
       await screen.findByRole("heading", { name: "Your workspace" })
     ).closest("section") as HTMLElement;
     expect(
-      within(areas).getByRole("link", { name: "Department" }),
-    ).toHaveAttribute("href", "/department");
+      within(areas).getByRole("link", { name: "Review queue" }),
+    ).toHaveAttribute("href", "/review-queue");
     expect(calls.some((call) => call.key === "GET /api/v1/proposals")).toBe(
       false,
     );

@@ -5,15 +5,17 @@ roles directly. Every protected route must use one of them; hidden frontend
 controls are never a substitute.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, Request
-from sqlalchemy import Engine
+from sqlalchemy import Connection, Engine, select
 
 from app.identity.policy import Capability, ScopeGrant, ScopeLevel
 from app.identity.service import Principal, csrf_matches, resolve_principal
+from app.identity.tables import users
 from app.system.problems import ApplicationProblem
 
 SESSION_COOKIE = "researchmap_session"
@@ -29,6 +31,8 @@ __all__ = [
     "ScopeLevel",
     "authenticated_principal",
     "database_engine",
+    "display_names",
+    "require_any_capability",
     "require_capability",
     "require_principal",
     "utc_now",
@@ -91,3 +95,29 @@ def require_capability(capability: Capability) -> Callable[[Principal], Principa
         return principal
 
     return dependency
+
+
+def require_any_capability(*capabilities: Capability) -> Callable[[Principal], Principal]:
+    """Allow an active role holding at least one of the capabilities."""
+
+    def dependency(
+        principal: Annotated[Principal, Depends(require_principal)],
+    ) -> Principal:
+        if not any(principal.can(capability) for capability in capabilities):
+            raise ApplicationProblem(
+                403, "forbidden", "Your active role does not allow this action."
+            )
+        return principal
+
+    return dependency
+
+
+def display_names(connection: Connection, user_ids: Iterable[UUID]) -> dict[UUID, str]:
+    """Display names for users the caller is already entitled to show."""
+    wanted = set(user_ids)
+    if not wanted:
+        return {}
+    rows = connection.execute(
+        select(users.c.id, users.c.display_name).where(users.c.id.in_(wanted))
+    ).all()
+    return {row.id: row.display_name for row in rows}

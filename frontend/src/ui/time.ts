@@ -51,3 +51,13 @@ export function greeting(now: Date = new Date()): string {
   if (hour < 18) return "Good afternoon";
   return "Good evening";
 }
+
+/** Whole days since a moment, for queues: "Today", "1 day", "4 days". */
+export function formatWaiting(iso: string, now: Date = new Date()): string {
+  const days = Math.max(
+    0,
+    Math.floor((now.getTime() - new Date(iso).getTime()) / DAY),
+  );
+  if (days === 0) return "Today";
+  return days === 1 ? "1 day" : `${days} days`;
+}

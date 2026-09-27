@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { isApiProblemError } from "../../api/client";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { PageHeader } from "../../ui/PageHeader";
 import { RevisionTrail } from "../../ui/RevisionTrail";
-import { ProblemNotice } from "../../ui/States";
+import { Notice, ProblemNotice } from "../../ui/States";
 import { Rev } from "../../ui/When";
 import type { Me } from "../identity/api";
 import {
@@ -91,6 +91,29 @@ export function EditProposalPage({ me }: { me: Me }) {
   if (proposal.isPending) return <PageLoading label="Loading proposal…" />;
   if (!proposal.data) return <ProposalUnavailable error={proposal.error} />;
   const data = proposal.data;
+  if (data.status !== "draft") {
+    return (
+      <div className="page">
+        <PageHeader
+          breadcrumb={[
+            { label: "Proposals", to: "/proposals" },
+            { label: data.title, to: `/proposals/${data.id}` },
+            { label: "Edit" },
+          ]}
+          title={data.title}
+          meta={<ProposalMeta proposal={data} />}
+        />
+        <Notice tone="info" title="Submitted proposals can't be edited.">
+          The submitted revision stays exactly as your coordinator received it.
+        </Notice>
+        <p>
+          <Link className="link-quiet" to={`/proposals/${data.id}`}>
+            View the proposal
+          </Link>
+        </p>
+      </div>
+    );
+  }
   const current = data.current_revision;
   const stale =
     isApiProblemError(mutation.error) &&

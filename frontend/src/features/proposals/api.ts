@@ -24,15 +24,24 @@ export interface Revision extends RevisionContent {
   created_at: string;
 }
 
+export type ProposalStatus = "draft" | "submitted";
+
+/**
+ * A proposal as the caller may see it. Owners see their working state; Department
+ * Coordinators see the submitted revision's title, number and time.
+ */
 export interface ProposalSummary {
   id: string;
   title: string;
   research_type: ResearchType;
-  status: "draft";
+  status: ProposalStatus;
   department: { id: string; code: string; name: string };
+  owner: { id: string; display_name: string };
   current_version_number: number;
   created_at: string;
   updated_at: string;
+  submitted_at: string | null;
+  submitted_version_number: number | null;
 }
 
 export interface ProposalDetail extends ProposalSummary {
@@ -105,4 +114,17 @@ export function saveRevision(
       body: input,
     },
   );
+}
+
+/** Submit the current revision for review. It is frozen afterwards. */
+export function submitProposal(
+  csrfToken: string,
+  proposalId: string,
+  baseVersionNumber: number,
+): Promise<ProposalDetail> {
+  return requestJson<ProposalDetail>(`${API}/proposals/${proposalId}/submit`, {
+    method: "POST",
+    headers: { "X-CSRF-Token": csrfToken },
+    body: { base_version_number: baseVersionNumber },
+  });
 }
