@@ -2,7 +2,7 @@
 
 Ledger is the approved visual system for the ResearchMAP workspace. It is calm and plain on purpose: warm off-white surfaces, navy text, one teal accent, and colour used mainly for workflow status. Every screen is built from the tokens and components described here.
 
-- **Approved design:** the Ledger page of the design canvas (issue #59, RM-026). It shows the researcher, coordinator, state and phone screens.
+- **Approved design:** the Ledger page of the design canvas, linked from issue #59 (RM-026). The canvas is private to its owner; rendered copies of its screens are in [`screens/`](screens/) and listed under [Reference screens](#reference-screens).
 - **Scope:** the authenticated workspace. The public portal gets its own styling later.
 
 ## Where things live
@@ -17,6 +17,7 @@ Ledger is the approved visual system for the ResearchMAP workspace. It is calm a
 | `frontend/src/app/` | App shell, dashboard and routes. |
 | `frontend/src/design/design.test.ts` | Contrast checks for every token pairing, and the raw-colour check. |
 | `frontend/src/a11y.test.tsx` | axe checks on every restyled screen. |
+| `docs/design/screens/` | Images of the approved Ledger screens. |
 
 Import order is fixed in `main.tsx`: fonts, tokens, base, components, shell, then feature stylesheets.
 
@@ -96,6 +97,35 @@ IBM Plex Sans for the interface and IBM Plex Mono for identifiers only. Both are
 6. **Visibility is always stated.** Every proposal view says who can see it. The wording comes from `features/proposals/visibility.ts`, which follows the approved policy in `docs/api/proposals.md`.
 7. **Status colours** follow the status table, always with a text label, and every text pairing meets WCAG AA (enforced by `design.test.ts`).
 8. **Phones.** One top bar with a menu; tables become stacked cards; supporting panels collapse (`Disclosure`); filters with nothing in them are hidden; primary form actions sit in a sticky bottom bar (`form-actions--sticky`); breadcrumbs become a single back link. Collapsing unchanged fields applies once revision comparison exists.
+
+## Reference screens
+
+These images are the approved Ledger mockups, rendered from the design canvas. They show what finished screens look like; open them before building or changing a screen. The written rules and the shared components remain the source of truth, and this document wins where an image differs from it.
+
+- Names, titles and dates are sample data.
+- The dashed "[University logo]" box marks the institution slot.
+- Build only what an issue asks for. Several things in the images are deliberately not built yet; they are listed after the table.
+
+| Screen | Desktop, 1280px | Phone, 390px | Built |
+| --- | --- | --- | --- |
+| Dashboard | [desktop-dashboard](screens/desktop-dashboard.png) | [phone-dashboard](screens/phone-dashboard.png) | Yes (RM-026) |
+| Sign-in | [desktop-sign-in](screens/desktop-sign-in.png) | [phone-sign-in](screens/phone-sign-in.png), after a failed sign-in | Yes |
+| Proposal list | [desktop-proposal-list](screens/desktop-proposal-list.png) | [phone-proposal-list](screens/phone-proposal-list.png) | Yes |
+| Proposal list: empty, loading, error | [empty](screens/desktop-proposal-list-empty.png), [loading](screens/desktop-proposal-list-loading.png), [error](screens/desktop-proposal-list-error.png) | | Yes |
+| Proposal editor, for a proposal returned for revision | [desktop-proposal-editor](screens/desktop-proposal-editor.png) | [phone-proposal-editor](screens/phone-proposal-editor.png) | Drafts only |
+| Proposal editor with validation errors | [desktop-proposal-editor-errors](screens/desktop-proposal-editor-errors.png) | | Yes |
+| Coordinator review queue | [desktop-review-queue](screens/desktop-review-queue.png) | | No: RM-021 (#17) |
+| Discover | [desktop-discover](screens/desktop-discover.png) | | No: RM-050 (#29), RM-052 (#31) |
+| Collaboration requests | [desktop-collaboration](screens/desktop-collaboration.png) | | No: RM-061 (#33) |
+
+Shown in the images but not built yet:
+
+- **Header:** the search box arrives with Discover (RM-050, #29), and the notifications bell with RM-072 (#37). The Submissions, Discover and Collaboration navigation items, and counts such as "Proposals 3", arrive with their screens.
+- **Dashboard:** the deadline banner, recent activity and research works panels have no API yet.
+- **Proposal workflow:** statuses beyond Draft, coordinator feedback, the progress tracker, "Resubmit", changes since the reviewed revision and collapsed unchanged fields come with submission and review (RM-021, #17; RM-023, #19).
+- **Evidence:** the related-work check in the editor comes with RM-022 (#18). The editor's Edit, History and Evidence tabs are built today as a detail page (Current revision and Full history tabs) with a separate edit page.
+- **Keywords:** the images show keyword chips; the built form uses one comma-separated field.
+- **Sign-in:** the Help link and the footer links (accessibility statement, privacy notice, service status) wait for those pages to exist.
 
 ## Components
 
@@ -177,7 +207,7 @@ Components do not change.
 
 ## Adding a screen
 
-1. Compose it from the components above, and put layout in the feature's stylesheet using tokens.
+1. Start from the closest [reference screen](#reference-screens). Compose it from the components above, and put layout in the feature's stylesheet using tokens.
 2. Give it a `PageHeader` with one `h1`, and state visibility where records are shown.
 3. Cover the loading, empty, error and success states in tests, and add the screen to `a11y.test.tsx`.
 4. Check it at 1280px and 390px wide, with no horizontal scrolling at 390px.
