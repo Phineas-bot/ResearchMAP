@@ -1,149 +1,168 @@
-import { type FormEvent, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { type ReactNode, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { Link } from "react-router-dom";
 
-import { isApiProblemError } from "../../api/client";
-import { ProblemNotice } from "../identity/ProblemNotice";
+import { Button } from "../../ui/Button";
+import { ErrorSummary } from "../../ui/ErrorSummary";
+import { Field, SelectInput } from "../../ui/Field";
 import {
-  RESEARCH_TYPE_LABELS,
-  type ResearchType,
-  type RevisionContent,
-} from "./api";
-import { validateRevision, type FieldErrors } from "./validation";
+  applyServerErrors,
+  type FormField,
+  formLevelError,
+  summaryItems,
+} from "../../ui/forms";
+import { ProblemNotice } from "../../ui/States";
+import { RESEARCH_TYPE_LABELS, type ResearchType } from "./api";
+import {
+  MAX_KEYWORDS,
+  parseKeywords,
+  type ProposalFormInput,
+  type ProposalFormValues,
+  proposalSchema,
+} from "./schema";
 
-export interface ProposalFormValues extends RevisionContent {
+const FIELDS: readonly FormField<ProposalFormInput>[] = [
+  {
+    name: "research_type",
+    id: "proposal-research-type",
+    label: "Research type",
+  },
+  { name: "title", id: "proposal-title", label: "Title" },
+  { name: "abstract", id: "proposal-abstract", label: "Abstract" },
+  { name: "keywords", id: "proposal-keywords", label: "Keywords" },
+  {
+    name: "methodology_summary",
+    id: "proposal-methodology",
+    label: "Methodology summary",
+  },
+];
+
+export interface ProposalContent {
   research_type: ResearchType;
+  title: string;
+  abstract: string;
+  keywords: string[];
+  methodology_summary: string;
 }
 
-function serverFieldErrors(error: unknown): string[] {
-  if (!isApiProblemError(error)) return [];
-  const fieldErrors = error.details.field_errors;
-  if (!Array.isArray(fieldErrors)) return [];
-  return fieldErrors.map((item: unknown) => {
-    const entry = item as { field?: string; message?: string };
-    return `${String(entry.field ?? "").replace(/^body\./, "")}: ${entry.message ?? ""}`;
-  });
-}
-
+/**
+ * Proposal fields with client validation, an error summary and server field
+ * errors shown beside the matching fields. The research type is chosen once,
+ * when the draft is created.
+ */
 export function ProposalForm({
+  mode,
   initial,
-  allowTypeChange,
   submitLabel,
-  pending,
   error,
   onSubmit,
+  cancelTo,
 }: {
-  initial: ProposalFormValues;
-  allowTypeChange: boolean;
-  submitLabel: string;
-  pending: boolean;
+  mode: "create" | "edit";
+  initial: ProposalContent;
+  submitLabel: ReactNode;
+  /** The latest save failure, for failures that are not about a field. */
   error: unknown;
-  onSubmit: (values: ProposalFormValues) => void;
+  onSubmit: (values: ProposalFormValues) => Promise<unknown>;
+  cancelTo: string;
 }) {
-  const [title, setTitle] = useState(initial.title);
-  const [researchType, setResearchType] = useState(initial.research_type);
-  const [abstract, setAbstract] = useState(initial.abstract);
-  const [keywords, setKeywords] = useState(initial.keywords.join(", "));
-  const [methodology, setMethodology] = useState(initial.methodology_summary);
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [summaryFocus, setSummaryFocus] = useState(0);
+  const form = useForm<ProposalFormInput, unknown, ProposalFormValues>({
+    // The error summary takes focus instead of the first invalid field.
+    shouldFocusError: false,
+    resolver: zodResolver(proposalSchema),
+    defaultValues: { ...initial, keywords: initial.keywords.join(", ") },
+  });
+  const keywords = useWatch({ control: form.control, name: "keywords" });
+  const errors = form.formState.errors;
+  const pending = form.formState.isSubmitting;
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const values: ProposalFormValues = {
-      research_type: researchType,
-      title: title.trim(),
-      abstract: abstract.trim(),
-      keywords: keywords
-        .split(",")
-        .map((keyword) => keyword.trim())
-        .filter(Boolean),
-      methodology_summary: methodology.trim(),
-    };
-    const found = validateRevision(values);
-    setErrors(found);
-    if (Object.keys(found).length === 0) onSubmit(values);
-  }
-
-  const serverErrors = serverFieldErrors(error);
+  const submit = form.handleSubmit(
+    async (values) => {
+      try {
+        await onSubmit(values);
+      } catch (failure) {
+        if (applyServerErrors(failure, form.setError, FIELDS)) {
+          setSummaryFocus((count) => count + 1);
+        }
+      }
+    },
+    () => setSummaryFocus((count) => count + 1),
+  );
 
   return (
-    <form className="form" onSubmit={submit} noValidate>
-      <label>
-        Title
-        <input
-          value={title}
-          maxLength={300}
-          aria-invalid={Boolean(errors.title)}
-          aria-describedby={errors.title ? "title-error" : undefined}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-      </label>
-      {errors.title ? (
-        <p id="title-error" className="field-error">
-          {errors.title}
-        </p>
-      ) : null}
-      <label>
-        Research type
-        <select
-          value={researchType}
-          disabled={!allowTypeChange}
-          onChange={(event) =>
-            setResearchType(event.target.value as ResearchType)
-          }
-        >
-          {Object.entries(RESEARCH_TYPE_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Abstract
-        <textarea
-          rows={6}
-          maxLength={5000}
-          value={abstract}
-          onChange={(event) => setAbstract(event.target.value)}
-        />
-      </label>
-      <label>
-        Keywords
-        <input
-          value={keywords}
-          aria-invalid={Boolean(errors.keywords)}
-          aria-describedby="keywords-hint"
-          onChange={(event) => setKeywords(event.target.value)}
-        />
-      </label>
-      <p id="keywords-hint" className="hint">
-        Separate keywords with commas. Up to 10 unique keywords.
-      </p>
-      {errors.keywords ? (
-        <p className="field-error">{errors.keywords}</p>
-      ) : null}
-      <label>
-        Methodology summary
-        <textarea
-          rows={5}
-          maxLength={5000}
-          value={methodology}
-          onChange={(event) => setMethodology(event.target.value)}
-        />
-      </label>
+    <form className="form proposal-form" noValidate onSubmit={submit}>
+      <ErrorSummary
+        action="saving"
+        items={summaryItems(errors, FIELDS)}
+        focusKey={summaryFocus}
+      >
+        {mode === "edit"
+          ? "Nothing was saved. Earlier revisions are unchanged."
+          : "Nothing was saved."}
+      </ErrorSummary>
       <ProblemNotice
-        error={error}
+        error={formLevelError(error)}
         fallback="The proposal could not be saved."
       />
-      {serverErrors.length > 0 ? (
-        <ul className="field-error" aria-label="Server validation errors">
-          {serverErrors.map((message) => (
-            <li key={message}>{message}</li>
-          ))}
-        </ul>
+      {mode === "create" ? (
+        <Field
+          id="proposal-research-type"
+          label="Research type"
+          error={errors.research_type?.message}
+        >
+          <SelectInput {...form.register("research_type")}>
+            {Object.entries(RESEARCH_TYPE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </SelectInput>
+        </Field>
       ) : null}
-      <button type="submit" disabled={pending}>
-        {pending ? "Saving…" : submitLabel}
-      </button>
+      <Field id="proposal-title" label="Title" error={errors.title?.message}>
+        <input className="input" {...form.register("title")} />
+      </Field>
+      <Field
+        id="proposal-abstract"
+        label="Abstract"
+        error={errors.abstract?.message}
+      >
+        <textarea
+          className="input input--writing"
+          rows={6}
+          {...form.register("abstract")}
+        />
+      </Field>
+      <Field
+        id="proposal-keywords"
+        label="Keywords"
+        hint="Separate keywords with commas. Up to 10 unique keywords."
+        aside={`${parseKeywords(keywords ?? "").length} of ${MAX_KEYWORDS}`}
+        error={errors.keywords?.message}
+      >
+        <input className="input" {...form.register("keywords")} />
+      </Field>
+      <Field
+        id="proposal-methodology"
+        label="Methodology summary"
+        error={errors.methodology_summary?.message}
+      >
+        <textarea
+          className="input input--writing"
+          rows={6}
+          {...form.register("methodology_summary")}
+        />
+      </Field>
+      <div className="form-actions form-actions--sticky">
+        <Button asChild variant="secondary">
+          <Link to={cancelTo}>Cancel</Link>
+        </Button>
+        <Button type="submit" variant="primary" disabled={pending}>
+          {pending ? "Saving…" : submitLabel}
+        </Button>
+      </div>
     </form>
   );
 }

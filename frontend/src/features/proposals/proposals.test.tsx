@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { header, json, me, mockApi, problem, renderAt } from "../../test/api";
@@ -38,6 +44,14 @@ const summary: ProposalSummary = {
   updated_at: revisionTwo.created_at,
 };
 
+const secondSummary: ProposalSummary = {
+  ...summary,
+  id: "p2",
+  title: "Edge models for indoor air quality",
+  research_type: "MASTERS_THESIS",
+  current_version_number: 1,
+};
+
 const detail: ProposalDetail = {
   ...summary,
   current_revision: revisionTwo,
@@ -67,8 +81,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("proposal drafting", () => {
-  it("shows a loading state while proposals load", async () => {
+describe("proposal list", () => {
+  it("shows a loading skeleton while proposals load", async () => {
     mockApi({
       "GET /api/v1/me": researcher,
       "GET /api/v1/proposals": () => new Promise<Response>(() => undefined),
@@ -77,6 +91,7 @@ describe("proposal drafting", () => {
     renderAt("/proposals");
 
     expect(await screen.findByText("Loading proposals…")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading proposals…");
   });
 
   it("shows an empty state with a way to start", async () => {
@@ -88,14 +103,17 @@ describe("proposal drafting", () => {
     renderAt("/proposals");
 
     expect(
-      await screen.findByText(/You have no proposals yet/),
+      await screen.findByRole("heading", { name: "You have no proposals yet" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "New proposal" }),
-    ).toBeInTheDocument();
+      screen.getByRole("link", { name: "Start a proposal" }),
+    ).toHaveAttribute("href", "/proposals/new");
+    expect(
+      screen.queryByRole("link", { name: "New proposal" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("shows a recoverable failure state", async () => {
+  it("shows a recoverable failure state with its reference", async () => {
     mockApi({
       "GET /api/v1/me": researcher,
       "GET /api/v1/proposals": [
@@ -106,16 +124,17 @@ describe("proposal drafting", () => {
 
     renderAt("/proposals");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Service unavailable.",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Your proposals couldn't be loaded");
+    expect(alert).toHaveTextContent("Service unavailable.");
+    expect(alert).toHaveTextContent("Reference: req-1");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(
       await screen.findByRole("link", { name: summary.title }),
     ).toBeInTheDocument();
   });
 
-  it("lists the current revision and status", async () => {
+  it("lists the current revision, status and who can see it", async () => {
     mockApi({
       "GET /api/v1/me": researcher,
       "GET /api/v1/proposals": () => page([summary]),
@@ -126,10 +145,45 @@ describe("proposal drafting", () => {
     const link = await screen.findByRole("link", { name: summary.title });
     const item = link.closest("li") as HTMLElement;
     expect(item).toHaveTextContent("revision 2");
-    expect(item).toHaveTextContent("draft");
+    expect(item).toHaveTextContent("Draft");
     expect(item).toHaveTextContent("Computer Science");
+    expect(item).toHaveTextContent("Who can see it: Only you");
+    expect(screen.getByText("Who can see a proposal")).toBeInTheDocument();
+    expect(screen.getByText("Submitted or in review")).toBeInTheDocument();
   });
 
+  it("filters proposals by status and title", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals": () => page([summary, secondSummary]),
+    });
+    renderAt("/proposals");
+
+    const list = await screen.findByRole("list", { name: "Proposals" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Submitted 0" }));
+    expect(
+      screen.getByRole("heading", { name: "No proposals match" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show all proposals" }));
+    expect(screen.getByRole("radio", { name: "All 2" })).toBeChecked();
+
+    fireEvent.change(screen.getByLabelText("Filter by title"), {
+      target: { value: "INDOOR" },
+    });
+    expect(
+      within(screen.getByRole("list", { name: "Proposals" })).getAllByRole(
+        "listitem",
+      ),
+    ).toHaveLength(1);
+    expect(
+      screen.getByRole("link", { name: secondSummary.title }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("proposal drafting", () => {
   it("validates a new draft before sending it", async () => {
     const calls = mockApi({ "GET /api/v1/me": researcher });
     renderAt("/proposals/new");
@@ -139,14 +193,29 @@ describe("proposal drafting", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Create draft" }));
 
-    expect(screen.getByText("Enter a title.")).toBeInTheDocument();
+    expect(await screen.findByText("Enter a title.")).toBeInTheDocument();
     expect(screen.getByText("Keywords must be unique.")).toBeInTheDocument();
+    const summaryBox = screen.getByRole("alert");
+    expect(summaryBox).toHaveTextContent("Fix 2 problems before saving");
+    expect(summaryBox).toHaveFocus();
+    expect(screen.getByLabelText("Title")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByLabelText("Title")).toHaveAccessibleDescription(
+      "Enter a title.",
+    );
+
+    fireEvent.click(
+      within(summaryBox).getByRole("link", { name: "Title: Enter a title." }),
+    );
+    expect(screen.getByLabelText("Title")).toHaveFocus();
     expect(calls.some((call) => call.key === "POST /api/v1/proposals")).toBe(
       false,
     );
   });
 
-  it("shows field errors returned by the server", async () => {
+  it("shows field errors returned by the server beside the field", async () => {
     mockApi({
       "GET /api/v1/me": researcher,
       "POST /api/v1/proposals": () =>
@@ -174,9 +243,18 @@ describe("proposal drafting", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Create draft" }));
 
-    expect(
-      await screen.findByText(/abstract: String should have at most 5000/),
-    ).toBeInTheDocument();
+    const link = await screen.findByRole("link", {
+      name: "Abstract: String should have at most 5000 characters",
+    });
+    expect(screen.getByRole("alert")).toContainElement(link);
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
+    expect(screen.getByLabelText("Abstract")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByLabelText("Abstract")).toHaveAccessibleDescription(
+      "String should have at most 5000 characters",
+    );
   });
 
   it("creates a draft with the CSRF token and opens it", async () => {
@@ -218,15 +296,46 @@ describe("proposal drafting", () => {
 
     expect(await screen.findByText("Revised abstract")).toBeInTheDocument();
     expect(
-      screen.getByText(/Status: draft · current revision 2/),
+      screen.getByRole("heading", { level: 1, name: revisionTwo.title }),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "Revision 1" }));
+    expect(screen.getByText("Draft")).toBeInTheDocument();
+    expect(screen.getAllByText(/Only you can see it/).length).toBeGreaterThan(
+      0,
+    );
+    fireEvent.click(screen.getByRole("link", { name: "View revision 1" }));
 
     expect(
       await screen.findByRole("heading", { name: "Revision 1" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Original abstract")).toBeInTheDocument();
     expect(screen.getByText(/read-only/)).toBeInTheDocument();
+  });
+
+  it("lists every revision with its exact time in the full history", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals/p1": () => json(200, detail),
+    });
+    renderAt("/proposals/p1");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Show full history" }),
+    );
+
+    const history = await screen.findByRole("tabpanel", {
+      name: "Full history",
+    });
+    const entries = within(history).getAllByRole("listitem");
+    expect(entries).toHaveLength(2);
+    expect(entries[0]).toHaveTextContent("current revision");
+    expect(entries[1]).toHaveTextContent(revisionOne.title);
+    expect(
+      within(entries[1]).getByRole("link", { name: "View revision 1" }),
+    ).toBeInTheDocument();
+    expect(entries[1].querySelector("time")).toHaveAttribute(
+      "datetime",
+      revisionOne.created_at,
+    );
   });
 
   it("saves a revision against the version being edited", async () => {
@@ -245,7 +354,7 @@ describe("proposal drafting", () => {
     fireEvent.change(await screen.findByLabelText("Abstract"), {
       target: { value: "Edited in an old tab" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save revision" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save as revision 3" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "A newer revision was saved.",

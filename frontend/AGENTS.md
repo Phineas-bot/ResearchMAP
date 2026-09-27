@@ -2,8 +2,10 @@
 
 Read the root `AGENTS.md`, UI/UX baseline, API contract, role rules, and the issue before editing this subtree.
 
+Build every screen with the Ledger UI system in [`docs/design/ui-system.md`](../docs/design/ui-system.md): semantic tokens only (no raw colours outside `src/design/tokens.css`), the shared components in `src/ui/`, and its eight design rules.
+
 - Use React with TypeScript. Avoid `any`; keep public component and API types explicit.
-- Use React Router for routes, TanStack Query for server state, React Hook Form with Zod for forms, and the established component system for consistent UI.
+- Use React Router for routes, TanStack Query for server state, React Hook Form with Zod for forms, and the Ledger components in `src/ui/` (built on Radix UI primitives) for consistent UI.
 - Keep backend business policy and authorization out of the client. UI permission checks improve presentation but never replace server enforcement.
 - Centralize the API client and problem-response handling. Do not scatter raw fetch logic or duplicate cache keys.
 - Every data view has accessible loading, error, empty, stale, and success states. Mutations show progress and preserve actionable errors.

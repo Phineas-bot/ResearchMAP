@@ -1,32 +1,37 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
-import { WorkspacePage } from "../App";
 import type { Me } from "../features/identity/api";
 import { ChangePasswordPage } from "../features/identity/ChangePasswordPage";
 import { NAVIGATION } from "../features/identity/navigation";
-import { ProblemNotice } from "../features/identity/ProblemNotice";
 import { useSession } from "../features/identity/session";
 import { SignInPage } from "../features/identity/SignInPage";
 import { UserAdministrationPage } from "../features/identity/UserAdministrationPage";
 import {
+  ProposalDetailPage,
+  RevisionPage,
+} from "../features/proposals/ProposalDetailPage";
+import {
   EditProposalPage,
   NewProposalPage,
-  ProposalDetailPage,
-  ProposalListPage,
-  RevisionPage,
-} from "../features/proposals/pages";
+} from "../features/proposals/ProposalEditorPages";
+import { ProposalListPage } from "../features/proposals/ProposalListPage";
+import { Brand } from "../ui/Brand";
+import { PageHeader } from "../ui/PageHeader";
+import { EmptyState, ProblemNotice } from "../ui/States";
 import { AppShell } from "./AppShell";
+import { DashboardPage } from "./DashboardPage";
 
 function WorkspaceArea({ label }: { label: string }) {
   return (
-    <section className="status-panel" aria-labelledby="area-heading">
-      <p className="eyebrow">Workspace</p>
-      <h2 id="area-heading">{label}</h2>
-      <p>
-        This area opens with the upcoming research workflow milestones. Your
-        access to it is decided by the server for your active role.
-      </p>
-    </section>
+    <div className="page">
+      <PageHeader title={label} />
+      <EmptyState icon="info" title="This area is not open yet">
+        <p>
+          It opens with an upcoming research workflow milestone. The server
+          decides what your active role can see here.
+        </p>
+      </EmptyState>
+    </div>
   );
 }
 
@@ -37,7 +42,7 @@ function AuthenticatedApp({ me }: { me: Me }) {
   return (
     <Routes>
       <Route element={<AppShell me={me} />}>
-        <Route index element={<WorkspacePage />} />
+        <Route index element={<DashboardPage me={me} />} />
         <Route
           path="admin/users"
           element={<UserAdministrationPage me={me} />}
@@ -74,24 +79,23 @@ function RequireSession() {
 
   if (session.isPending) {
     return (
-      <main className="workspace">
-        <div className="notice notice--loading" role="status">
-          <span className="spinner" aria-hidden="true" />
+      <main className="session-state">
+        <Brand />
+        <p role="status" className="muted">
           Checking your session…
-        </div>
+        </p>
       </main>
     );
   }
   if (session.isError) {
     return (
-      <main className="workspace">
+      <main className="session-state">
+        <Brand />
         <ProblemNotice
           error={session.error}
           fallback="Your session could not be checked."
+          onRetry={() => void session.refetch()}
         />
-        <button type="button" onClick={() => session.refetch()}>
-          Retry
-        </button>
       </main>
     );
   }

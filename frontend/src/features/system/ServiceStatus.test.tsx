@@ -2,15 +2,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { WorkspacePage } from "./App";
+import { ServiceStatus } from "./ServiceStatus";
 
-function renderWorkspace() {
+function renderStatus() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <WorkspacePage />
+      <ServiceStatus />
     </QueryClientProvider>,
   );
 }
@@ -20,7 +20,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("workspace runtime status", () => {
+describe("service status", () => {
   it("shows all dependency states when the stack is ready", async () => {
     vi.stubGlobal(
       "fetch",
@@ -43,7 +43,7 @@ describe("workspace runtime status", () => {
       ),
     );
 
-    renderWorkspace();
+    renderStatus();
 
     expect(screen.getByRole("status")).toHaveTextContent(
       "Checking the local stack",
@@ -76,7 +76,7 @@ describe("workspace runtime status", () => {
       ),
     );
 
-    renderWorkspace();
+    renderStatus();
 
     expect(
       await screen.findByText("The workspace is running in degraded mode."),
@@ -92,7 +92,7 @@ describe("workspace runtime status", () => {
       vi.fn().mockRejectedValue(new TypeError("network unavailable")),
     );
 
-    renderWorkspace();
+    renderStatus();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The API cannot be reached",
@@ -118,7 +118,7 @@ describe("workspace runtime status", () => {
       ),
     );
 
-    renderWorkspace();
+    renderStatus();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The service is temporarily unavailable.",

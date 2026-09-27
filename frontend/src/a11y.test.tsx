@@ -1,0 +1,272 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { RoleAssignment } from "./features/identity/api";
+import type { ProposalDetail, ProposalSummary } from "./features/proposals/api";
+import { seriousViolations } from "./test/axe";
+import {
+  json,
+  me,
+  mockApi,
+  problem,
+  readiness,
+  renderAt,
+  role,
+  signedOut,
+} from "./test/api";
+
+const revision = {
+  id: "v1",
+  proposal_id: "p1",
+  version_number: 1,
+  title: "Low-cost sensor networks for campus energy demand",
+  abstract: "Campus buildings use most of the university's energy.",
+  keywords: ["energy demand", "sensor networks"],
+  methodology_summary: "Six-week deployment of 40 sensor nodes.",
+  created_by: "u1",
+  created_at: "2026-09-20T10:00:00Z",
+};
+
+const summary: ProposalSummary = {
+  id: "p1",
+  title: revision.title,
+  research_type: "MASTERS_THESIS",
+  status: "draft",
+  department: { id: "cs", code: "CS", name: "Computer Science" },
+  current_version_number: 2,
+  created_at: revision.created_at,
+  updated_at: "2026-09-21T10:00:00Z",
+};
+
+const detail: ProposalDetail = {
+  ...summary,
+  current_revision: {
+    ...revision,
+    id: "v2",
+    version_number: 2,
+    created_at: summary.updated_at,
+  },
+  revisions: [
+    {
+      id: "v1",
+      version_number: 1,
+      title: revision.title,
+      created_at: revision.created_at,
+    },
+    {
+      id: "v2",
+      version_number: 2,
+      title: revision.title,
+      created_at: summary.updated_at,
+    },
+  ],
+};
+
+const researcher = () => json(200, me());
+const page = (items: unknown[]) =>
+  json(200, { items, page: 1, page_size: 100, total: items.length });
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("accessibility of the restyled screens", () => {
+  it("reports the violations it is meant to catch", async () => {
+    render(
+      <main>
+        <h1>Check</h1>
+        <button type="button" />
+        <input type="text" />
+      </main>,
+    );
+    const violations = await seriousViolations();
+    expect(violations.some((line) => line.startsWith("button-name"))).toBe(
+      true,
+    );
+    expect(violations.some((line) => line.startsWith("label"))).toBe(true);
+  });
+
+  it("sign-in, before and after a failed submit", async () => {
+    mockApi({ "GET /api/v1/me": signedOut });
+    renderAt("/sign-in");
+
+    await screen.findByRole("heading", { name: "Sign in" });
+    expect(await seriousViolations()).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByText("Enter your email address.");
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("forced password change", async () => {
+    mockApi({
+      "GET /api/v1/me": () => json(200, me({ password_change_required: true })),
+    });
+    renderAt("/");
+
+    await screen.findByRole("heading", { name: "Choose a new password" });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("researcher dashboard", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals": () =>
+        page([summary, { ...summary, id: "p2", title: "Edge models" }]),
+      "GET /api/v1/system/readiness": readiness,
+    });
+    renderAt("/");
+
+    await screen.findByRole("heading", { name: "Your next step" });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("dashboard for a role without the research workspace", async () => {
+    const coordinator: RoleAssignment = role(
+      "department_coordinator",
+      "Department Coordinator",
+      "a-coordinate",
+    );
+    mockApi({
+      "GET /api/v1/me": () =>
+        json(
+          200,
+          me({
+            active_role: coordinator,
+            roles: [coordinator],
+            capabilities: ["workspace.department", "users.read_scoped"],
+          }),
+        ),
+      "GET /api/v1/system/readiness": readiness,
+    });
+    renderAt("/");
+
+    await screen.findByRole("heading", { name: "Your workspace" });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("proposal list with data, filters and the visibility policy", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals": () => page([summary]),
+    });
+    renderAt("/proposals");
+
+    await screen.findByRole("link", { name: summary.title });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("proposal list when empty and when loading fails", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals": [
+        () => page([]),
+        () => problem(503, "service_unavailable", "Service unavailable."),
+      ],
+    });
+    renderAt("/proposals");
+    await screen.findByRole("heading", { name: "You have no proposals yet" });
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/proposals");
+    await screen.findByRole("alert");
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("new proposal with an error summary", async () => {
+    mockApi({ "GET /api/v1/me": researcher });
+    renderAt("/proposals/new");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create draft" }),
+    );
+    await screen.findByText("Enter a title.");
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("proposal detail, full history and revision editor", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals/p1": () => json(200, detail),
+    });
+    renderAt("/proposals/p1");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Show full history" }),
+    );
+    await screen.findByRole("tabpanel", { name: "Full history" });
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/proposals/p1/edit");
+    await screen.findByRole("button", { name: "Save as revision 3" });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("earlier revision", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals/p1": () => json(200, detail),
+      "GET /api/v1/proposal-versions/v1": () => json(200, revision),
+    });
+    renderAt("/proposals/p1/revisions/v1");
+
+    await screen.findByRole("heading", { name: "Revision 1" });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("user administration", async () => {
+    const adminRole: RoleAssignment = {
+      ...role("system_administrator", "System Administrator", "a-admin"),
+      scope: { level: "institution", faculty: null, department: null },
+    };
+    mockApi({
+      "GET /api/v1/me": () =>
+        json(
+          200,
+          me({
+            active_role: adminRole,
+            roles: [adminRole],
+            capabilities: ["identity.administration", "users.read_scoped"],
+          }),
+        ),
+      "GET /api/v1/admin/users": () =>
+        page([
+          {
+            id: "u2",
+            email: "amina@researchmap.test",
+            display_name: "Amina Okafor",
+            status: "active",
+            password_change_required: true,
+            roles: [role("researcher", "Researcher", "a-research")],
+            researcher_profile: null,
+          },
+        ]),
+    });
+    renderAt("/admin/users");
+
+    await screen.findByRole("list", { name: "Users" });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("phone menu and account menu when open", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals": () => page([summary]),
+      "GET /api/v1/system/readiness": readiness,
+    });
+    renderAt("/");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open menu" }));
+    await screen.findByRole("dialog", { name: "Menu" });
+    expect(await seriousViolations()).toEqual([]);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "Account: Rui" }), {
+      key: "Enter",
+    });
+    await screen.findByRole("menu");
+    expect(await seriousViolations()).toEqual([]);
+  });
+});

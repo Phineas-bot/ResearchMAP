@@ -1,0 +1,198 @@
+# Ledger UI system
+
+Ledger is the approved visual system for the ResearchMAP workspace. It is calm and plain on purpose: warm off-white surfaces, navy text, one teal accent, and colour used mainly for workflow status. Every screen is built from the tokens and components described here.
+
+- **Approved design:** the Ledger page of the design canvas (issue #59, RM-026). It shows the researcher, coordinator, state and phone screens.
+- **Scope:** the authenticated workspace. The public portal gets its own styling later.
+
+## Where things live
+
+| Path | Contents |
+| --- | --- |
+| `frontend/src/design/tokens.css` | Every colour, type, space, radius and layout token. The only stylesheet allowed to contain raw colour values. |
+| `frontend/src/design/fonts.ts`, `fonts.css` | Self-hosted IBM Plex, and the metric-matched fallback faces. |
+| `frontend/src/design/base.css` | Element defaults, focus ring, skip link, `.visually-hidden`. |
+| `frontend/src/design/institution.ts`, `InstitutionProvider.tsx` | The institution slot: logo, name and accent. |
+| `frontend/src/ui/` | Shared components and `ui.css`. |
+| `frontend/src/app/` | App shell, dashboard and routes. |
+| `frontend/src/design/design.test.ts` | Contrast checks for every token pairing, and the raw-colour check. |
+| `frontend/src/a11y.test.tsx` | axe checks on every restyled screen. |
+
+Import order is fixed in `main.tsx`: fonts, tokens, base, components, shell, then feature stylesheets.
+
+## Tokens
+
+Components use semantic tokens only, for example `var(--color-text-muted)`, never `#515c6c`. `design.test.ts` fails when any other stylesheet, inline `style`, or SVG `fill`/`stroke` uses a raw colour (hex, `rgb()`, `hsl()` and similar, or a named colour).
+
+### Colour
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--color-page` | `#f9f8f3` | Page background |
+| `--color-surface` | `#fefdfb` | Panels, inputs, header |
+| `--color-sunken` | `#f3f1ea` | Table headers, quoted feedback, grant-role form |
+| `--color-border` / `--color-hairline` | `#d9d6cd` / `#ebe8df` | Panel borders / dividers inside panels |
+| `--color-text` | `#10223c` | Headings and body text |
+| `--color-text-body` | `#33415a` | Long explanatory text |
+| `--color-text-muted` | `#515c6c` | Secondary text, hints, metadata |
+| `--color-input-border` | `#7f8792` | Input and secondary-button borders (3:1 against every surface) |
+| `--color-inverse-fill` / `--color-inverse-text` | text / surface | Selected segment, current revision chip |
+| `--color-accent` | `#0c6785` | Links, primary buttons, focus ring, active navigation. Institutions may override it. |
+| `--color-accent-strong`, `--color-accent-soft` | derived with `color-mix()` | Hover, and selected or highlighted backgrounds |
+| `--color-focus` | accent | Focus indicators |
+
+**Workflow status** uses a text, fill and border token for each status.
+
+| Status | Badge label | Text | Fill | Border |
+| --- | --- | --- | --- | --- |
+| `draft` | Draft | `#575e69` | `#ebeff4` | `#cfd5de` |
+| `submitted` | Submitted | `#2e5e9a` | `#e4f0ff` | `#bcd3f0` |
+| `under_review` | In review | `#815b1f` | `#fdf1d8` | `#ecd9a8` |
+| `revision_requested` | Revision requested | `#a24e10` | `#ffebde` | `#f0c8ab` |
+| `approved` | Approved | `#2c6d3e` | `#e3f6e6` | `#b9dfc3` |
+| `rejected` | Rejected | `#a43b38` | `#ffeae8` | `#f1c9c6` |
+
+**Feedback** tokens (`--color-error-*`, `--color-warning-*`, `--color-success-*`, `--color-info-*`) style problems and notices. **Advisory** tokens (`--color-advisory-text` `#605378`, `--color-advisory-fill` `#f7f5fb`, `--color-advisory-border` `#b9afcf`) are reserved for AI, similarity and compliance output.
+
+### Type
+
+IBM Plex Sans for the interface and IBM Plex Mono for identifiers only. Both are self-hosted through `@fontsource`, so no font request leaves the deployment. Only the weights in use are loaded (Sans 400, 500, 600, 700; Mono 400, 500), and browsers download only the character subsets a page needs.
+
+| Token | Size | Use |
+| --- | --- | --- |
+| `--text-2xs` | 12px | Advisory label, revision chips |
+| `--text-xs` | 13px | Metadata, hints, badges |
+| `--text-sm` | 14px | Labels, table text, buttons |
+| `--text-md` | 15px | Inputs, row titles, section titles |
+| `--text-base` | 16px | Body |
+| `--text-writing` | 16.5px | Writing fields and long text (line height `--leading-writing`, 1.7) |
+| `--text-lg` | 17px | Card titles, product name |
+| `--text-xl` | 19px | Empty and error state titles, phone page titles |
+| `--text-2xl` | 24px | Page titles |
+| `--text-3xl` | 28px | Sign-in title |
+
+**Fallback faces.** `fonts.css` defines "IBM Plex Sans Fallback" (local Arial or Helvetica) and "IBM Plex Mono Fallback" (local Courier New or Consolas), scaled to Plex's metrics so text does not reflow when the web font arrives. The values were measured in headless Edge against the self-hosted files on 27 September 2026:
+
+| Face | `size-adjust` | `ascent-override` | `descent-override` |
+| --- | --- | --- | --- |
+| Sans fallback, measured against Arial | 100.7% | 101.8% | 27.3% |
+| Mono fallback, measured against Courier New | 100% | 102.5% | 27.5% |
+
+### Space, shape and layout
+
+- **Space:** `--space-1` (4px) to `--space-12` (48px), plus `--space-1-5` (6px). Use gaps on flex and grid containers rather than margins.
+- **Radii:** 3px (`--radius-sm`) for chips, 4px (`--radius-md`) for controls and badges, 6px (`--radius-lg`) for panels. Pills are only used for phone filters.
+- **Controls:** 36px buttons and 42px inputs on desktop; 44px buttons and 48px inputs on phones (`--touch-target` is 44px).
+- **Page:** content is at most 1280px wide, with a 32px gutter (16px on phones). Side panels are `--aside-width` (372px).
+- **Breakpoints:** 960px stacks side panels under the main column, 900px turns row lists into cards, and 640px switches to the phone layout.
+
+## Design rules
+
+1. **Detail by role.** Researchers see status, the next step and one line of history first; the dashboard's "Your next step" card is the pattern. Coordinator and reviewer views show full attribution by default.
+2. **Times.** Under a week, show relative times ("2 hours ago"); older, show the date ("11 Sep", with the year when it differs). Full history and coordinator views show exact timestamps. Use `When` and `ExactTime` from `ui/When.tsx`; they use `formatWhen` and `formatExact` in `ui/time.ts`.
+3. **Monospace only for identifiers**, such as revision numbers (`r3`) and support references. `Rev` renders `r3` for sighted users and "revision 3" for screen readers.
+4. **Writing fields** use 16.5px text with a 1.7 line height: the `input--writing` class for editing and `revision__writing` for reading.
+5. **Advisory evidence** (AI, similarity, compliance) always uses `AdvisoryPanel`: a dashed outline, the Advisory label, the revision it ran on, an out-of-date warning when the proposal has changed since, and the line "Informs review. It never approves or rejects a proposal." Recorded facts use solid panels, and inferred matches use the dashed style.
+6. **Visibility is always stated.** Every proposal view says who can see it. The wording comes from `features/proposals/visibility.ts`, which follows the approved policy in `docs/api/proposals.md`.
+7. **Status colours** follow the status table, always with a text label, and every text pairing meets WCAG AA (enforced by `design.test.ts`).
+8. **Phones.** One top bar with a menu; tables become stacked cards; supporting panels collapse (`Disclosure`); filters with nothing in them are hidden; primary form actions sit in a sticky bottom bar (`form-actions--sticky`); breadcrumbs become a single back link. Collapsing unchanged fields applies once revision comparison exists.
+
+## Components
+
+| Component | File | Use |
+| --- | --- | --- |
+| `Button` | `ui/Button.tsx` | `primary` for the main action on a page, `secondary` for the others, `ghost` for low-emphasis actions in rows, `danger` for access-removing actions. `asChild` styles a router `Link`. |
+| `Badge`, `StatusBadge` | `ui/Badge.tsx` | Workflow status with its label (`status.ts` maps API values). Use `Badge` tones for other states, such as Active and Inactive. |
+| `Field`, `SelectInput`, `PasswordInput` | `ui/Field.tsx` | Label, hint, control and inline error, wired with `aria-describedby` and `aria-invalid`. `PasswordInput` has a Show/Hide toggle. |
+| `ErrorSummary` | `ui/ErrorSummary.tsx` | Lists every problem after a failed submit, linked to its field. It takes focus each time `focusKey` changes. |
+| `SegmentedControl` | `ui/SegmentedControl.tsx` | One choice from a short set, such as a list filter (Radix Toggle Group; arrow keys move between options). |
+| `Tabs` | `ui/Tabs.tsx` | Views of one object, such as a proposal's current revision and its full history (Radix Tabs). |
+| Row lists | `.rows` in `ui.css` | A table on desktop and cards on phones. Feature stylesheets set `--rows-columns`. The visual header row is `aria-hidden`, so each row must read on its own. |
+| `EmptyState` | `ui/States.tsx` | Explains why a view is empty and offers the next action. |
+| `Skeleton` | `ui/States.tsx` | Loading placeholders shaped like the content; screen readers hear the label once. |
+| `ProblemNotice` | `ui/States.tsx` | A failure: what happened, an optional retry, and "Reference: …" with the request ID. |
+| `Notice` | `ui/States.tsx` | Success, warning or information that is not a failure. |
+| `AdvisoryPanel` | `ui/AdvisoryPanel.tsx` | Rule 5, for every automated finding. |
+| `RevisionTrail` | `ui/RevisionTrail.tsx` | Saved revisions, newest first, with visibility and links; can show unsaved edits. |
+| `PageHeader` | `ui/PageHeader.tsx` | Breadcrumb, title, description, status line and actions. |
+| `Disclosure` | `ui/Disclosure.tsx` | Supporting information that is open on wide screens and collapsed on phones. |
+| `RoleSwitcher` | `features/identity/RoleSwitcher.tsx` | Active role, as a native select so phones get the platform picker. |
+| `Brand` | `ui/Brand.tsx` | Institution slot and product name. |
+| App shell | `app/AppShell.tsx` | Two-row header on desktop: the institution slot, role switcher and account menu, then role-aware navigation. On phones: one top bar whose menu (Radix Dialog) holds the navigation and role switcher. Includes the skip link and landmarks. |
+
+The header leaves room for search and notifications, but they are not shown until their features exist (Discover and Notifications). Controls that do nothing are not rendered.
+
+## States for data views
+
+Every data view has four distinct states, each covered by a test:
+
+- **Loading:** `Skeleton` in the shape of the content.
+- **Empty:** `EmptyState`, which explains whether nothing exists yet or nothing matches the filter.
+- **Error:** `ProblemNotice`, with the server's message, a retry when it can help, and the request reference.
+- **Success:** the content.
+
+The API answers 404 for records the caller may not see, and the UI shows the same "not found" state as for missing records, so it never confirms that a record exists.
+
+## Forms
+
+Forms use React Hook Form with Zod through `zodResolver`.
+
+- Client rules mirror the API's rules for fast feedback. The API stays authoritative.
+- Set `noValidate` on the form and `shouldFocusError: false` in `useForm`. `ErrorSummary` manages focus instead of the first invalid field.
+- On an invalid submit, increment the summary's `focusKey`. Each problem appears in the summary and beside its field.
+- For server validation (`validation_failed` with `field_errors`), call `applyServerErrors` from `ui/forms.ts`. It sets field errors (mapping API field names through `server`) and reports whether it found any. Show `formLevelError(error)` in a `ProblemNotice`, so validation failures are not shown twice.
+
+## Accessibility
+
+The target is WCAG 2.2 AA.
+
+- **Contrast:** 4.5:1 for text and 3:1 for input borders and focus indicators. `design.test.ts` checks every pairing, including the derived accent tones.
+- **Focus:** every interactive element shows a 2px accent outline on keyboard focus. Inputs show a border plus a soft ring, and menu items show an inset outline.
+- **Keyboard:** everything is reachable with Tab. Radix primitives supply arrow-key movement in menus, tabs and segmented controls, and Escape closes dialogs and menus.
+- **Structure:** a skip link comes first. The page has a banner, workspace navigation and main landmarks, and each page has one `h1`.
+- **Names:** visible labels are part of accessible names. Hidden context goes in `.visually-hidden`, with the separating space outside the hidden span (`Revoke{" "}<span className="visually-hidden">…</span>`).
+- **Motion:** skeletons pulse, and `prefers-reduced-motion` turns that off.
+- **Automated checks:** `a11y.test.tsx` runs axe on every restyled screen and fails on serious or critical violations. jsdom cannot compute colours, so axe's colour-contrast rule is off there; the token tests cover it.
+
+## Institution branding
+
+Set these at build time. The frontend image accepts them as build arguments.
+
+| Variable | Effect |
+| --- | --- |
+| `VITE_INSTITUTION_NAME` | Shown beside the product name, and used as the logo's text alternative |
+| `VITE_INSTITUTION_LOGO_URL` | Logo image shown in the header slot, for example `/institution/logo.svg` placed in `frontend/public/institution/` |
+| `VITE_INSTITUTION_ACCENT` | Hex accent colour. The hover and selected tones derive from it. |
+
+The accent is applied only if white text on it, and it on every surface and on its own soft tone, reach 4.5:1. Otherwise the default teal stays and the console explains why. No component changes are needed.
+
+## Dark theme
+
+Dark mode is not shipped yet, but the tokens are ready for it. To add it:
+
+1. Redefine the same tokens under `:root[data-theme="dark"]` (and `prefers-color-scheme` if wanted), with `color-scheme: dark`.
+2. Extend `design.test.ts` to check the dark pairings.
+
+Components do not change.
+
+## Adding a screen
+
+1. Compose it from the components above, and put layout in the feature's stylesheet using tokens.
+2. Give it a `PageHeader` with one `h1`, and state visibility where records are shown.
+3. Cover the loading, empty, error and success states in tests, and add the screen to `a11y.test.tsx`.
+4. Check it at 1280px and 390px wide, with no horizontal scrolling at 390px.
+
+## Dependencies
+
+These were added in RM-026 and reviewed under `docs/development/dependency-policy.md`.
+
+| Package | Version | License | Why |
+| --- | --- | --- | --- |
+| `radix-ui` | 1.6.7 | MIT | Accessible primitives (Dialog, Dropdown Menu, Tabs, Toggle Group, Slot), styled only with Ledger tokens. The umbrella package installs every primitive; only the ones used are bundled. |
+| `react-hook-form` | 7.88.0 | MIT | Form state; no runtime dependencies |
+| `zod` | 4.6.5 | MIT | Validation schemas; no runtime dependencies |
+| `@hookform/resolvers` | 5.9.1 | MIT | Connects Zod to React Hook Form |
+| `@fontsource/ibm-plex-sans`, `@fontsource/ibm-plex-mono` | 5.3.0 | OFL-1.1 (fonts) | Self-hosted IBM Plex |
+| `axe-core` | 4.13.0 | MPL-2.0 | Accessibility checks in tests only; never shipped |
+
+The production bundle is split into framework (92 kB gzipped), libraries (64 kB) and app code (19 kB) chunks.

@@ -1,26 +1,96 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
+import { Button } from "../../ui/Button";
+import { Disclosure } from "../../ui/Disclosure";
+import { ErrorSummary } from "../../ui/ErrorSummary";
+import { Field, PasswordInput } from "../../ui/Field";
+import {
+  applyServerErrors,
+  type FormField,
+  formLevelError,
+  summaryItems,
+} from "../../ui/forms";
+import { Icon } from "../../ui/Icon";
+import { ProblemNotice } from "../../ui/States";
 import { signIn } from "./api";
-import { ProblemNotice } from "./ProblemNotice";
+import { AuthLayout } from "./AuthLayout";
+import { signInSchema } from "./schemas";
 import { useResetWorkspaceCache, useSession } from "./session";
+
+type SignInValues = { email: string; password: string };
+
+const FIELDS: readonly FormField<SignInValues>[] = [
+  { name: "email", id: "sign-in-email", label: "Email" },
+  { name: "password", id: "sign-in-password", label: "Password" },
+];
+
+/** Actions written to the append-only audit log (see docs/api/identity-and-authorization.md). */
+const RECORDED = [
+  "Sign-ins and sign-outs",
+  "Switching between your roles",
+  "Every saved revision of a proposal",
+  "Changes made by administrators",
+];
+
+function AboutYourAccount() {
+  return (
+    <div className="auth__aside">
+      <Disclosure summary="What ResearchMAP records">
+        <p className="muted">
+          So that every decision can be traced, these actions are written to an
+          audit log that cannot be edited:
+        </p>
+        <ul className="checklist">
+          {RECORDED.map((item) => (
+            <li key={item}>
+              <Icon name="check" size={18} />
+              {item}
+            </li>
+          ))}
+        </ul>
+      </Disclosure>
+      <section className="auth__privacy" aria-labelledby="privacy-heading">
+        <h2 id="privacy-heading" className="disclosure__title">
+          Your privacy
+        </h2>
+        <p className="muted">
+          Drafts stay private to you until you submit them. You are signed out
+          after 30 minutes without activity.
+        </p>
+      </section>
+    </div>
+  );
+}
 
 export function SignInPage() {
   const session = useSession();
   const resetCache = useResetWorkspaceCache();
   const navigate = useNavigate();
   const location = useLocation();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const returnTo = (location.state as { from?: string } | null)?.from ?? "/";
+  const [summaryFocus, setSummaryFocus] = useState(0);
+  const form = useForm({
+    // The error summary takes focus instead of the first invalid field.
+    shouldFocusError: false,
+    resolver: zodResolver(signInSchema),
+    defaultValues: { email: "", password: "" },
+  });
 
   const mutation = useMutation({
-    mutationFn: () => signIn(email, password),
+    mutationFn: (values: SignInValues) => signIn(values.email, values.password),
     onSuccess: (me) => {
-      setPassword("");
+      form.resetField("password");
       resetCache(me);
       navigate(returnTo, { replace: true });
+    },
+    onError: (error) => {
+      if (applyServerErrors(error, form.setError, FIELDS)) {
+        setSummaryFocus((count) => count + 1);
+      }
     },
   });
 
@@ -28,52 +98,64 @@ export function SignInPage() {
     return <Navigate to={returnTo} replace />;
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    mutation.mutate();
-  }
+  const errors = form.formState.errors;
+  const submit = form.handleSubmit(
+    (values) => mutation.mutate(values),
+    () => setSummaryFocus((count) => count + 1),
+  );
 
   return (
-    <main className="workspace auth-page">
-      <section className="status-panel" aria-labelledby="sign-in-heading">
-        <p className="eyebrow">ResearchMAP</p>
-        <h1 id="sign-in-heading">Sign in</h1>
-        <p className="lede">
-          Use the account provided by your institution&apos;s ResearchMAP
-          administrator.
-        </p>
-        <form className="form" onSubmit={submit}>
-          <label>
-            Email
-            <input
-              type="email"
-              name="email"
-              autoComplete="username"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </label>
-          <label>
-            Password
-            <input
-              type="password"
-              name="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </label>
+    <AuthLayout aside={<AboutYourAccount />}>
+      <section className="auth__card" aria-labelledby="sign-in-heading">
+        <div className="auth__intro">
+          <h1 id="sign-in-heading" className="auth__title">
+            Sign in
+          </h1>
+          <p className="auth__lede">
+            Use the account your ResearchMAP administrator created for you.
+          </p>
+        </div>
+        <form className="form" noValidate onSubmit={submit}>
+          <ErrorSummary
+            action="signing in"
+            items={summaryItems(errors, FIELDS)}
+            focusKey={summaryFocus}
+          />
           <ProblemNotice
-            error={mutation.error}
+            error={formLevelError(mutation.error)}
             fallback="Sign-in failed. Try again."
           />
-          <button type="submit" disabled={mutation.isPending}>
+          <Field id="sign-in-email" label="Email" error={errors.email?.message}>
+            <input
+              className="input"
+              type="email"
+              autoComplete="username"
+              {...form.register("email")}
+            />
+          </Field>
+          <Field
+            id="sign-in-password"
+            label="Password"
+            error={errors.password?.message}
+          >
+            <PasswordInput
+              autoComplete="current-password"
+              {...form.register("password")}
+            />
+          </Field>
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            disabled={mutation.isPending}
+          >
             {mutation.isPending ? "Signing in…" : "Sign in"}
-          </button>
+          </Button>
         </form>
+        <p className="auth__note">
+          Forgotten your password? Your ResearchMAP administrator can reset it.
+        </p>
       </section>
-    </main>
+    </AuthLayout>
   );
 }

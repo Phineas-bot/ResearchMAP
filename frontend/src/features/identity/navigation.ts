@@ -11,13 +11,9 @@ export interface NavigationItem {
 }
 
 export const NAVIGATION: readonly NavigationItem[] = [
-  { to: "/", label: "Overview", capability: null },
-  { to: "/research", label: "My research", capability: "workspace.research" },
-  {
-    to: "/proposals",
-    label: "My proposals",
-    capability: "workspace.research",
-  },
+  { to: "/", label: "Dashboard", capability: null },
+  { to: "/proposals", label: "Proposals", capability: "workspace.research" },
+  { to: "/research", label: "Research", capability: "workspace.research" },
   {
     to: "/supervision",
     label: "Supervision",

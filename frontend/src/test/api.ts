@@ -5,6 +5,8 @@ import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 
 import { AppRoutes } from "../app/routes";
+import { type Institution, NO_INSTITUTION } from "../design/institution";
+import { InstitutionProvider } from "../design/InstitutionProvider";
 import type { Me, RoleAssignment } from "../features/identity/api";
 
 export type Handler = (
@@ -90,19 +92,25 @@ export function header(init: RequestInit | undefined, name: string) {
   return (init?.headers as Record<string, string> | undefined)?.[name];
 }
 
-export function renderAt(path: string) {
+export function renderAt(
+  path: string,
+  { institution = NO_INSTITUTION }: { institution?: Institution } = {},
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
-    createElement(
-      QueryClientProvider,
-      { client: queryClient },
-      createElement(
-        MemoryRouter,
-        { initialEntries: [path] },
-        createElement(AppRoutes),
+    createElement(InstitutionProvider, {
+      value: institution,
+      children: createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(
+          MemoryRouter,
+          { initialEntries: [path] },
+          createElement(AppRoutes),
+        ),
       ),
-    ),
+    }),
   );
 }

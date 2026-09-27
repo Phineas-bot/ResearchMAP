@@ -1,0 +1,185 @@
+import { describe, expect, it } from "vitest";
+
+import { AA_NON_TEXT, AA_TEXT, contrastRatio, mixHex } from "./contrast";
+import { accentProblems, parseTokens, resolveColor, TOKENS } from "./tokens";
+import tokensCss from "./tokens.css?raw";
+
+const stylesheets = import.meta.glob<string>("/src/**/*.css", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const components = import.meta.glob<string>(
+  ["/src/**/*.tsx", "!/src/**/*.test.tsx"],
+  { query: "?raw", import: "default", eager: true },
+);
+
+const SURFACES = ["--color-page", "--color-surface", "--color-sunken"];
+const STATUSES = [
+  "draft",
+  "submitted",
+  "review",
+  "revision",
+  "approved",
+  "rejected",
+];
+const FEEDBACK = ["error", "warning", "success", "info"];
+
+/** Every text colour drawn on each background it is used on. */
+const TEXT_PAIRS: [string, string][] = [
+  ...["--color-text", "--color-text-body", "--color-text-muted"].flatMap(
+    (text) => SURFACES.map((surface): [string, string] => [text, surface]),
+  ),
+  ["--color-inverse-text", "--color-inverse-fill"],
+  ["--color-text", "--color-accent-soft"],
+  ["--color-accent-contrast", "--color-accent"],
+  ["--color-accent-contrast", "--color-accent-strong"],
+  ...SURFACES.map((surface): [string, string] => ["--color-accent", surface]),
+  ["--color-accent", "--color-accent-soft"],
+  ...STATUSES.map((status): [string, string] => [
+    `--status-${status}-text`,
+    `--status-${status}-fill`,
+  ]),
+  ...FEEDBACK.flatMap((tone): [string, string][] => [
+    [`--color-${tone}-text`, `--color-${tone}-fill`],
+    ["--color-text", `--color-${tone}-fill`],
+    ["--color-text-body", `--color-${tone}-fill`],
+  ]),
+  ["--color-error-text", "--color-surface"],
+  ["--color-advisory-text", "--color-advisory-fill"],
+  ["--color-text", "--color-advisory-fill"],
+  ["--color-text-muted", "--color-advisory-fill"],
+  ["--color-warning-text", "--color-advisory-fill"],
+];
+
+/** Input borders, focus indicators and selected-state fills (WCAG 1.4.11). */
+const NON_TEXT_PAIRS: [string, string][] = [
+  ...SURFACES.map((surface): [string, string] => [
+    "--color-input-border",
+    surface,
+  ]),
+  ...SURFACES.map((surface): [string, string] => ["--color-focus", surface]),
+  ["--color-focus", "--color-accent-soft"],
+  ["--color-error-text", "--color-surface"],
+  ["--color-inverse-fill", "--color-surface"],
+];
+
+describe("Ledger tokens", () => {
+  it("reads the token file", () => {
+    expect(tokensCss.length).toBeGreaterThan(0);
+    expect(TOKENS["--color-page"]).toBe("#f9f8f3");
+    expect(resolveColor("--color-inverse-fill")).toBe("#10223c");
+  });
+
+  it.each(TEXT_PAIRS)(
+    "%s on %s meets AA for text",
+    (foreground, background) => {
+      expect(
+        contrastRatio(resolveColor(foreground), resolveColor(background)),
+      ).toBeGreaterThanOrEqual(AA_TEXT);
+    },
+  );
+
+  it.each(NON_TEXT_PAIRS)(
+    "%s against %s meets AA for controls",
+    (foreground, background) => {
+      expect(
+        contrastRatio(resolveColor(foreground), resolveColor(background)),
+      ).toBeGreaterThanOrEqual(AA_NON_TEXT);
+    },
+  );
+
+  it("derives accent tones the way CSS color-mix does", () => {
+    expect(mixHex("#000000", "#ffffff", 0.5)).toBe("#808080");
+    expect(resolveColor("--color-accent-soft")).toBe(
+      mixHex("#0c6785", "#fefdfb", 0.12),
+    );
+  });
+
+  it("keeps a dark theme possible by giving every colour a semantic name", () => {
+    const parsed = parseTokens(tokensCss);
+    const colourTokens = Object.keys(parsed).filter((name) =>
+      /^--(color|status)-/.test(name),
+    );
+    expect(colourTokens.length).toBeGreaterThan(40);
+    expect(Object.keys(parsed)).toContain("--color-focus");
+  });
+});
+
+describe("institution accent", () => {
+  it("accepts a dark accent that keeps every pairing readable", () => {
+    expect(accentProblems("#8b333f")).toEqual([]);
+    expect(accentProblems("#3860ac")).toEqual([]);
+  });
+
+  it("rejects an accent that would make links or buttons unreadable", () => {
+    expect(accentProblems("#f5c518").length).toBeGreaterThan(0);
+    expect(accentProblems("teal")).toEqual([
+      "Use a hex colour such as #0c6785.",
+    ]);
+  });
+});
+
+const RAW_COLOUR =
+  /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
+const NAMED_COLOUR =
+  /\b(?:white|black|red|green|blue|gray|grey|silver|maroon|purple|fuchsia|lime|olive|yellow|navy|teal|aqua|orange|pink|brown|gold|indigo|violet|crimson|coral|salmon|tomato|beige|ivory|khaki|lavender|linen|snow|wheat)\b/i;
+const COLOUR_PROPERTY =
+  /(?:^|[\s;{])((?:background|border|outline|box-shadow|text-decoration|caret|accent|column-rule|fill|stroke)[a-z-]*|color)\s*:\s*([^;{}]+);/gi;
+
+function rawColours(css: string): string[] {
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const found: string[] = [];
+  for (const [, value] of code.matchAll(/:\s*([^;{}]+);/g)) {
+    if (RAW_COLOUR.test(value)) found.push(value.trim());
+  }
+  for (const [, property, value] of code.matchAll(COLOUR_PROPERTY)) {
+    if (NAMED_COLOUR.test(value)) found.push(`${property}: ${value.trim()}`);
+  }
+  return found;
+}
+
+describe("colour discipline", () => {
+  it("finds the stylesheets and components to check", () => {
+    expect(Object.keys(stylesheets).length).toBeGreaterThan(4);
+    expect(Object.keys(components).length).toBeGreaterThan(10);
+    for (const source of Object.values(stylesheets)) {
+      expect(source.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("keeps raw colour values out of every stylesheet except the tokens", () => {
+    const offenders = Object.entries(stylesheets)
+      .filter(([path]) => !path.endsWith("/design/tokens.css"))
+      .flatMap(([path, css]) =>
+        rawColours(css).map((value) => `${path}: ${value}`),
+      );
+    expect(offenders).toEqual([]);
+  });
+
+  it("keeps raw colour values out of component markup", () => {
+    const offenders = Object.entries(components).flatMap(([path, source]) => {
+      const styles = [...source.matchAll(/style=\{\{([\s\S]*?)\}\}/g)].map(
+        ([, body]) => body,
+      );
+      const attributes = [
+        ...source.matchAll(/\b(?:fill|stroke|color)="([^"]*)"/g),
+      ].map(([, value]) => value);
+      return [...styles, ...attributes]
+        .filter((value) => RAW_COLOUR.test(value) || NAMED_COLOUR.test(value))
+        .map((value) => `${path}: ${value}`);
+    });
+    expect(offenders).toEqual([]);
+  });
+
+  it("detects the colour values it is meant to reject", () => {
+    expect(rawColours(".a { color: #fff; }")).toHaveLength(1);
+    expect(rawColours(".a { background: rgb(0 0 0); }")).toHaveLength(1);
+    expect(rawColours(".a { border-color: white; }")).toHaveLength(1);
+    expect(
+      rawColours(
+        ".a { color: var(--color-text); outline: 2px solid transparent; }",
+      ),
+    ).toEqual([]);
+  });
+});
