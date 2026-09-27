@@ -3,7 +3,9 @@ import type { ButtonHTMLAttributes, Ref } from "react";
 
 import { cx } from "./cx";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+/** `advisory` is only for actions inside advisory evidence, such as "Run again". */
+export type ButtonVariant =
+  "primary" | "secondary" | "ghost" | "danger" | "advisory";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;

@@ -3,7 +3,9 @@ from sqlalchemy import Engine
 
 from app.identity.admin_routes import router as identity_admin_router
 from app.identity.routes import router as identity_router
+from app.intelligence.model import BASELINE_MODEL, ModelSpec
 from app.organization.routes import router as organization_router
+from app.research_knowledge.routes import router as research_knowledge_router
 from app.research_lifecycle.routes import router as research_lifecycle_router
 from app.system.database import create_database_engine
 from app.system.problems import ProblemResponse, install_problem_handling
@@ -18,6 +20,7 @@ def create_app(
     readiness_service: ReadinessService | None = None,
     database_engine: Engine | None = None,
     settings: RuntimeSettings | None = None,
+    overlap_model: ModelSpec | None = None,
 ) -> FastAPI:
     runtime = settings or RuntimeSettings.from_environment()
     app = FastAPI(
@@ -40,11 +43,14 @@ def create_app(
     # Engines connect lazily, so creating the app does not require a live database.
     app.state.database_engine = database_engine or create_database_engine(runtime.database_url)
     app.state.secure_cookies = runtime.environment not in NON_PRODUCTION_ENVIRONMENTS
+    # The model the worker runs; checks made with another are shown as out of date.
+    app.state.overlap_model = overlap_model or BASELINE_MODEL
     app.include_router(system_router, prefix="/api/v1/system", tags=["system"])
     app.include_router(identity_router, prefix="/api/v1", tags=["identity"])
     app.include_router(identity_admin_router, prefix="/api/v1", tags=["identity administration"])
     app.include_router(organization_router, prefix="/api/v1", tags=["organization"])
     app.include_router(research_lifecycle_router, prefix="/api/v1", tags=["proposals"])
+    app.include_router(research_knowledge_router, prefix="/api/v1", tags=["related work"])
     return app
 
 

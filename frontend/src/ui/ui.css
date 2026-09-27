@@ -88,6 +88,18 @@
   background: var(--color-error-fill);
 }
 
+/* Actions inside advisory evidence, such as "Run again" (design rule 5). */
+.button--advisory {
+  border-color: var(--color-advisory-border);
+  background: var(--color-surface);
+  color: var(--color-advisory-text);
+}
+
+.button--advisory:hover:not(:disabled) {
+  background: var(--color-advisory-fill);
+  color: var(--color-advisory-text);
+}
+
 .link-button {
   display: inline-flex;
   align-items: center;
@@ -772,6 +784,130 @@ textarea.input {
 .advisory__disclaimer {
   color: var(--color-text-muted);
   font-size: var(--text-xs);
+}
+
+.advisory__working {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+}
+
+.advisory__working .icon {
+  margin-top: 2px;
+  color: var(--color-advisory-text);
+}
+
+.advisory__failed {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  color: var(--color-error-text);
+}
+
+.advisory__failed .icon {
+  margin-top: 2px;
+}
+
+.advisory__action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* A small "Advisory" tag, for example beside the Evidence tab label. */
+.advisory-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 var(--space-1-5);
+  border: 1px dashed var(--color-advisory-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-advisory-text);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+}
+
+/* The state of an advisory check in a list, such as the review queue. */
+.advisory-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 24px;
+  padding: 0 var(--space-1-5);
+  border: 1px dashed var(--color-advisory-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-advisory-fill);
+  color: var(--color-advisory-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.advisory-pill--none {
+  border-color: var(--color-input-border);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.advisory-pill--stale {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-fill);
+  color: var(--color-warning-text);
+}
+
+.advisory-pill--failed {
+  border-color: var(--color-error-border);
+  background: var(--color-error-fill);
+  color: var(--color-error-text);
+}
+
+/* Similarity from 0 to 1: a bar and its value, with no thresholds. */
+.similarity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.similarity__track {
+  position: relative;
+  width: 6rem;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-hairline);
+}
+
+.similarity__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--color-advisory-text);
+}
+
+.similarity__value {
+  color: var(--color-advisory-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+/* Label and value pairs in a solid panel, such as "About this check". */
+.facts {
+  display: grid;
+  grid-template-columns: minmax(6rem, auto) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.facts dt {
+  color: var(--color-text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Revision chips and trail */

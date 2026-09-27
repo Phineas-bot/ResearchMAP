@@ -20,6 +20,11 @@ dev = [
   "pytest>=8.3,<10",
   "ruff>=0.11,<1",
 ]
+# The local embedding model behind the related-work check. Only the worker image installs it.
+intelligence = [
+  "sentence-transformers>=6.1,<7",
+  "torch>=2.14,<3",
+]
 
 [tool.pytest.ini_options]
 addopts = "-q"
@@ -43,3 +48,12 @@ reportUnknownVariableType = false
 
 [tool.uv]
 package = false
+
+# CPU-only PyTorch: the worker runs the model without a GPU, and the CUDA builds are gigabytes.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

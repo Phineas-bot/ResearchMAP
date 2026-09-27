@@ -43,6 +43,7 @@ class RuntimeSettings:
     worker_heartbeat_seconds: float
     worker_poll_seconds: float
     job_lease_seconds: float
+    overlap_model_dir: str
 
     @classmethod
     def from_environment(
@@ -66,6 +67,7 @@ class RuntimeSettings:
         heartbeat_value = values.get("WORKER_HEARTBEAT_SECONDS", "10").strip()
         poll_value = values.get("WORKER_POLL_SECONDS", "2").strip()
         lease_value = values.get("JOB_LEASE_SECONDS", "60").strip()
+        overlap_model_dir = values.get("OVERLAP_MODEL_DIR", "/opt/models/all-MiniLM-L6-v2").strip()
 
         errors: list[str] = []
         if environment not in {"development", "test", "production"}:
@@ -83,6 +85,8 @@ class RuntimeSettings:
             errors.append("DOCUMENT_STORAGE_PATH must be absolute")
         if not _is_absolute_path(worker_heartbeat_path):
             errors.append("WORKER_HEARTBEAT_PATH must be absolute")
+        if not _is_absolute_path(overlap_model_dir):
+            errors.append("OVERLAP_MODEL_DIR must be absolute")
 
         dependency_timeout_seconds = _parse_duration(
             "DEPENDENCY_TIMEOUT_SECONDS", timeout_value, 60, errors
@@ -117,4 +121,5 @@ class RuntimeSettings:
             worker_heartbeat_seconds=worker_heartbeat_seconds,
             worker_poll_seconds=worker_poll_seconds,
             job_lease_seconds=job_lease_seconds,
+            overlap_model_dir=overlap_model_dir,
         )

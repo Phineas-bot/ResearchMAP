@@ -94,7 +94,7 @@ IBM Plex Sans for the interface and IBM Plex Mono for identifiers only. Both are
 2. **Times.** Under a week, show relative times ("2 hours ago"); older, show the date ("11 Sep", with the year when it differs). Full history and coordinator views show exact timestamps. Use `When` and `ExactTime` from `ui/When.tsx`; they use `formatWhen` and `formatExact` in `ui/time.ts`.
 3. **Monospace only for identifiers**, such as revision numbers (`r3`) and support references. `Rev` renders `r3` for sighted users and "revision 3" for screen readers.
 4. **Writing fields** use 16.5px text with a 1.7 line height: the `input--writing` class for editing and `revision__writing` for reading.
-5. **Advisory evidence** (AI, similarity, compliance) always uses `AdvisoryPanel`: a dashed outline, the Advisory label, the revision it ran on, an out-of-date warning when the proposal has changed since, and the line "Informs review. It never approves or rejects a proposal." Recorded facts use solid panels, and inferred matches use the dashed style.
+5. **Advisory evidence** (AI, similarity, compliance) always uses `AdvisoryPanel`: a dashed outline, the Advisory label, the revision it ran on, an out-of-date warning when the proposal has changed since, and the line "Informs review. It never approves or rejects a proposal." Recorded facts use solid panels, and inferred matches use the dashed style. Similarity is a value from 0 to 1 shown with `SimilarityBar`, with no pass mark, colour scale or labels such as "high", and nothing is counted as "related" until an evaluated threshold exists.
 6. **Visibility is always stated.** Every proposal view says who can see it. The wording comes from `features/proposals/visibility.ts`, which follows the approved policy in `docs/api/proposals.md`.
 7. **Status colours** follow the status table, always with a text label, and every text pairing meets WCAG AA (enforced by `design.test.ts`).
 8. **Phones.** One top bar with a menu; tables become stacked cards; supporting panels collapse (`Disclosure`); filters with nothing in them are hidden; primary form actions sit in a sticky bottom bar (`form-actions--sticky`); breadcrumbs become a single back link. Collapsing unchanged fields applies once revision comparison exists.
@@ -115,7 +115,9 @@ These images are the approved Ledger mockups, rendered from the design canvas. T
 | Proposal list: empty, loading, error | [empty](screens/desktop-proposal-list-empty.png), [loading](screens/desktop-proposal-list-loading.png), [error](screens/desktop-proposal-list-error.png) | | Yes |
 | Proposal editor, for a proposal returned for revision | [desktop-proposal-editor](screens/desktop-proposal-editor.png) | [phone-proposal-editor](screens/phone-proposal-editor.png) | Drafts only |
 | Proposal editor with validation errors | [desktop-proposal-editor-errors](screens/desktop-proposal-editor-errors.png) | | Yes |
-| Coordinator review queue | [desktop-review-queue](screens/desktop-review-queue.png) | | Partly (RM-021): the list, the filter and a read-only page per proposal |
+| Coordinator review queue | [desktop-review-queue](screens/desktop-review-queue.png) | | Partly (RM-021, RM-022): the list, the filter, the Related work column and a read-only page per proposal |
+| Related-work report, as a coordinator sees it | [desktop-related-work-report](screens/desktop-related-work-report.png) | [phone-related-work-report](screens/phone-related-work-report.png) | Yes (RM-022), as the Evidence tab of the proposal and review pages |
+| Related-work check states and queue pills | [desktop-related-work-states](screens/desktop-related-work-states.png) | | Yes (RM-022) |
 | Discover | [desktop-discover](screens/desktop-discover.png) | | No: RM-050 (#29), RM-052 (#31) |
 | Collaboration requests | [desktop-collaboration](screens/desktop-collaboration.png) | | No: RM-061 (#33) |
 
@@ -124,16 +126,16 @@ Shown in the images but not built yet:
 - **Header:** the search box arrives with Discover (RM-050, #29), and the notifications bell with RM-072 (#37). The Submissions, Discover and Collaboration navigation items, and counts such as "Proposals 3", arrive with their screens.
 - **Dashboard:** the deadline banner, recent activity and research works panels have no API yet.
 - **Proposal workflow:** statuses beyond Draft, coordinator feedback, the progress tracker, "Resubmit", changes since the reviewed revision and collapsed unchanged fields come with submission and review (RM-021, #17; RM-023, #19).
-- **Evidence:** the related-work check in the editor comes with RM-022 (#18). The editor's Edit, History and Evidence tabs are built today as a detail page (Current revision and Full history tabs) with a separate edit page.
+- **Evidence:** the editor's Edit, History and Evidence tabs are built as a detail page (Current revision, Full history and Evidence tabs) with a separate edit page. The related-work check panel sits beside the revision trail (RM-022).
 - **Keywords:** the images show keyword chips; the built form uses one comma-separated field.
-- **Review queue:** the reviewer and related-work columns, the preview panel beside the list, the summary pills and the other tabs come with reviewer assignment (RM-025), related-work evidence (RM-022) and decisions (RM-023). Each queued proposal opens on its own read-only page instead of the preview panel.
+- **Review queue:** the reviewer column, the preview panel beside the list, the summary pills and the other tabs come with reviewer assignment (RM-025) and decisions (RM-023). Each queued proposal opens on its own read-only page instead of the preview panel. The Related work column shows the check's state; "Ready" replaces the image's "4 related" until an evaluated threshold exists.
 - **Sign-in:** the Help link and the footer links (accessibility statement, privacy notice, service status) wait for those pages to exist.
 
 ## Components
 
 | Component | File | Use |
 | --- | --- | --- |
-| `Button` | `ui/Button.tsx` | `primary` for the main action on a page, `secondary` for the others, `ghost` for low-emphasis actions in rows, `danger` for access-removing actions. `asChild` styles a router `Link`. |
+| `Button` | `ui/Button.tsx` | `primary` for the main action on a page, `secondary` for the others, `ghost` for low-emphasis actions in rows, `danger` for access-removing actions, `advisory` only for actions inside advisory evidence, such as "Run again". `asChild` styles a router `Link`. |
 | `Badge`, `StatusBadge` | `ui/Badge.tsx` | Workflow status with its label (`status.ts` maps API values). Use `Badge` tones for other states, such as Active and Inactive. |
 | `Field`, `SelectInput`, `PasswordInput` | `ui/Field.tsx` | Label, hint, control and inline error, wired with `aria-describedby` and `aria-invalid`. `PasswordInput` has a Show/Hide toggle. |
 | `ErrorSummary` | `ui/ErrorSummary.tsx` | Lists every problem after a failed submit, linked to its field. It takes focus each time `focusKey` changes. |
@@ -144,7 +146,11 @@ Shown in the images but not built yet:
 | `Skeleton` | `ui/States.tsx` | Loading placeholders shaped like the content; screen readers hear the label once. |
 | `ProblemNotice` | `ui/States.tsx` | A failure: what happened, an optional retry, and "Reference: …" with the request ID. |
 | `Notice` | `ui/States.tsx` | Success, warning or information that is not a failure. |
-| `AdvisoryPanel` | `ui/AdvisoryPanel.tsx` | Rule 5, for every automated finding. |
+| `AdvisoryPanel` | `ui/AdvisoryPanel.tsx` | Rule 5, for every automated finding. Before a result exists (not run, running, couldn't run) pass `provenance` instead of `ranOnRevision`; `outOfDate` gives a reason other than a newer revision, such as a changed model. |
+| `SimilarityBar` | `ui/SimilarityBar.tsx` | A similarity from 0 to 1 as a bar and its value, with no thresholds. |
+| Advisory pill and tag | `.advisory-pill` and `.advisory-tag` in `ui.css` | The state of an advisory check in a list (`--none`, `--stale`, `--failed` variants), and the dashed "Advisory" tag beside a tab label. |
+| Facts list | `.facts` in `ui.css` | Label and value pairs in a solid panel, such as "About this check". |
+| Related-work check and report | `features/evidence/` | `CheckPanel` shows a check's state and next action; the report lists match cards (dashed, ranked, with topic, method, technology and context evidence and an excerpt) beside "About this check", "How to read it" and "Earlier runs". |
 | `RevisionTrail` | `ui/RevisionTrail.tsx` | Saved revisions, newest first, with visibility and links; can show unsaved edits. |
 | `PageHeader` | `ui/PageHeader.tsx` | Breadcrumb, title, description, status line and actions. |
 | Checklist | `.checklist` in `ui.css` | Recorded or required items, each with a check or missing mark and a word saying which, for example the completeness check before submitting. |

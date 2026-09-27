@@ -7,11 +7,23 @@ import { PageHeader } from "../../ui/PageHeader";
 import { EmptyState, ProblemNotice, Skeleton } from "../../ui/States";
 import { formatWaiting } from "../../ui/time";
 import { ExactTime, Rev } from "../../ui/When";
+import type { CheckSummary } from "../evidence/api";
+import { useLatestChecks } from "../evidence/queries";
+import { RelatedWorkPill } from "../evidence/RelatedWorkPanel";
 import type { Me } from "../identity/api";
 import { type ProposalSummary, RESEARCH_TYPE_LABELS } from "../proposals/api";
 import { useProposals } from "../proposals/queries";
 
-function QueueRow({ proposal }: { proposal: ProposalSummary }) {
+/** undefined while loading, null when no check has run, or the latest check. */
+type RowCheck = CheckSummary | null | undefined | "unavailable";
+
+function QueueRow({
+  proposal,
+  check,
+}: {
+  proposal: ProposalSummary;
+  check: RowCheck;
+}) {
   const submittedAt = proposal.submitted_at ?? proposal.updated_at;
   return (
     <li className="rows__row queue-row">
@@ -42,6 +54,16 @@ function QueueRow({ proposal }: { proposal: ProposalSummary }) {
         <span className="visually-hidden">Waiting: </span>
         {formatWaiting(submittedAt)}
       </div>
+      <div className="queue-row__related">
+        <span className="visually-hidden">Related work: </span>
+        {check === undefined ? (
+          <span className="muted">Loading…</span>
+        ) : check === "unavailable" ? (
+          <span className="muted">Unavailable</span>
+        ) : (
+          <RelatedWorkPill check={check} />
+        )}
+      </div>
     </li>
   );
 }
@@ -59,6 +81,9 @@ export function ReviewQueuePage({ me }: { me: Me }) {
 
   const items = proposals.data?.items ?? [];
   const total = proposals.data?.total ?? 0;
+  const checks = useLatestChecks(items.map((proposal) => proposal.id));
+  const checkOf = (id: string): RowCheck =>
+    checks.isError ? "unavailable" : checks.data?.[id];
   const needle = search.trim().toLowerCase();
   const visible = items.filter(
     (proposal) =>
@@ -136,10 +161,15 @@ export function ReviewQueuePage({ me }: { me: Me }) {
                 <span>Proposal</span>
                 <span>Submitted</span>
                 <span>Waiting</span>
+                <span>Related work</span>
               </div>
               <ul className="rows__list" aria-label="Submitted proposals">
                 {visible.map((proposal) => (
-                  <QueueRow key={proposal.id} proposal={proposal} />
+                  <QueueRow
+                    key={proposal.id}
+                    proposal={proposal}
+                    check={checkOf(proposal.id)}
+                  />
                 ))}
               </ul>
             </div>

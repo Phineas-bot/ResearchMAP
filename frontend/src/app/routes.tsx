@@ -52,7 +52,10 @@ function AuthenticatedApp({ me }: { me: Me }) {
         />
         <Route path="proposals" element={<ProposalListPage />} />
         <Route path="proposals/new" element={<NewProposalPage me={me} />} />
-        <Route path="proposals/:proposalId" element={<ProposalDetailPage />} />
+        <Route
+          path="proposals/:proposalId"
+          element={<ProposalDetailPage me={me} />}
+        />
         <Route
           path="proposals/:proposalId/edit"
           element={<EditProposalPage me={me} />}
@@ -64,7 +67,7 @@ function AuthenticatedApp({ me }: { me: Me }) {
         <Route path="review-queue" element={<ReviewQueuePage me={me} />} />
         <Route
           path="review-queue/:proposalId"
-          element={<ReviewProposalPage />}
+          element={<ReviewProposalPage me={me} />}
         />
         <Route
           path="proposals/:proposalId/revisions/:revisionId"

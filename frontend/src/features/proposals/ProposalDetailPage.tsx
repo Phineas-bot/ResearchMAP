@@ -8,6 +8,12 @@ import { RevisionTrail } from "../../ui/RevisionTrail";
 import { Notice } from "../../ui/States";
 import { Tabs } from "../../ui/Tabs";
 import { ExactTime, Rev } from "../../ui/When";
+import { CheckPanel } from "../evidence/RelatedWorkPanel";
+import {
+  RelatedWorkAbout,
+  RelatedWorkEvidence,
+} from "../evidence/RelatedWorkReport";
+import type { Me } from "../identity/api";
 import {
   FullHistory,
   PageLoading,
@@ -18,9 +24,9 @@ import {
 import { trailOf, useProposal, useRevision } from "./queries";
 import { visibilityOf } from "./visibility";
 
-type View = "current" | "history";
+type View = "current" | "history" | "evidence";
 
-export function ProposalDetailPage() {
+export function ProposalDetailPage({ me }: { me: Me }) {
   const { proposalId = "" } = useParams();
   const proposal = useProposal(proposalId);
   const [view, setView] = useState<View>("current");
@@ -28,6 +34,10 @@ export function ProposalDetailPage() {
   if (proposal.isPending) return <PageLoading label="Loading proposal…" />;
   if (!proposal.data) return <ProposalUnavailable error={proposal.error} />;
   const data = proposal.data;
+  const reference = {
+    id: data.current_revision.id,
+    number: data.current_version_number,
+  };
 
   return (
     <div className="page">
@@ -80,16 +90,46 @@ export function ProposalDetailPage() {
                 label: "Full history",
                 content: <FullHistory proposal={data} />,
               },
+              {
+                value: "evidence",
+                label: (
+                  <>
+                    Evidence <span className="advisory-tag">Advisory</span>
+                  </>
+                ),
+                content: (
+                  <RelatedWorkEvidence
+                    me={me}
+                    proposalId={data.id}
+                    reference={reference}
+                    audience="owner"
+                    researchType={data.research_type}
+                  />
+                ),
+              },
             ]}
           />
         </div>
         <div className="split__aside">
-          <RevisionTrail
-            revisions={trailOf(data)}
-            currentNumber={data.current_version_number}
-            visibility={visibilityOf(data.status).sentence}
-            onShowAll={() => setView("history")}
-          />
+          {view === "evidence" ? (
+            <RelatedWorkAbout me={me} proposalId={data.id} audience="owner" />
+          ) : (
+            <>
+              <RevisionTrail
+                revisions={trailOf(data)}
+                currentNumber={data.current_version_number}
+                visibility={visibilityOf(data.status).sentence}
+                onShowAll={() => setView("history")}
+              />
+              <CheckPanel
+                me={me}
+                proposalId={data.id}
+                reference={reference}
+                audience="owner"
+                onViewReport={() => setView("evidence")}
+              />
+            </>
+          )}
         </div>
       </div>
     </div>

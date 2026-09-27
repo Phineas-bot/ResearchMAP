@@ -491,6 +491,16 @@ def get_version_by_id(
     return version
 
 
+def proposals_by_id(connection: Connection, proposal_ids: Sequence[UUID]) -> dict[UUID, Proposal]:
+    """Load proposals without a visibility check; callers apply ``audience`` themselves."""
+    if not proposal_ids:
+        return {}
+    rows = connection.execute(
+        select(research_proposals).where(research_proposals.c.id.in_(proposal_ids))
+    ).mappings()
+    return {row["id"]: _proposal(row) for row in rows}
+
+
 def versions_by_id(
     connection: Connection, version_ids: Sequence[UUID]
 ) -> dict[UUID, ProposalVersion]:

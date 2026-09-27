@@ -14,6 +14,7 @@ import {
   role,
   signedOut,
 } from "./test/api";
+import { check, latest, noChecks, report } from "./test/evidence";
 
 const revision = {
   id: "v1",
@@ -193,6 +194,7 @@ describe("accessibility of the restyled screens", () => {
     mockApi({
       "GET /api/v1/me": researcher,
       "GET /api/v1/proposals/p1": () => json(200, detail),
+      "GET /api/v1/proposal-analyses": noChecks,
     });
     renderAt("/proposals/p1");
     fireEvent.click(
@@ -204,6 +206,41 @@ describe("accessibility of the restyled screens", () => {
 
     renderAt("/proposals/p1/edit");
     await screen.findByRole("button", { name: "Save as revision 3" });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("related-work check states and the Evidence tab", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals/p1": () => json(200, detail),
+      "GET /api/v1/proposal-analyses": [
+        latest("p1", null),
+        latest(
+          "p1",
+          check({
+            state: "failed",
+            completed_at: null,
+            provenance: null,
+            failure_reference: "7f3a91c2",
+          }),
+        ),
+        latest("p1", check()),
+      ],
+      "GET /api/v1/proposal-versions/v2/analysis": () => json(200, report()),
+    });
+    renderAt("/proposals/p1");
+    await screen.findByRole("button", { name: "Run on revision 2" });
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/proposals/p1");
+    await screen.findByText(/The check couldn't run/);
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/proposals/p1");
+    fireEvent.click(await screen.findByRole("button", { name: "View report" }));
+    await screen.findByRole("list", { name: "Closest proposals" });
     expect(await seriousViolations()).toEqual([]);
   });
 
@@ -298,6 +335,11 @@ describe("accessibility of the restyled screens", () => {
       "a-coordinate",
     );
     const submittedAt = "2026-09-22T09:30:00Z";
+    const departmentCheck = check({
+      scope: "department",
+      origin: "submission",
+      requested_by: null,
+    });
     mockApi({
       "GET /api/v1/me": () =>
         json(
@@ -324,14 +366,21 @@ describe("accessibility of the restyled screens", () => {
           submitted_at: submittedAt,
           submitted_version_number: 2,
         }),
+      "GET /api/v1/proposal-analyses": latest("p1", departmentCheck),
+      "GET /api/v1/proposal-versions/v2/analysis": () =>
+        json(200, report({}, departmentCheck)),
     });
     renderAt("/review-queue");
     await screen.findByRole("link", { name: summary.title });
+    await screen.findByText("Ready");
     expect(await seriousViolations()).toEqual([]);
     cleanup();
 
     renderAt("/review-queue/p1");
     await screen.findByText("Submitted revision, read-only.");
+    expect(await seriousViolations()).toEqual([]);
+    fireEvent.click(await screen.findByRole("button", { name: "View report" }));
+    await screen.findByRole("list", { name: "Closest proposals" });
     expect(await seriousViolations()).toEqual([]);
   });
 });
