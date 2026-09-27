@@ -4,6 +4,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Table,
@@ -16,6 +17,14 @@ from sqlalchemy.dialects.postgresql import JSONB
 from app.system.database import metadata
 
 _TIMESTAMP = DateTime(timezone=True)
+
+# Every submission field is set together with the status, or none is.
+SUBMISSION_STATE = (
+    "(status = 'draft' AND submitted_at IS NULL AND submitted_version_id IS NULL"
+    " AND submitted_by IS NULL)"
+    " OR (status = 'submitted' AND submitted_at IS NOT NULL"
+    " AND submitted_version_id IS NOT NULL AND submitted_by IS NOT NULL)"
+)
 
 research_proposals = Table(
     "research_proposals",
@@ -40,13 +49,26 @@ research_proposals = Table(
     Column("created_at", _TIMESTAMP, nullable=False),
     Column("updated_at", _TIMESTAMP, nullable=False),
     Column("submitted_at", _TIMESTAMP),
+    # The exact revision under review and who submitted it.
+    Column(
+        "submitted_version_id",
+        Uuid(),
+        ForeignKey(
+            "proposal_versions.id",
+            use_alter=True,
+            name="fk_research_proposals_submitted_version_id_proposal_versions",
+        ),
+    ),
+    Column("submitted_by", Uuid(), ForeignKey("users.id")),
     Column("decided_at", _TIMESTAMP),
     CheckConstraint(
         "research_type IN ('BSC_PROJECT', 'MASTERS_THESIS', 'FACULTY_RESEARCH')",
         name="research_type",
     ),
-    CheckConstraint("status IN ('draft')", name="status"),
+    CheckConstraint("status IN ('draft', 'submitted')", name="status"),
+    CheckConstraint(SUBMISSION_STATE, name="submission"),
     CheckConstraint("current_version_number >= 1", name="current_version_number"),
+    Index("ix_research_proposals_queue", "department_id", "status", "submitted_at"),
 )
 
 # Append-only: the migration installs a PostgreSQL trigger rejecting UPDATE/DELETE.

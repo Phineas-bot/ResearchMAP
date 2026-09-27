@@ -39,6 +39,9 @@ const summary: ProposalSummary = {
   research_type: "BSC_PROJECT",
   status: "draft",
   department: { id: "cs", code: "CS", name: "Computer Science" },
+  owner: { id: "u1", display_name: "Rui Researcher" },
+  submitted_at: null,
+  submitted_version_number: null,
   current_version_number: 2,
   created_at: revisionOne.created_at,
   updated_at: revisionTwo.created_at,
@@ -383,5 +386,198 @@ describe("proposal drafting", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Proposal not found.",
     );
+  });
+});
+
+describe("proposal submission", () => {
+  const submittedDetail: ProposalDetail = {
+    ...detail,
+    status: "submitted",
+    submitted_at: "2026-09-22T09:30:00Z",
+    submitted_version_number: 2,
+  };
+
+  it("reviews a complete draft and submits its exact current revision", async () => {
+    let submitted = false;
+    const calls = mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals/p1": () =>
+        json(200, submitted ? submittedDetail : detail),
+      "POST /api/v1/proposals/p1/submit": () => {
+        submitted = true;
+        return json(200, submittedDetail);
+      },
+      "GET /api/v1/proposals": () => page([]),
+    });
+    renderAt("/proposals/p1");
+
+    fireEvent.click(
+      await screen.findByRole("link", { name: "Submit for review" }),
+    );
+    const checks = (
+      await screen.findByRole("heading", { name: "What will be sent" })
+    ).closest("section") as HTMLElement;
+    expect(within(checks).getAllByText("Added")).toHaveLength(4);
+    expect(
+      screen.getByText(/department coordinator can read/),
+    ).toHaveTextContent("revision 2");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Submit revision 2 for review" }),
+    );
+
+    expect(
+      await screen.findByText("Submitted for review."),
+    ).toBeInTheDocument();
+    const submit = calls.find(
+      (call) => call.key === "POST /api/v1/proposals/p1/submit",
+    );
+    expect(header(submit?.init, "X-CSRF-Token")).toBe("csrf-123");
+    expect(JSON.parse(String(submit?.init?.body))).toEqual({
+      base_version_number: 2,
+    });
+    expect(screen.getByText("Submitted")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Edit draft" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lists what is missing and sends nothing", async () => {
+    const incomplete: ProposalDetail = {
+      ...detail,
+      current_revision: {
+        ...revisionTwo,
+        abstract: "",
+        methodology_summary: "  ",
+      },
+    };
+    const calls = mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals/p1": () => json(200, incomplete),
+    });
+    renderAt("/proposals/p1/submit");
+
+    const checks = (
+      await screen.findByRole("heading", { name: "What will be sent" })
+    ).closest("section") as HTMLElement;
+    expect(within(checks).getAllByText("Missing")).toHaveLength(2);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Submit revision 2 for review" }),
+    );
+
+    const summary = await screen.findByRole("alert");
+    expect(summary).toHaveTextContent("Fix 2 problems before submitting");
+    expect(summary).toHaveTextContent("Add an abstract before submitting.");
+    expect(summary).toHaveTextContent(
+      "Add a methodology summary before submitting.",
+    );
+    expect(summary).toHaveFocus();
+    expect(calls.some((call) => call.key.startsWith("POST"))).toBe(false);
+  });
+
+  it("shows the server's completeness errors", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals/p1": () => json(200, detail),
+      "POST /api/v1/proposals/p1/submit": () =>
+        json(422, {
+          error: {
+            code: "proposal_incomplete",
+            message: "Complete the proposal before submitting it.",
+            details: {
+              field_errors: [
+                {
+                  field: "keywords",
+                  message: "Add at least one keyword before submitting.",
+                },
+              ],
+            },
+            request_id: "req-1",
+          },
+        }),
+    });
+    renderAt("/proposals/p1/submit");
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Submit revision 2 for review",
+      }),
+    );
+
+    const summary = await screen.findByRole("alert");
+    expect(summary).toHaveTextContent("Fix 1 problem before submitting");
+    expect(summary).toHaveTextContent(
+      "Add at least one keyword before submitting.",
+    );
+  });
+
+  it("offers the latest revision after a stale submission", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals/p1": () => json(200, detail),
+      "POST /api/v1/proposals/p1/submit": () =>
+        problem(
+          409,
+          "stale_revision",
+          "A newer revision was saved. Reload the proposal before saving.",
+        ),
+    });
+    renderAt("/proposals/p1/submit");
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Submit revision 2 for review",
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "A newer revision was saved.",
+    );
+    expect(
+      screen.getByRole("button", { name: "Load the latest revision" }),
+    ).toBeInTheDocument();
+  });
+
+  it("does not offer submission or editing once submitted", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals/p1": () => json(200, submittedDetail),
+    });
+    renderAt("/proposals/p1/submit");
+
+    expect(
+      await screen.findByText("This proposal was already submitted."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Submit revision/ }),
+    ).not.toBeInTheDocument();
+    cleanup();
+
+    renderAt("/proposals/p1/edit");
+    expect(
+      await screen.findByText("Submitted proposals can't be edited."),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+  });
+
+  it("shows the submission and who can see it in the list", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals": () =>
+        page([
+          {
+            ...summary,
+            status: "submitted",
+            submitted_at: "2026-09-22T09:30:00Z",
+            submitted_version_number: 2,
+          },
+        ]),
+    });
+    renderAt("/proposals");
+
+    const link = await screen.findByRole("link", { name: summary.title });
+    const item = link.closest("li") as HTMLElement;
+    expect(item).toHaveTextContent("Submitted");
+    expect(item).toHaveTextContent("You submitted");
+    expect(item).toHaveTextContent("Who can see it: You and your coordinator");
   });
 });

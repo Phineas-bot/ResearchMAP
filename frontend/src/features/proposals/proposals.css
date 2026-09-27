@@ -1,34 +1,5 @@
 /* Proposal list, detail and editor. Colours come only from design/tokens.css. */
 
-.list-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-4);
-}
-
-.search-input {
-  position: relative;
-  width: 16.25rem;
-  max-width: 100%;
-}
-
-.search-input .icon {
-  position: absolute;
-  top: 50%;
-  left: var(--space-3);
-  color: var(--color-text-muted);
-  pointer-events: none;
-  transform: translateY(-50%);
-}
-
-.search-input .input {
-  min-height: 36px;
-  padding-left: 2.25rem;
-  font-size: var(--text-sm);
-}
-
 .rows--proposals {
   --rows-columns: minmax(0, 1fr) 10.5rem 12rem 14.5rem;
 }
@@ -132,7 +103,8 @@
   padding: var(--space-6);
 }
 
-.proposal-form {
+.proposal-form,
+.submit-proposal {
   max-width: 48.75rem;
 }
 
@@ -213,15 +185,6 @@
 }
 
 @media (max-width: 640px) {
-  .search-input {
-    width: 100%;
-  }
-
-  .search-input .input {
-    min-height: var(--input-height);
-    font-size: var(--text-base);
-  }
-
   .policy__list {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;

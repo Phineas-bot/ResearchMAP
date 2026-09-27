@@ -1,32 +1,51 @@
-"""Proposal drafting: a mutable head backed by immutable, ordered revisions.
+"""Proposals: a mutable head backed by immutable, ordered revisions.
 
-Visibility is least-privilege: a draft is readable and editable only by its owner,
-acting in an active role with ``workspace.research`` whose scope covers the
-proposal's department. Every other caller sees the same outcome as a missing
-proposal, so drafts cannot be discovered.
+Visibility is least-privilege and decided here, at query time:
+
+- The owner reads and edits a proposal while acting in an active role with
+  ``workspace.research`` whose scope covers the proposal's department.
+- Once submitted, a proposal is also readable by active Department Coordinators
+  (``workspace.department``) for exactly its department, who see only the submitted
+  revision. Drafts never reach them, not even in counts.
+
+Every other caller sees the same outcome as a missing proposal, so drafts cannot
+be discovered.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from sqlalchemy import Connection, RowMapping, func, select, update
 
 from app.governance_audit.public import record_audit
 from app.identity.public import Capability, Principal
+from app.organization.public import get_department
+from app.research_lifecycle.events import proposal_submitted
 from app.research_lifecycle.tables import proposal_versions, research_proposals
+from app.system.observability import current_correlation_id
+from app.system.work import append_outbox_event
 
 ResearchType = Literal["BSC_PROJECT", "MASTERS_THESIS", "FACULTY_RESEARCH"]
+RESEARCH_TYPES: frozenset[str] = frozenset(("BSC_PROJECT", "MASTERS_THESIS", "FACULTY_RESEARCH"))
+Audience = Literal["owner", "coordinator"]
 
 
 class ProposalRuleError(Exception):
-    def __init__(self, kind: Literal["not_found", "conflict"], code: str, message: str) -> None:
+    def __init__(
+        self,
+        kind: Literal["not_found", "conflict", "invalid"],
+        code: str,
+        message: str,
+        details: Mapping[str, Any] | None = None,
+    ) -> None:
         super().__init__(message)
         self.kind = kind
         self.code = code
         self.message = message
+        self.details = dict(details or {})
 
 
 def _not_found() -> ProposalRuleError:
@@ -63,6 +82,9 @@ class Proposal:
     current_version_number: int
     created_at: datetime
     updated_at: datetime
+    submitted_at: datetime | None
+    submitted_version_id: UUID | None
+    submitted_by: UUID | None
 
 
 def _proposal(row: RowMapping) -> Proposal:
@@ -77,6 +99,9 @@ def _proposal(row: RowMapping) -> Proposal:
         current_version_number=row["current_version_number"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+        submitted_at=row["submitted_at"],
+        submitted_version_id=row["submitted_version_id"],
+        submitted_by=row["submitted_by"],
     )
 
 
@@ -104,11 +129,24 @@ def drafting_department(principal: Principal) -> UUID | None:
     return role.scope.department_id
 
 
-def _visible(principal: Principal, proposal: Proposal) -> bool:
-    return (
+def reviewing_department(principal: Principal) -> UUID | None:
+    """The department whose submitted proposals the principal coordinates, if any."""
+    role = principal.active_role
+    if role is None or not principal.can(Capability.WORKSPACE_DEPARTMENT):
+        return None
+    return role.scope.department_id
+
+
+def audience(principal: Principal, proposal: Proposal) -> Audience | None:
+    """How the principal may see the proposal, or None when it must stay invisible."""
+    if (
         proposal.owner_user_id == principal.user_id
         and drafting_department(principal) == proposal.department_id
-    )
+    ):
+        return "owner"
+    if proposal.status == "submitted" and reviewing_department(principal) == proposal.department_id:
+        return "coordinator"
+    return None
 
 
 def _insert_version(
@@ -144,7 +182,7 @@ def _audit(
     action: str,
     proposal_id: UUID,
     now: datetime,
-    version_number: int,
+    details: Mapping[str, Any],
 ) -> None:
     record_audit(
         connection,
@@ -154,7 +192,7 @@ def _audit(
         actor_user_id=principal.user_id,
         actor_role=None if principal.active_role is None else principal.active_role.role_code,
         occurred_at=now,
-        details={"version_number": version_number},
+        details=details,
     )
 
 
@@ -202,7 +240,7 @@ def create_proposal(
         action="proposal.created",
         proposal_id=proposal_id,
         now=now,
-        version_number=1,
+        details={"version_number": 1},
     )
     return proposal_id
 
@@ -217,8 +255,28 @@ def get_proposal(
     if row is None:
         raise _not_found()
     proposal = _proposal(row)
-    if not _visible(principal, proposal):
+    if audience(principal, proposal) is None:
         raise _not_found()
+    return proposal
+
+
+def _owned_draft(
+    connection: Connection, principal: Principal, proposal_id: UUID, *, base_version_number: int
+) -> Proposal:
+    """Lock a proposal the principal owns and check it is the draft they are working on."""
+    proposal = get_proposal(connection, principal, proposal_id, for_update=True)
+    if audience(principal, proposal) != "owner":
+        raise _not_found()
+    if proposal.status != "draft":
+        raise ProposalRuleError(
+            "conflict", "proposal_already_submitted", "This proposal was already submitted."
+        )
+    if base_version_number != proposal.current_version_number:
+        raise ProposalRuleError(
+            "conflict",
+            "stale_revision",
+            "A newer revision was saved. Reload the proposal before saving.",
+        )
     return proposal
 
 
@@ -273,27 +331,131 @@ def save_revision(
         action="proposal.revision_saved",
         proposal_id=proposal_id,
         now=now,
-        version_number=number,
+        details={"version_number": number},
     )
     return number
+
+
+def submission_problems(research_type: str, content: RevisionContent) -> list[dict[str, str]]:
+    """Field errors that stop a revision from being submitted; empty when it is complete."""
+    problems: list[dict[str, str]] = []
+    if research_type not in RESEARCH_TYPES:
+        problems.append({"field": "research_type", "message": "Choose a research type."})
+    if not content.title.strip():
+        problems.append({"field": "title", "message": "Add a title before submitting."})
+    if not content.abstract.strip():
+        problems.append({"field": "abstract", "message": "Add an abstract before submitting."})
+    if not any(keyword.strip() for keyword in content.keywords):
+        problems.append(
+            {"field": "keywords", "message": "Add at least one keyword before submitting."}
+        )
+    if not content.methodology_summary.strip():
+        problems.append(
+            {
+                "field": "methodology_summary",
+                "message": "Add a methodology summary before submitting.",
+            }
+        )
+    return problems
+
+
+def _correlation_id() -> UUID:
+    current = current_correlation_id()
+    return UUID(current) if current is not None else uuid4()
+
+
+def submit_proposal(
+    connection: Connection,
+    principal: Principal,
+    proposal_id: UUID,
+    *,
+    base_version_number: int,
+    now: datetime,
+) -> None:
+    """Submit the exact current revision of a complete draft, once.
+
+    The status, the submission fields, the audit record and the outbox event are
+    written in the caller's transaction, so a failure leaves no trace of any of them.
+    The row lock makes concurrent submissions of one proposal serial.
+    """
+    proposal = _owned_draft(
+        connection, principal, proposal_id, base_version_number=base_version_number
+    )
+    current = get_version_by_id(connection, principal, proposal.current_version_id)
+    problems = submission_problems(proposal.research_type, current.content)
+    if problems:
+        raise ProposalRuleError(
+            "invalid",
+            "proposal_incomplete",
+            "Complete the proposal before submitting it.",
+            details={"field_errors": problems},
+        )
+    department = get_department(connection, proposal.department_id)
+    if department is None or department.status != "active":
+        raise ProposalRuleError(
+            "conflict",
+            "department_unavailable",
+            "The proposal's department is not accepting submissions.",
+        )
+    connection.execute(
+        update(research_proposals)
+        .where(research_proposals.c.id == proposal.id)
+        .values(
+            status="submitted",
+            submitted_at=now,
+            submitted_by=principal.user_id,
+            submitted_version_id=current.id,
+            updated_at=now,
+        )
+    )
+    _audit(
+        connection,
+        principal,
+        action="proposal.submitted",
+        proposal_id=proposal.id,
+        now=now,
+        details={"version_number": current.version_number, "version_id": str(current.id)},
+    )
+    append_outbox_event(
+        connection,
+        proposal_submitted(
+            proposal_id=proposal.id,
+            version_id=current.id,
+            version_number=current.version_number,
+            department_id=proposal.department_id,
+            research_type=proposal.research_type,
+            owner_user_id=proposal.owner_user_id,
+            actor_user_id=principal.user_id,
+            submitted_at=now,
+            correlation_id=_correlation_id(),
+        ),
+        now=now,
+    )
 
 
 def list_proposals(
     connection: Connection, principal: Principal, *, offset: int, limit: int
 ) -> tuple[list[Proposal], int]:
-    department_id = drafting_department(principal)
-    if department_id is None:
+    """The owner's proposals, or the coordinator's queue of submitted proposals."""
+    drafting = drafting_department(principal)
+    reviewing = reviewing_department(principal)
+    if drafting is not None:
+        conditions = (
+            research_proposals.c.owner_user_id == principal.user_id,
+            research_proposals.c.department_id == drafting,
+        )
+        order = (research_proposals.c.updated_at.desc(), research_proposals.c.id)
+    elif reviewing is not None:
+        # Filtering here, not after retrieval, keeps drafts out of results and counts.
+        conditions = (
+            research_proposals.c.department_id == reviewing,
+            research_proposals.c.status == "submitted",
+        )
+        order = (research_proposals.c.submitted_at, research_proposals.c.id)
+    else:
         return [], 0
-    conditions = (
-        research_proposals.c.owner_user_id == principal.user_id,
-        research_proposals.c.department_id == department_id,
-    )
     rows = connection.execute(
-        select(research_proposals)
-        .where(*conditions)
-        .order_by(research_proposals.c.updated_at.desc(), research_proposals.c.id)
-        .offset(offset)
-        .limit(limit)
+        select(research_proposals).where(*conditions).order_by(*order).offset(offset).limit(limit)
     ).mappings()
     total = connection.execute(
         select(func.count()).select_from(research_proposals).where(*conditions)
@@ -301,12 +463,14 @@ def list_proposals(
     return [_proposal(row) for row in rows], total
 
 
-def list_versions(connection: Connection, proposal: Proposal) -> Sequence[ProposalVersion]:
-    rows = connection.execute(
-        select(proposal_versions)
-        .where(proposal_versions.c.proposal_id == proposal.id)
-        .order_by(proposal_versions.c.version_number)
-    ).mappings()
+def list_versions(
+    connection: Connection, principal: Principal, proposal: Proposal
+) -> Sequence[ProposalVersion]:
+    """The revisions the principal may read: all for the owner, the submitted one otherwise."""
+    statement = select(proposal_versions).where(proposal_versions.c.proposal_id == proposal.id)
+    if audience(principal, proposal) != "owner":
+        statement = statement.where(proposal_versions.c.id == proposal.submitted_version_id)
+    rows = connection.execute(statement.order_by(proposal_versions.c.version_number)).mappings()
     return [_version(row) for row in rows]
 
 
@@ -321,5 +485,19 @@ def get_version_by_id(
     if row is None:
         raise _not_found()
     version = _version(row)
-    get_proposal(connection, principal, version.proposal_id)
+    proposal = get_proposal(connection, principal, version.proposal_id)
+    if audience(principal, proposal) != "owner" and version.id != proposal.submitted_version_id:
+        raise _not_found()
     return version
+
+
+def versions_by_id(
+    connection: Connection, version_ids: Sequence[UUID]
+) -> dict[UUID, ProposalVersion]:
+    """Load revisions the caller has already established visibility for."""
+    if not version_ids:
+        return {}
+    rows = connection.execute(
+        select(proposal_versions).where(proposal_versions.c.id.in_(version_ids))
+    ).mappings()
+    return {row["id"]: _version(row) for row in rows}

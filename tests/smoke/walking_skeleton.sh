@@ -102,6 +102,26 @@ curl --fail --silent --show-error --cookie "${cookie_jar}" \
   "${frontend_api}/proposals/${proposal_id}/versions" | grep --quiet '"current_version_number":2'
 curl --fail --silent --show-error --cookie "${cookie_jar}" \
   "${frontend_api}/proposal-versions/${first_revision_id}" | grep --quiet '"title":"Smoke draft"'
+
+# An incomplete draft cannot be submitted; the complete current revision can, exactly once.
+submit_url="${frontend_api}/proposals/${proposal_id}/submit"
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+  --header 'Content-Type: application/json' --header "X-CSRF-Token: ${researcher_csrf}" \
+  --data '{"base_version_number":2}' "${submit_url}")" = "422"
+curl --fail --silent --show-error --cookie "${cookie_jar}" \
+  --header 'Content-Type: application/json' --header "X-CSRF-Token: ${researcher_csrf}" \
+  --data '{"base_version_number":2,"title":"Smoke draft, revised","abstract":"Smoke abstract.","keywords":["smoke"],"methodology_summary":"Smoke method."}' \
+  "${frontend_api}/proposals/${proposal_id}/versions" | grep --quiet '"current_version_number":3'
+curl --fail --silent --show-error --cookie "${cookie_jar}" \
+  --header 'Content-Type: application/json' --header "X-CSRF-Token: ${researcher_csrf}" \
+  --data '{"base_version_number":3}' "${submit_url}" | grep --quiet '"status":"submitted"'
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+  --header 'Content-Type: application/json' --header "X-CSRF-Token: ${researcher_csrf}" \
+  --data '{"base_version_number":3}' "${submit_url}")" = "409"
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+  --header 'Content-Type: application/json' --header "X-CSRF-Token: ${researcher_csrf}" \
+  --data '{"base_version_number":3,"title":"Changed after submission","keywords":["smoke"]}' \
+  "${frontend_api}/proposals/${proposal_id}/versions")" = "409"
 rm -f "${cookie_jar}"
 curl --fail --silent --show-error --cookie-jar "${cookie_jar}" \
   --header 'Content-Type: application/json' \
@@ -109,6 +129,18 @@ curl --fail --silent --show-error --cookie-jar "${cookie_jar}" \
   "${frontend_api}/auth/sign-in" >/dev/null
 test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
   "${frontend_api}/proposals/${proposal_id}")" = "404"
+rm -f "${cookie_jar}"
+
+# The department coordinator sees exactly the submitted proposal in their queue.
+curl --fail --silent --show-error --cookie-jar "${cookie_jar}" \
+  --header 'Content-Type: application/json' \
+  --data '{"email":"coordinator@researchmap.test","password":"researchmap-demo-only"}' \
+  "${frontend_api}/auth/sign-in" >/dev/null
+queue="$(curl --fail --silent --show-error --cookie "${cookie_jar}" "${frontend_api}/proposals")"
+grep --quiet "\"id\":\"${proposal_id}\"" <<<"${queue}"
+grep --quiet '"total":1' <<<"${queue}"
+curl --fail --silent --show-error --cookie "${cookie_jar}" \
+  "${frontend_api}/proposals/${proposal_id}" | grep --quiet '"status":"submitted"'
 rm -f "${cookie_jar}"
 
 curl --fail --silent --show-error http://localhost:${FRONTEND_PORT:-3000}/ \

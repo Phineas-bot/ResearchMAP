@@ -15,6 +15,9 @@ import {
   NewProposalPage,
 } from "../features/proposals/ProposalEditorPages";
 import { ProposalListPage } from "../features/proposals/ProposalListPage";
+import { SubmitProposalPage } from "../features/proposals/SubmitProposalPage";
+import { ReviewProposalPage } from "../features/reviews/ReviewProposalPage";
+import { ReviewQueuePage } from "../features/reviews/ReviewQueuePage";
 import { Brand } from "../ui/Brand";
 import { PageHeader } from "../ui/PageHeader";
 import { EmptyState, ProblemNotice } from "../ui/States";
@@ -55,11 +58,23 @@ function AuthenticatedApp({ me }: { me: Me }) {
           element={<EditProposalPage me={me} />}
         />
         <Route
+          path="proposals/:proposalId/submit"
+          element={<SubmitProposalPage me={me} />}
+        />
+        <Route path="review-queue" element={<ReviewQueuePage me={me} />} />
+        <Route
+          path="review-queue/:proposalId"
+          element={<ReviewProposalPage />}
+        />
+        <Route
           path="proposals/:proposalId/revisions/:revisionId"
           element={<RevisionPage />}
         />
         {NAVIGATION.filter(
-          (item) => !["/", "/admin/users", "/proposals"].includes(item.to),
+          (item) =>
+            !["/", "/admin/users", "/proposals", "/review-queue"].includes(
+              item.to,
+            ),
         ).map((item) => (
           <Route
             key={item.to}

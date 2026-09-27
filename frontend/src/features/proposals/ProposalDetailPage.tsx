@@ -40,12 +40,29 @@ export function ProposalDetailPage() {
         meta={<ProposalMeta proposal={data} />}
         actions={
           data.status === "draft" ? (
-            <Button asChild variant="primary">
-              <Link to={`/proposals/${data.id}/edit`}>Edit draft</Link>
-            </Button>
+            <>
+              <Button asChild variant="secondary">
+                <Link to={`/proposals/${data.id}/submit`}>
+                  Submit for review
+                </Link>
+              </Button>
+              <Button asChild variant="primary">
+                <Link to={`/proposals/${data.id}/edit`}>Edit draft</Link>
+              </Button>
+            </>
           ) : null
         }
       />
+      {data.status === "submitted" && data.submitted_at ? (
+        <Notice tone="info" title="Submitted for review.">
+          <Rev
+            n={data.submitted_version_number ?? data.current_version_number}
+          />{" "}
+          was submitted on <ExactTime value={data.submitted_at} />. Your
+          department coordinator reviews it next. Submitted revisions can't be
+          edited or withdrawn.
+        </Notice>
+      ) : null}
       <div className="split">
         <div className="split__main">
           <Tabs

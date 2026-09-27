@@ -21,8 +21,8 @@ export const NAVIGATION: readonly NavigationItem[] = [
   },
   { to: "/reviews", label: "Reviews", capability: "workspace.review" },
   {
-    to: "/department",
-    label: "Department",
+    to: "/review-queue",
+    label: "Review queue",
     capability: "workspace.department",
   },
   { to: "/faculty", label: "Faculty", capability: "workspace.faculty" },

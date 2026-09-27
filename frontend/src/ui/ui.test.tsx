@@ -20,7 +20,7 @@ import { RevisionTrail } from "./RevisionTrail";
 import { SegmentedControl } from "./SegmentedControl";
 import { EmptyState, Notice, ProblemNotice, Skeleton } from "./States";
 import { Tabs } from "./Tabs";
-import { formatExact, formatWhen, greeting } from "./time";
+import { formatExact, formatWaiting, formatWhen, greeting } from "./time";
 import { Rev } from "./When";
 
 afterEach(() => {
@@ -72,6 +72,12 @@ describe("times", () => {
     expect(formatWhen("2026-09-11T12:00:00Z", now)).toMatch(/^11 Sept?$/);
     expect(formatWhen("2025-05-12T12:00:00Z", now)).toBe("12 May 2025");
     expect(formatExact("2025-05-12T12:00:00Z")).toMatch(/12 May 2025/);
+  });
+
+  it("counts whole days waiting in a queue", () => {
+    expect(formatWaiting(ago(3 * 3_600_000), now)).toBe("Today");
+    expect(formatWaiting(ago(30 * 3_600_000), now)).toBe("1 day");
+    expect(formatWaiting(ago(4 * 86_400_000 + 60_000), now)).toBe("4 days");
   });
 
   it("greets by the time of day", () => {

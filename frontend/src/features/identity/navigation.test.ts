@@ -18,7 +18,7 @@ describe("role-aware navigation", () => {
     ]);
     expect(labels(["workspace.department", "users.read_scoped"])).toEqual([
       "Dashboard",
-      "Department",
+      "Review queue",
     ]);
   });
 

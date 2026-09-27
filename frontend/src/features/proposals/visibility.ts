@@ -16,11 +16,11 @@ export function visibilityOf(status: string): Visibility {
   switch (status.toLowerCase()) {
     case "submitted":
     case "under_review":
+      // Reviewer access arrives with RM-025; until then only the coordinator reads it.
       return {
         icon: "eye",
-        short: "You, your coordinator and assigned reviewers",
-        sentence:
-          "You, your department coordinator and assigned reviewers can see it",
+        short: "You and your coordinator",
+        sentence: "You and your department coordinator can see it",
       };
     case "revision_requested":
       return {

@@ -33,6 +33,9 @@ const summary: ProposalSummary = {
   research_type: "MASTERS_THESIS",
   status: "draft",
   department: { id: "cs", code: "CS", name: "Computer Science" },
+  owner: { id: "u1", display_name: "Rui Researcher" },
+  submitted_at: null,
+  submitted_version_number: null,
   current_version_number: 2,
   created_at: revision.created_at,
   updated_at: "2026-09-21T10:00:00Z",
@@ -267,6 +270,68 @@ describe("accessibility of the restyled screens", () => {
       key: "Enter",
     });
     await screen.findByRole("menu");
+    expect(await seriousViolations()).toEqual([]);
+  });
+  it("review-and-submit page, before and after a failed submit", async () => {
+    const incomplete: ProposalDetail = {
+      ...detail,
+      current_revision: { ...detail.current_revision, abstract: "" },
+    };
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals/p1": () => json(200, incomplete),
+    });
+    renderAt("/proposals/p1/submit");
+
+    await screen.findByRole("heading", { name: "What will be sent" });
+    expect(await seriousViolations()).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: /Submit revision/ }));
+    await screen.findByRole("alert");
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("review queue and a submitted proposal, as a coordinator sees them", async () => {
+    const coordinatorRole: RoleAssignment = role(
+      "department_coordinator",
+      "Department Coordinator",
+      "a-coordinate",
+    );
+    const submittedAt = "2026-09-22T09:30:00Z";
+    mockApi({
+      "GET /api/v1/me": () =>
+        json(
+          200,
+          me({
+            active_role: coordinatorRole,
+            roles: [coordinatorRole],
+            capabilities: ["workspace.department", "users.read_scoped"],
+          }),
+        ),
+      "GET /api/v1/proposals": () =>
+        page([
+          {
+            ...summary,
+            status: "submitted",
+            submitted_at: submittedAt,
+            submitted_version_number: 2,
+          },
+        ]),
+      "GET /api/v1/proposals/p1": () =>
+        json(200, {
+          ...detail,
+          status: "submitted",
+          submitted_at: submittedAt,
+          submitted_version_number: 2,
+        }),
+    });
+    renderAt("/review-queue");
+    await screen.findByRole("link", { name: summary.title });
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/review-queue/p1");
+    await screen.findByText("Submitted revision, read-only.");
     expect(await seriousViolations()).toEqual([]);
   });
 });

@@ -115,7 +115,7 @@ These images are the approved Ledger mockups, rendered from the design canvas. T
 | Proposal list: empty, loading, error | [empty](screens/desktop-proposal-list-empty.png), [loading](screens/desktop-proposal-list-loading.png), [error](screens/desktop-proposal-list-error.png) | | Yes |
 | Proposal editor, for a proposal returned for revision | [desktop-proposal-editor](screens/desktop-proposal-editor.png) | [phone-proposal-editor](screens/phone-proposal-editor.png) | Drafts only |
 | Proposal editor with validation errors | [desktop-proposal-editor-errors](screens/desktop-proposal-editor-errors.png) | | Yes |
-| Coordinator review queue | [desktop-review-queue](screens/desktop-review-queue.png) | | No: RM-021 (#17) |
+| Coordinator review queue | [desktop-review-queue](screens/desktop-review-queue.png) | | Partly (RM-021): the list, the filter and a read-only page per proposal |
 | Discover | [desktop-discover](screens/desktop-discover.png) | | No: RM-050 (#29), RM-052 (#31) |
 | Collaboration requests | [desktop-collaboration](screens/desktop-collaboration.png) | | No: RM-061 (#33) |
 
@@ -126,6 +126,7 @@ Shown in the images but not built yet:
 - **Proposal workflow:** statuses beyond Draft, coordinator feedback, the progress tracker, "Resubmit", changes since the reviewed revision and collapsed unchanged fields come with submission and review (RM-021, #17; RM-023, #19).
 - **Evidence:** the related-work check in the editor comes with RM-022 (#18). The editor's Edit, History and Evidence tabs are built today as a detail page (Current revision and Full history tabs) with a separate edit page.
 - **Keywords:** the images show keyword chips; the built form uses one comma-separated field.
+- **Review queue:** the reviewer and related-work columns, the preview panel beside the list, the summary pills and the other tabs come with reviewer assignment (RM-025), related-work evidence (RM-022) and decisions (RM-023). Each queued proposal opens on its own read-only page instead of the preview panel.
 - **Sign-in:** the Help link and the footer links (accessibility statement, privacy notice, service status) wait for those pages to exist.
 
 ## Components
@@ -146,6 +147,8 @@ Shown in the images but not built yet:
 | `AdvisoryPanel` | `ui/AdvisoryPanel.tsx` | Rule 5, for every automated finding. |
 | `RevisionTrail` | `ui/RevisionTrail.tsx` | Saved revisions, newest first, with visibility and links; can show unsaved edits. |
 | `PageHeader` | `ui/PageHeader.tsx` | Breadcrumb, title, description, status line and actions. |
+| Checklist | `.checklist` in `ui.css` | Recorded or required items, each with a check or missing mark and a word saying which, for example the completeness check before submitting. |
+| List toolbar | `.list-toolbar` and `.search-input` in `ui.css` | A filter or count on the left and a labelled search box on the right, above a row list. |
 | `Disclosure` | `ui/Disclosure.tsx` | Supporting information that is open on wide screens and collapsed on phones. |
 | `RoleSwitcher` | `features/identity/RoleSwitcher.tsx` | Active role, as a native select so phones get the platform picker. |
 | `Brand` | `ui/Brand.tsx` | Institution slot and product name. |
