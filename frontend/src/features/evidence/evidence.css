@@ -1,0 +1,235 @@
+/* Related-work evidence (RM-022). Colours come only from design/tokens.css. */
+
+.check-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.advisory__lead {
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+}
+
+.evidence-report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.match-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* An inferred match: dashed, like all advisory evidence (design rule 5). */
+.match-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px dashed var(--color-advisory-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.match-card__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.match-card__rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--color-advisory-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-advisory-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.match-card__title {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.match-card__link {
+  color: var(--color-accent);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+
+.match-card__meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.match-card__source {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+.evidence {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  align-items: baseline;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.evidence dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.evidence dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5) var(--space-3);
+  margin: 0;
+  min-width: 0;
+}
+
+.evidence .chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence .chip {
+  min-height: 24px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.match-card__excerpt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-sunken);
+}
+
+.match-card__excerpt-label {
+  color: var(--color-text-muted);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+}
+
+.match-card__excerpt p {
+  color: var(--color-text-body);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+/* "About this check" is a solid panel that collapses on phones. */
+.about-check .disclosure__summary {
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid transparent;
+}
+
+.about-check[open] .disclosure__summary {
+  border-bottom-color: var(--color-hairline);
+}
+
+.about-check__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) 0;
+}
+
+.about-check__note {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+}
+
+.about-check .disclosure__body {
+  padding: var(--space-4);
+}
+
+.evidence-guide ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.evidence-guide strong {
+  font-weight: var(--weight-semibold);
+}
+
+.earlier-runs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.earlier-run {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.earlier-run + .earlier-run {
+  border-top: 1px solid var(--color-hairline);
+}
+
+.earlier-run .muted {
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 640px) {
+  .match-card__head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .match-card__source {
+    grid-column: 2;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-2);
+    text-align: left;
+  }
+
+  .evidence {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .evidence dd + dt {
+    margin-top: var(--space-2);
+  }
+}
+
+.evidence-guide p {
+  font-size: var(--text-xs);
+}

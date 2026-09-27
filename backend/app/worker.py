@@ -8,6 +8,8 @@ from uuid import uuid4
 
 from sqlalchemy import Engine
 
+from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
+from app.research_knowledge.jobs import knowledge_job_handlers, knowledge_outbox_handlers
 from app.system.database import create_database_engine
 from app.system.diagnostics import job_handlers, outbox_handlers
 from app.system.observability import configure_json_logging
@@ -32,10 +34,11 @@ def process_available_work(
     *,
     worker_id: str,
     lease_seconds: float,
+    embedders: EmbedderProvider,
 ) -> int:
     """Relay committed outbox events, then run eligible jobs from PostgreSQL."""
-    processed = relay_outbox(engine, outbox_handlers())
-    handlers = job_handlers(storage)
+    processed = relay_outbox(engine, outbox_handlers() | knowledge_outbox_handlers())
+    handlers = job_handlers(storage) | knowledge_job_handlers(embedders)
     for _ in range(MAX_JOBS_PER_CYCLE):
         if not running:
             break
@@ -57,6 +60,10 @@ def main() -> None:
     engine = create_database_engine(settings.database_url)
     storage = LocalObjectStorage(Path(settings.document_storage_path))
     worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid4().hex[:8]}"
+    # The model loads on the first related-work check, not at startup, so the
+    # worker reports healthy while it is still reading the weights.
+    model_dir = Path(settings.overlap_model_dir)
+    embedders = EmbedderProvider(lambda: SentenceTransformerEmbedder(model_dir))
 
     logger.info("ResearchMAP worker started", extra={"worker_id": worker_id})
     next_heartbeat = 0.0
@@ -80,6 +87,7 @@ def main() -> None:
                 storage,
                 worker_id=worker_id,
                 lease_seconds=settings.job_lease_seconds,
+                embedders=embedders,
             )
         except Exception as error:
             logger.warning(

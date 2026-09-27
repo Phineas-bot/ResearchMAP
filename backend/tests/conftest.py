@@ -13,11 +13,14 @@ from sqlalchemy import Engine, select, text
 from app.identity.cli import seed_demo
 from app.identity.public import utc_now
 from app.identity.tables import users
+from app.intelligence.embeddings import HashingEmbedder
 from app.main import create_app
 from app.system.database import create_database_engine
 from app.system.readiness import ReadinessService
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
+# Tests never load the real model: this deterministic stand-in embeds instead.
+TEST_EMBEDDER = HashingEmbedder()
 
 
 @pytest.fixture(scope="session")
@@ -47,7 +50,9 @@ def database(postgres_engine: Engine) -> Engine:
         # Roles are reference data seeded by migration and are kept.
         connection.execute(
             text(
-                "TRUNCATE proposal_versions, research_proposals, background_jobs, "
+                "TRUNCATE proposal_overlap_matches, proposal_overlap_analyses, "
+                "proposal_text_embeddings, knowledge_index_versions, "
+                "proposal_versions, research_proposals, background_jobs, "
                 "outbox_events, stored_objects, audit_records, auth_sessions, "
                 "researcher_profiles, user_roles, users, academic_periods, "
                 "departments, faculties"
@@ -76,7 +81,11 @@ def app_factory(database: Engine) -> Iterator[AppFactory]:
 
     def make() -> TestClient:
         client = TestClient(
-            create_app(readiness_service=ReadinessService(checkers=[]), database_engine=database)
+            create_app(
+                readiness_service=ReadinessService(checkers=[]),
+                database_engine=database,
+                overlap_model=TEST_EMBEDDER.spec,
+            )
         )
         clients.append(client)
         return client

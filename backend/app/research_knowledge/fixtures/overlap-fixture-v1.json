@@ -1,0 +1,198 @@
+{
+  "name": "overlap-fixture-v1",
+  "description": "Synthetic proposals for checking that related-work ranking puts related proposals first. Proposals in the same group are related; every other pair is not.",
+  "provenance": "Written by hand for ResearchMAP on 2026-09-27. No real student, staff or institutional data.",
+  "labelling": "A pair is related when the proposals study the same problem or reuse the same core method in a similar setting. Shared generic words alone do not make a pair related.",
+  "limitations": "English only, 21 short proposals, one labeller. Good for catching regressions, not for setting thresholds or claiming accuracy on institutional data.",
+  "proposals": [
+    {
+      "id": "fl-clinics",
+      "group": "federated-health",
+      "research_type": "MASTERS_THESIS",
+      "title": "Federated learning for rural clinic records",
+      "abstract": "Rural clinics keep patient records on separate systems and cannot share them. This project trains a shared prediction model across clinics without moving any records, and compares it with a model trained on pooled data.",
+      "keywords": ["federated learning", "health records", "privacy"],
+      "methodology_summary": "Simulate five clinics with partitioned synthetic records, train with federated averaging, and compare accuracy and communication cost with a centrally trained baseline."
+    },
+    {
+      "id": "fl-hospitals",
+      "group": "federated-health",
+      "research_type": "MASTERS_THESIS",
+      "title": "Privacy-preserving analytics for district hospital data",
+      "abstract": "District hospitals are not allowed to pool patient data under current consent rules. We study decentralised model training that keeps each hospital's records on site while still predicting readmissions.",
+      "keywords": ["distributed training", "patient data", "readmission"],
+      "methodology_summary": "Partition a public readmission dataset across hospitals, train local models and aggregate their updates, then measure accuracy against training on the merged dataset."
+    },
+    {
+      "id": "fl-maternal",
+      "group": "federated-health",
+      "research_type": "BSC_PROJECT",
+      "title": "Collaborative risk prediction for maternal health without sharing records",
+      "abstract": "Health centres each hold too few maternal health records to train a reliable risk model on their own. This project lets centres learn one model together while every record stays in the centre that collected it.",
+      "keywords": ["maternal health", "federated learning"],
+      "methodology_summary": "Build a small federated training prototype for three simulated centres and compare risk predictions with models trained separately at each centre."
+    },
+    {
+      "id": "energy-sensors",
+      "group": "campus-energy",
+      "research_type": "MASTERS_THESIS",
+      "title": "Low-cost sensor networks for campus energy demand",
+      "abstract": "Campus buildings use most of the university's electricity, but metering is monthly and building-wide. This project installs low-cost sensors to measure demand per room and hour.",
+      "keywords": ["energy demand", "sensor networks", "building analytics"],
+      "methodology_summary": "Deploy forty wireless sensor nodes in three teaching buildings for six weeks and compare room-level readings with the main meters."
+    },
+    {
+      "id": "energy-forecast",
+      "group": "campus-energy",
+      "research_type": "BSC_PROJECT",
+      "title": "Forecasting electricity use in university buildings",
+      "abstract": "Facilities staff cannot plan for peaks in electricity consumption because they only see monthly bills. We forecast hourly building consumption from meter readings, timetables and weather.",
+      "keywords": ["electricity", "forecasting", "smart meters"],
+      "methodology_summary": "Train gradient-boosted regression on a year of hourly smart meter readings with timetable and weather features, and evaluate on the following month."
+    },
+    {
+      "id": "energy-lighting",
+      "group": "campus-energy",
+      "research_type": "BSC_PROJECT",
+      "title": "Occupancy-aware lighting control for lecture halls",
+      "abstract": "Lecture halls stay lit when they are empty, which wastes energy. This project detects occupancy with cheap sensors and switches lighting automatically to reduce building electricity use.",
+      "keywords": ["occupancy sensing", "energy saving", "IoT"],
+      "methodology_summary": "Install occupancy sensors and relay controllers in two halls, run them for a month, and compare energy use with two similar halls left unchanged."
+    },
+    {
+      "id": "crop-cassava",
+      "group": "crop-disease",
+      "research_type": "MASTERS_THESIS",
+      "title": "Detecting cassava leaf disease from smartphone photos",
+      "abstract": "Farmers lose cassava harvests to diseases that extension officers identify too late. This project classifies leaf diseases from photos taken with an ordinary phone in the field.",
+      "keywords": ["plant disease", "image classification", "cassava"],
+      "methodology_summary": "Fine-tune a compact convolutional network on labelled cassava leaf images and test it on photos taken on local farms under natural light."
+    },
+    {
+      "id": "crop-maize",
+      "group": "crop-disease",
+      "research_type": "BSC_PROJECT",
+      "title": "An offline app for diagnosing maize crop diseases",
+      "abstract": "Maize growers in areas without mobile data need help recognising crop diseases early. We build an app that recognises common maize leaf diseases from a camera image without an internet connection.",
+      "keywords": ["maize", "offline app", "computer vision"],
+      "methodology_summary": "Train an image classifier on public maize leaf datasets, compress it to run on low-end phones, and measure accuracy and speed on the device."
+    },
+    {
+      "id": "crop-drone",
+      "group": "crop-disease",
+      "research_type": "FACULTY_RESEARCH",
+      "title": "Aerial imaging to map disease spread in plantain fields",
+      "abstract": "Plant diseases spread through plantain fields faster than walking surveys can track. This study maps infected plants from drone images so farmers can remove them early.",
+      "keywords": ["drone imaging", "plant disease", "precision agriculture"],
+      "methodology_summary": "Fly scheduled drone surveys over test plots, label infected plants with agronomists, and train a detector that marks likely infections on the field map."
+    },
+    {
+      "id": "fraud-mobile-money",
+      "group": "payment-fraud",
+      "research_type": "MASTERS_THESIS",
+      "title": "Detecting fraud in mobile money transactions",
+      "abstract": "Mobile money operators lose money to fraudulent transfers that rule-based filters miss. This project detects suspicious transactions from account behaviour in near real time.",
+      "keywords": ["mobile money", "fraud detection", "anomaly detection"],
+      "methodology_summary": "Engineer behavioural features from a synthetic transaction log, compare isolation forests with gradient boosting, and measure precision at a fixed alert rate."
+    },
+    {
+      "id": "fraud-sim-swap",
+      "group": "payment-fraud",
+      "research_type": "BSC_PROJECT",
+      "title": "Spotting SIM-swap attacks on mobile wallet accounts",
+      "abstract": "Criminals take over mobile wallets by swapping the owner's SIM card and then emptying the account. We flag risky transfers that follow a recent SIM change.",
+      "keywords": ["SIM swap", "mobile wallets", "security"],
+      "methodology_summary": "Combine SIM change events with transfer histories in a simulated dataset and evaluate simple scoring rules against a supervised classifier."
+    },
+    {
+      "id": "fraud-microfinance",
+      "group": "payment-fraud",
+      "research_type": "MASTERS_THESIS",
+      "title": "Explainable detection of suspicious loan repayments in microfinance",
+      "abstract": "Microfinance institutions need to find fraudulent repayment patterns and explain each alert to auditors. This project builds a detector for suspicious payments whose decisions can be explained.",
+      "keywords": ["microfinance", "fraud", "explainability"],
+      "methodology_summary": "Train tree-based models on anonymised repayment records, explain each alert with feature attributions, and have auditors rate the explanations."
+    },
+    {
+      "id": "mt-languages",
+      "group": "low-resource-translation",
+      "research_type": "MASTERS_THESIS",
+      "title": "Machine translation between English and Ghomala'",
+      "abstract": "Ghomala' has almost no parallel text, so general translation tools do not support it. This project builds a small English to Ghomala' translation model from limited data.",
+      "keywords": ["machine translation", "low-resource languages"],
+      "methodology_summary": "Collect a few thousand aligned sentence pairs with native speakers, fine-tune a multilingual translation model, and score it with automatic metrics and speaker ratings."
+    },
+    {
+      "id": "mt-speech",
+      "group": "low-resource-translation",
+      "research_type": "FACULTY_RESEARCH",
+      "title": "Speech recognition for under-resourced Cameroonian languages",
+      "abstract": "Voice services ignore most local languages because little transcribed speech exists. This research builds speech recognition for two languages with only a few hours of recordings.",
+      "keywords": ["speech recognition", "low-resource languages", "transfer learning"],
+      "methodology_summary": "Record and transcribe speech with community volunteers, adapt a pretrained multilingual speech model, and report word error rates."
+    },
+    {
+      "id": "mt-dictionary",
+      "group": "low-resource-translation",
+      "research_type": "BSC_PROJECT",
+      "title": "A crowdsourced bilingual dictionary app for a minority language",
+      "abstract": "Speakers of minority languages lack digital dictionaries, which also limits future translation tools. We build an app where speakers contribute and validate word translations.",
+      "keywords": ["language resources", "crowdsourcing", "dictionary"],
+      "methodology_summary": "Develop a mobile app with contribution and review workflows, run a pilot with thirty speakers, and measure how many entries reach agreement."
+    },
+    {
+      "id": "timetable-exams",
+      "group": "timetabling",
+      "research_type": "BSC_PROJECT",
+      "title": "Timetable optimisation with constraint programming",
+      "abstract": "Building the exam timetable by hand takes staff weeks and still produces clashes. This project generates a clash-free exam timetable with a constraint solver.",
+      "keywords": ["timetabling", "constraint programming"],
+      "methodology_summary": "Model rooms, students and invigilators as constraints, solve with an open-source constraint solver, and compare with last year's manual timetable."
+    },
+    {
+      "id": "timetable-courses",
+      "group": "timetabling",
+      "research_type": "MASTERS_THESIS",
+      "title": "Automatic course scheduling with genetic algorithms",
+      "abstract": "Weekly course schedules must respect lecturer availability, room sizes and student groups. We search for good schedules with a genetic algorithm and compare them with the current schedule.",
+      "keywords": ["scheduling", "genetic algorithms", "optimisation"],
+      "methodology_summary": "Encode schedules as chromosomes, penalise hard and soft constraint violations, and benchmark against the published schedule on two semesters of data."
+    },
+    {
+      "id": "timetable-transport",
+      "group": "timetabling",
+      "research_type": "BSC_PROJECT",
+      "title": "Scheduling campus shuttle buses around class times",
+      "abstract": "Campus shuttles run on a fixed timetable that ignores when classes start and end. This project plans shuttle departures from the course timetable to cut waiting times.",
+      "keywords": ["transport scheduling", "optimisation"],
+      "methodology_summary": "Formulate shuttle departures as an integer programme driven by class start and end times, solve it, and simulate student waiting times."
+    },
+    {
+      "id": "other-land-registry",
+      "group": "unrelated-1",
+      "research_type": "MASTERS_THESIS",
+      "title": "A tamper-evident land registry using distributed ledgers",
+      "abstract": "Land ownership records are often disputed because paper registers can be altered. This project prototypes a registry whose changes are recorded on a distributed ledger.",
+      "keywords": ["blockchain", "land registry"],
+      "methodology_summary": "Design a permissioned ledger prototype, load sample parcels, and test how tampering attempts are detected."
+    },
+    {
+      "id": "other-library",
+      "group": "unrelated-2",
+      "research_type": "BSC_PROJECT",
+      "title": "Book recommendations for the university library",
+      "abstract": "Students struggle to find relevant books in the library catalogue. We recommend books from anonymised borrowing histories and course reading lists.",
+      "keywords": ["recommender systems", "libraries"],
+      "methodology_summary": "Compare collaborative filtering with content-based recommendations on anonymised loan records and evaluate with held-out loans."
+    },
+    {
+      "id": "other-accessibility",
+      "group": "unrelated-3",
+      "research_type": "BSC_PROJECT",
+      "title": "Accessible bus timetables for visually impaired travellers",
+      "abstract": "Printed bus timetables cannot be read by visually impaired travellers. This project builds a screen-reader friendly timetable service with spoken arrival information.",
+      "keywords": ["accessibility", "public transport"],
+      "methodology_summary": "Design the service with visually impaired users, test it with screen readers, and measure task completion in usability sessions."
+    }
+  ]
+}

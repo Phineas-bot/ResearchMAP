@@ -1,0 +1,260 @@
+"""Read-only proposal access for other modules.
+
+Other modules never query proposal tables. They ask this interface which proposal
+revisions a person may reach, and read text only for revisions it has returned.
+Every rule here comes from ``proposals.audience``; nothing widens it.
+
+Related-work checks belong to a scope, and the scope fixes what they may compare:
+
+- ``owner``: one researcher's proposals in one department. It compares with the
+  current revision of each of the owner's other proposals there.
+- ``department``: one department's submitted proposals, for its coordinators. It
+  compares with the submitted revision of each other submitted proposal there.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from sqlalchemy import Connection, select
+
+from app.identity.public import Principal, display_names
+from app.research_lifecycle.proposals import Proposal, audience, proposals_by_id
+from app.research_lifecycle.tables import proposal_versions, research_proposals
+
+ScopeKind = Literal["owner", "department"]
+
+
+@dataclass(frozen=True, slots=True)
+class CheckScope:
+    kind: ScopeKind
+    department_id: UUID
+    owner_user_id: UUID | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ProposalAccess:
+    """How a principal reaches a proposal when working with related-work checks."""
+
+    proposal_id: UUID
+    scope: CheckScope
+    # The revision this reader works from: the owner's current revision, or the
+    # submitted revision for a coordinator.
+    reference_version_id: UUID
+    reference_version_number: int
+
+
+@dataclass(frozen=True, slots=True)
+class RevisionAccess:
+    proposal: ProposalAccess
+    version_id: UUID
+    version_number: int
+
+
+@dataclass(frozen=True, slots=True)
+class RevisionText:
+    version_id: UUID
+    proposal_id: UUID
+    version_number: int
+    research_type: str
+    department_id: UUID
+    title: str
+    abstract: str
+    keywords: tuple[str, ...]
+    methodology_summary: str
+    saved_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class RevisionReference:
+    """What a reader may see about a revision they are allowed to open."""
+
+    version_id: UUID
+    proposal_id: UUID
+    version_number: int
+    title: str
+    abstract: str
+    research_type: str
+    status: str
+    saved_at: datetime
+    submitted_at: datetime | None
+    # The researcher's name for a coordinator; None when the reader is the researcher.
+    researcher_name: str | None
+
+
+def _scope(principal: Principal, proposal: Proposal) -> CheckScope | None:
+    match audience(principal, proposal):
+        case "owner":
+            return CheckScope("owner", proposal.department_id, principal.user_id)
+        case "coordinator":
+            return CheckScope("department", proposal.department_id)
+        case None:
+            return None
+
+
+def _version_numbers(connection: Connection, version_ids: Sequence[UUID]) -> dict[UUID, int]:
+    if not version_ids:
+        return {}
+    rows = connection.execute(
+        select(proposal_versions.c.id, proposal_versions.c.version_number).where(
+            proposal_versions.c.id.in_(version_ids)
+        )
+    )
+    return {version_id: number for version_id, number in rows}
+
+
+def proposal_access(
+    connection: Connection, principal: Principal, proposal_ids: Sequence[UUID]
+) -> dict[UUID, ProposalAccess]:
+    """Access to each proposal the principal may open; the others are left out."""
+    visible: list[tuple[Proposal, CheckScope]] = []
+    for proposal in proposals_by_id(connection, proposal_ids).values():
+        scope = _scope(principal, proposal)
+        if scope is not None:
+            visible.append((proposal, scope))
+    submitted = _version_numbers(
+        connection,
+        [
+            proposal.submitted_version_id
+            for proposal, scope in visible
+            if scope.kind == "department" and proposal.submitted_version_id is not None
+        ],
+    )
+    access: dict[UUID, ProposalAccess] = {}
+    for proposal, scope in visible:
+        if scope.kind == "owner":
+            reference_id = proposal.current_version_id
+            reference_number = proposal.current_version_number
+        else:
+            assert proposal.submitted_version_id is not None
+            reference_id = proposal.submitted_version_id
+            reference_number = submitted[reference_id]
+        access[proposal.id] = ProposalAccess(proposal.id, scope, reference_id, reference_number)
+    return access
+
+
+def revision_access(
+    connection: Connection, principal: Principal, version_id: UUID
+) -> RevisionAccess | None:
+    """The principal's access to one revision, or None when they may not open it."""
+    row = connection.execute(
+        select(proposal_versions.c.proposal_id, proposal_versions.c.version_number).where(
+            proposal_versions.c.id == version_id
+        )
+    ).first()
+    if row is None:
+        return None
+    proposal_id, version_number = row
+    access = proposal_access(connection, principal, [proposal_id]).get(proposal_id)
+    if access is None:
+        return None
+    if access.scope.kind == "department" and version_id != access.reference_version_id:
+        return None
+    return RevisionAccess(access, version_id, version_number)
+
+
+def comparison_corpus(
+    connection: Connection, scope: CheckScope, *, exclude_proposal_id: UUID
+) -> list[UUID]:
+    """The revisions a check in this scope compares with: exactly what the scope can open."""
+    if scope.kind == "owner":
+        column = research_proposals.c.current_version_id
+        conditions = (
+            research_proposals.c.owner_user_id == scope.owner_user_id,
+            research_proposals.c.department_id == scope.department_id,
+        )
+    else:
+        column = research_proposals.c.submitted_version_id
+        conditions = (
+            research_proposals.c.department_id == scope.department_id,
+            research_proposals.c.status == "submitted",
+        )
+    rows = connection.execute(
+        select(column)
+        .where(*conditions, research_proposals.c.id != exclude_proposal_id)
+        .order_by(research_proposals.c.id)
+    ).scalars()
+    return [version_id for version_id in rows if version_id is not None]
+
+
+def revision_texts(connection: Connection, version_ids: Sequence[UUID]) -> dict[UUID, RevisionText]:
+    """Text of revisions the caller has already established access to."""
+    if not version_ids:
+        return {}
+    rows = connection.execute(
+        select(
+            proposal_versions,
+            research_proposals.c.research_type,
+            research_proposals.c.department_id,
+        )
+        .join(research_proposals, research_proposals.c.id == proposal_versions.c.proposal_id)
+        .where(proposal_versions.c.id.in_(version_ids))
+    ).mappings()
+    return {
+        row["id"]: RevisionText(
+            version_id=row["id"],
+            proposal_id=row["proposal_id"],
+            version_number=row["version_number"],
+            research_type=row["research_type"],
+            department_id=row["department_id"],
+            title=row["title"],
+            abstract=row["abstract"],
+            keywords=tuple(row["keywords"]),
+            methodology_summary=row["methodology_summary"],
+            saved_at=row["created_at"],
+        )
+        for row in rows
+    }
+
+
+def revision_references(
+    connection: Connection, principal: Principal, version_ids: Sequence[UUID]
+) -> dict[UUID, RevisionReference]:
+    """References for the revisions the principal may open; the others are left out."""
+    texts = revision_texts(connection, version_ids)
+    proposals = proposals_by_id(connection, list({text.proposal_id for text in texts.values()}))
+    visible: list[tuple[RevisionText, Proposal, bool]] = []
+    for text in texts.values():
+        proposal = proposals[text.proposal_id]
+        match audience(principal, proposal):
+            case "owner":
+                visible.append((text, proposal, True))
+            case "coordinator" if text.version_id == proposal.submitted_version_id:
+                visible.append((text, proposal, False))
+            case _:
+                pass
+    names = display_names(
+        connection, list({proposal.owner_user_id for _, proposal, own in visible if not own})
+    )
+    return {
+        text.version_id: RevisionReference(
+            version_id=text.version_id,
+            proposal_id=text.proposal_id,
+            version_number=text.version_number,
+            title=text.title,
+            abstract=text.abstract,
+            research_type=text.research_type,
+            status=proposal.status,
+            saved_at=text.saved_at,
+            submitted_at=proposal.submitted_at,
+            researcher_name=None if own else names.get(proposal.owner_user_id),
+        )
+        for text, proposal, own in visible
+    }
+
+
+__all__ = [
+    "CheckScope",
+    "ProposalAccess",
+    "RevisionAccess",
+    "RevisionReference",
+    "RevisionText",
+    "ScopeKind",
+    "comparison_corpus",
+    "proposal_access",
+    "revision_access",
+    "revision_references",
+    "revision_texts",
+]

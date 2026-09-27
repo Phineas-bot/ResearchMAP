@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { noChecks } from "../../test/evidence";
 
 import { json, me, mockApi, problem, renderAt, role } from "../../test/api";
 import type { RoleAssignment } from "../identity/api";
@@ -78,6 +79,7 @@ afterEach(() => {
 describe("review queue", () => {
   it("lists each submitted proposal with its researcher, revision and time", async () => {
     mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": coordinator,
       "GET /api/v1/proposals": () => page([queued]),
     });
@@ -109,6 +111,7 @@ describe("review queue", () => {
 
   it("shows a loading skeleton", async () => {
     mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": coordinator,
       "GET /api/v1/proposals": () => new Promise<Response>(() => undefined),
     });
@@ -122,6 +125,7 @@ describe("review queue", () => {
 
   it("explains an empty queue", async () => {
     mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": coordinator,
       "GET /api/v1/proposals": () => page([]),
     });
@@ -140,6 +144,7 @@ describe("review queue", () => {
 
   it("shows a failure with its reference and a retry", async () => {
     mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": coordinator,
       "GET /api/v1/proposals": [
         () => problem(503, "service_unavailable", "Service unavailable."),
@@ -160,6 +165,7 @@ describe("review queue", () => {
 
   it("filters by title or researcher", async () => {
     mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": coordinator,
       "GET /api/v1/proposals": () => page([queued, second]),
     });
@@ -185,6 +191,7 @@ describe("review queue", () => {
 
   it("opens the submitted revision read-only", async () => {
     mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": coordinator,
       "GET /api/v1/proposals/p1": () => json(200, queuedDetail),
     });
@@ -219,6 +226,7 @@ describe("review queue", () => {
 
   it("does not reveal proposals it may not see", async () => {
     mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": coordinator,
       "GET /api/v1/proposals/p9": () =>
         problem(404, "not_found", "Resource not found."),
@@ -233,6 +241,7 @@ describe("review queue", () => {
 
   it("appears in the coordinator's navigation", async () => {
     mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": coordinator,
       "GET /api/v1/proposals": () => page([]),
     });

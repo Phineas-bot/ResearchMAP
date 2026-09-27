@@ -65,6 +65,8 @@ services:
   worker:
     build:
       context: ./backend
+      # The worker image adds the local embedding model used by related-work checks.
+      target: worker
     command: ["python", "-m", "app.worker"]
     restart: unless-stopped
     init: true

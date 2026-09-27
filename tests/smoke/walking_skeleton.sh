@@ -108,10 +108,12 @@ submit_url="${frontend_api}/proposals/${proposal_id}/submit"
 test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
   --header 'Content-Type: application/json' --header "X-CSRF-Token: ${researcher_csrf}" \
   --data '{"base_version_number":2}' "${submit_url}")" = "422"
-curl --fail --silent --show-error --cookie "${cookie_jar}" \
+complete_revision="$(curl --fail --silent --show-error --cookie "${cookie_jar}" \
   --header 'Content-Type: application/json' --header "X-CSRF-Token: ${researcher_csrf}" \
   --data '{"base_version_number":2,"title":"Smoke draft, revised","abstract":"Smoke abstract.","keywords":["smoke"],"methodology_summary":"Smoke method."}' \
-  "${frontend_api}/proposals/${proposal_id}/versions" | grep --quiet '"current_version_number":3'
+  "${frontend_api}/proposals/${proposal_id}/versions")"
+grep --quiet '"current_version_number":3' <<<"${complete_revision}"
+submitted_revision_id="$(sed -E 's/.*"current_revision":\{"id":"([^"]+)".*/\1/' <<<"${complete_revision}")"
 curl --fail --silent --show-error --cookie "${cookie_jar}" \
   --header 'Content-Type: application/json' --header "X-CSRF-Token: ${researcher_csrf}" \
   --data '{"base_version_number":3}' "${submit_url}" | grep --quiet '"status":"submitted"'
@@ -141,7 +143,44 @@ grep --quiet "\"id\":\"${proposal_id}\"" <<<"${queue}"
 grep --quiet '"total":1' <<<"${queue}"
 curl --fail --silent --show-error --cookie "${cookie_jar}" \
   "${frontend_api}/proposals/${proposal_id}" | grep --quiet '"status":"submitted"'
+
+# Submitting queued a related-work check for the department. The worker runs it with the
+# pinned local model, which loads on the first check.
+wait_for_check() {
+  local check=""
+  for _attempt in $(seq 1 120); do
+    check="$(curl --silent --show-error --cookie "${cookie_jar}" \
+      "${frontend_api}/proposal-versions/${submitted_revision_id}/analysis" || true)"
+    if grep --quiet -E '"state":"(completed|failed)"' <<<"${check}"; then
+      break
+    fi
+    sleep 2
+  done
+  printf '%s' "${check}"
+}
+department_check="$(wait_for_check)"
+grep --quiet '"state":"completed"' <<<"${department_check}"
+grep --quiet '"scope":"department"' <<<"${department_check}"
+grep --quiet '"origin":"submission"' <<<"${department_check}"
+grep --quiet '"name":"sentence-transformers/all-MiniLM-L6-v2"' <<<"${department_check}"
 rm -f "${cookie_jar}"
+
+# The researcher runs their own check, which only compares their own proposals.
+researcher_me="$(curl --fail --silent --show-error --cookie-jar "${cookie_jar}" \
+  --header 'Content-Type: application/json' \
+  --data '{"email":"researcher@researchmap.test","password":"researchmap-demo-only"}' \
+  "${frontend_api}/auth/sign-in")"
+researcher_csrf="$(sed -E 's/.*"csrf_token":"([^"]+)".*/\1/' <<<"${researcher_me}")"
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+  --request POST --header "X-CSRF-Token: ${researcher_csrf}" \
+  "${frontend_api}/proposal-versions/${submitted_revision_id}/analyses")" = "202"
+owner_check="$(wait_for_check)"
+grep --quiet '"state":"completed"' <<<"${owner_check}"
+grep --quiet '"scope":"owner"' <<<"${owner_check}"
+rm -f "${cookie_jar}"
+
+# The pinned model still meets the recorded retrieval baseline on the fixed fixture.
+"${compose[@]}" exec -T worker python -m app.research_knowledge.evaluate >/dev/null
 
 curl --fail --silent --show-error http://localhost:${FRONTEND_PORT:-3000}/ \
   | grep --quiet "ResearchMAP"

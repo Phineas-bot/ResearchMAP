@@ -6,6 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { noChecks } from "../../test/evidence";
 
 import { header, json, me, mockApi, problem, renderAt } from "../../test/api";
 import type { ProposalDetail, ProposalSummary } from "./api";
@@ -262,6 +263,7 @@ describe("proposal drafting", () => {
 
   it("creates a draft with the CSRF token and opens it", async () => {
     const calls = mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": researcher,
       "POST /api/v1/proposals": () => json(201, created),
       "GET /api/v1/proposals": () => page([]),
@@ -291,6 +293,7 @@ describe("proposal drafting", () => {
 
   it("shows history and an earlier revision exactly as saved", async () => {
     mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": researcher,
       "GET /api/v1/proposals/p1": () => json(200, detail),
       "GET /api/v1/proposal-versions/v1": () => json(200, revisionOne),
@@ -316,6 +319,7 @@ describe("proposal drafting", () => {
 
   it("lists every revision with its exact time in the full history", async () => {
     mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": researcher,
       "GET /api/v1/proposals/p1": () => json(200, detail),
     });
@@ -343,6 +347,7 @@ describe("proposal drafting", () => {
 
   it("saves a revision against the version being edited", async () => {
     const calls = mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": researcher,
       "GET /api/v1/proposals/p1": () => json(200, detail),
       "POST /api/v1/proposals/p1/versions": () =>
@@ -376,6 +381,7 @@ describe("proposal drafting", () => {
 
   it("does not reveal proposals the server will not show", async () => {
     mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": researcher,
       "GET /api/v1/proposals/other": () =>
         problem(404, "not_found", "Resource not found."),
@@ -400,6 +406,7 @@ describe("proposal submission", () => {
   it("reviews a complete draft and submits its exact current revision", async () => {
     let submitted = false;
     const calls = mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": researcher,
       "GET /api/v1/proposals/p1": () =>
         json(200, submitted ? submittedDetail : detail),
@@ -451,6 +458,7 @@ describe("proposal submission", () => {
       },
     };
     const calls = mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": researcher,
       "GET /api/v1/proposals/p1": () => json(200, incomplete),
     });
@@ -476,6 +484,7 @@ describe("proposal submission", () => {
 
   it("shows the server's completeness errors", async () => {
     mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": researcher,
       "GET /api/v1/proposals/p1": () => json(200, detail),
       "POST /api/v1/proposals/p1/submit": () =>
@@ -512,6 +521,7 @@ describe("proposal submission", () => {
 
   it("offers the latest revision after a stale submission", async () => {
     mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": researcher,
       "GET /api/v1/proposals/p1": () => json(200, detail),
       "POST /api/v1/proposals/p1/submit": () =>
@@ -539,6 +549,7 @@ describe("proposal submission", () => {
 
   it("does not offer submission or editing once submitted", async () => {
     mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": researcher,
       "GET /api/v1/proposals/p1": () => json(200, submittedDetail),
     });

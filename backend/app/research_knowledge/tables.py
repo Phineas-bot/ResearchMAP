@@ -1,0 +1,130 @@
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Table,
+    UniqueConstraint,
+    Uuid,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+
+from app.research_knowledge.vector import Vector
+from app.system.database import metadata
+
+_TIMESTAMP = DateTime(timezone=True)
+_JSON = JSON().with_variant(JSONB(), "postgresql")
+EMBEDDING_DIMENSIONS = 384
+
+# A run records everything it used when it completes, and nothing before.
+COMPLETION_STATE = (
+    "(completed_at IS NULL AND started_at IS NULL AND index_version_id IS NULL"
+    " AND ranking_version IS NULL AND corpus IS NULL)"
+    " OR (completed_at IS NOT NULL AND started_at IS NOT NULL AND index_version_id IS NOT NULL"
+    " AND ranking_version IS NOT NULL AND corpus IS NOT NULL)"
+)
+
+# One row per model, revision, weights and preprocessing. Vectors from different
+# index versions are never compared.
+knowledge_index_versions = Table(
+    "knowledge_index_versions",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("model_name", String(200), nullable=False),
+    Column("model_revision", String(64), nullable=False),
+    Column("weights_sha256", String(64), nullable=False),
+    Column("dimensions", Integer(), nullable=False),
+    Column("preprocessing_version", String(50), nullable=False),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    UniqueConstraint(
+        "model_name",
+        "model_revision",
+        "weights_sha256",
+        "dimensions",
+        "preprocessing_version",
+        name="uq_knowledge_index_versions_identity",
+    ),
+    CheckConstraint("dimensions > 0", name="dimensions"),
+)
+
+# Derived and rebuildable: proposal revisions never change, so each vector is
+# computed once per index version and reused.
+proposal_text_embeddings = Table(
+    "proposal_text_embeddings",
+    metadata,
+    Column("index_version_id", Uuid(), ForeignKey("knowledge_index_versions.id"), primary_key=True),
+    Column("proposal_version_id", Uuid(), ForeignKey("proposal_versions.id"), primary_key=True),
+    Column("field", String(20), primary_key=True),
+    Column("text_sha256", String(64), nullable=False),
+    Column("embedding", Vector(EMBEDDING_DIMENSIONS), nullable=False),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    CheckConstraint("field IN ('topic', 'method')", name="field"),
+)
+
+# One related-work check of one exact revision, owned by the scope that ran it.
+proposal_overlap_analyses = Table(
+    "proposal_overlap_analyses",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("proposal_id", Uuid(), ForeignKey("research_proposals.id"), nullable=False),
+    Column("proposal_version_id", Uuid(), ForeignKey("proposal_versions.id"), nullable=False),
+    Column("scope", String(20), nullable=False),
+    Column("scope_department_id", Uuid(), ForeignKey("departments.id"), nullable=False),
+    Column("scope_owner_id", Uuid(), ForeignKey("users.id")),
+    Column("origin", String(20), nullable=False),
+    Column("requested_by", Uuid(), ForeignKey("users.id")),
+    Column("requested_at", _TIMESTAMP, nullable=False),
+    Column("job_id", Uuid(), ForeignKey("background_jobs.id"), nullable=False),
+    Column("index_version_id", Uuid(), ForeignKey("knowledge_index_versions.id")),
+    Column("ranking_version", String(50)),
+    # The compared revisions with their text hashes, a digest and the corpus definition.
+    Column("corpus", _JSON),
+    Column("started_at", _TIMESTAMP),
+    Column("completed_at", _TIMESTAMP),
+    CheckConstraint("scope IN ('owner', 'department')", name="scope"),
+    CheckConstraint("(scope = 'owner') = (scope_owner_id IS NOT NULL)", name="scope_owner"),
+    CheckConstraint("origin IN ('request', 'submission')", name="origin"),
+    CheckConstraint("(origin = 'request') = (requested_by IS NOT NULL)", name="requester"),
+    CheckConstraint(COMPLETION_STATE, name="completion"),
+    Index(
+        "ix_proposal_overlap_analyses_lookup",
+        "proposal_id",
+        "scope",
+        "scope_department_id",
+        "requested_at",
+    ),
+    Index("ix_proposal_overlap_analyses_version", "proposal_version_id", "requested_at"),
+    # Submitting a revision queues exactly one department check for it.
+    Index(
+        "uq_proposal_overlap_analyses_submission",
+        "proposal_version_id",
+        unique=True,
+        postgresql_where=text("origin = 'submission'"),
+        sqlite_where=text("origin = 'submission'"),
+    ),
+)
+
+proposal_overlap_matches = Table(
+    "proposal_overlap_matches",
+    metadata,
+    Column("analysis_id", Uuid(), ForeignKey("proposal_overlap_analyses.id"), primary_key=True),
+    Column("ordinal", Integer(), primary_key=True),
+    Column("matched_proposal_id", Uuid(), ForeignKey("research_proposals.id"), nullable=False),
+    Column("matched_version_id", Uuid(), ForeignKey("proposal_versions.id"), nullable=False),
+    Column("score", Float(), nullable=False),
+    Column("topic_similarity", Float()),
+    Column("method_similarity", Float()),
+    Column("topic_terms", _JSON, nullable=False),
+    Column("method_terms", _JSON, nullable=False),
+    Column("shared_keywords", _JSON, nullable=False),
+    Column("same_research_type", Boolean(), nullable=False),
+    UniqueConstraint("analysis_id", "matched_version_id"),
+    CheckConstraint("ordinal BETWEEN 1 AND 5", name="ordinal"),
+)

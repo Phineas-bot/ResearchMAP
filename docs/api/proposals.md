@@ -96,3 +96,5 @@ Creating a proposal, saving a revision and submitting each write an audit record
 `frontend/src/features/reviews` gives Department Coordinators the review queue (`/review-queue`) and a read-only view of each submitted proposal (`/review-queue/{id}`).
 
 Each view has loading, empty, not-found and failure states. Client-side validation mirrors the server rules for fast feedback, and the server's field errors are shown as returned.
+
+Related-work checks on proposal revisions are described in [related-work.md](related-work.md).
