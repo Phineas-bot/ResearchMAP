@@ -22,6 +22,7 @@ Code is evidence of implementation, not authority to redefine the product. See `
 | Data | [Domain model](data/domain-model.md), [ResearchWork lifecycle](data/research-work-lifecycle.md), [data ownership](data/data-ownership.md) | Canonical entities, governed lifecycle, authoritative stores and projections |
 | Intelligence | [Intelligence guardrails](intelligence/guardrails.md), [AI Gateway](intelligence/ai-gateway.md), [integrity analysis](intelligence/integrity-analysis.md) | Human boundaries, explainability, provider abstraction and evaluation |
 | API | [API conventions](api/api-conventions.md) | Contract and error conventions |
+| Design | [Ledger UI system](design/ui-system.md) | Workspace tokens, components, design rules, reference screens and accessibility |
 | Security | [Threat surface](security/threat-surface.md) | Required controls and reviews |
 | Development | [Workflow](development/workflow.md) | Issue-to-merge process and agent handoffs |
 | Agent harness | [Harness guide](../harness/README.md) | Issue-to-implementation flow, portable verification and risk-based gates |

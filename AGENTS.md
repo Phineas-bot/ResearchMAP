@@ -29,6 +29,10 @@ Use `python tools/harness.py preflight --risk <level>` when a machine-readable g
 
 Architecture changes require an ADR proposal and explicit approval before implementation.
 
+## Interface
+
+Workspace screens follow the Ledger UI system in `docs/design/ui-system.md`: its tokens, shared components and design rules. Do not invent visual design. A new component, layout or interaction pattern, a new token, or a departure from a design rule needs an approved design first; the UI system explains how to raise one.
+
 ## Delivery discipline
 
 - Keep one issue or user request to one bounded, reviewable outcome.
@@ -41,4 +45,4 @@ Before handoff, run task-specific checks and `python tools/harness.py verify --s
 
 ## Stop conditions
 
-Stop for a material blocker: conflicting requirements, an unapproved architecture change, ambiguous authorization or academic policy, required credentials, destructive operations, or acceptance criteria that cannot be evaluated.
+Stop for a material blocker: conflicting requirements, an unapproved architecture change, ambiguous authorization or academic policy, required credentials, destructive operations, acceptance criteria that cannot be evaluated, or interface work the UI system does not cover.

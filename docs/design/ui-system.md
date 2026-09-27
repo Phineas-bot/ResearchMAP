@@ -23,7 +23,7 @@ Import order is fixed in `main.tsx`: fonts, tokens, base, components, shell, the
 
 ## Tokens
 
-Components use semantic tokens only, for example `var(--color-text-muted)`, never `#515c6c`. `design.test.ts` fails when any other stylesheet, inline `style`, or SVG `fill`/`stroke` uses a raw colour (hex, `rgb()`, `hsl()` and similar, or a named colour).
+Components use semantic tokens only, for example `var(--color-text-muted)`, never `#515c6c`. `design.test.ts` fails when any other stylesheet, inline `style`, or SVG `fill`/`stroke` uses a raw colour (hex, `rgb()`, `hsl()` and similar, or a named colour). It also fails when a font family, text size or corner radius is not a token; only `inherit`, `0`, and `50%` for circles are allowed.
 
 ### Colour
 
@@ -71,6 +71,7 @@ IBM Plex Sans for the interface and IBM Plex Mono for identifiers only. Both are
 | `--text-xl` | 19px | Empty and error state titles, phone page titles |
 | `--text-2xl` | 24px | Page titles |
 | `--text-3xl` | 28px | Sign-in title |
+| `--text-identifier` | 0.92em | Monospace identifiers, relative to the text around them |
 
 **Fallback faces.** `fonts.css` defines "IBM Plex Sans Fallback" (local Arial or Helvetica) and "IBM Plex Mono Fallback" (local Courier New or Consolas), scaled to Plex's metrics so text does not reflow when the web font arrives. The values were measured in headless Edge against the self-hosted files on 27 September 2026:
 
@@ -205,12 +206,25 @@ Dark mode is not shipped yet, but the tokens are ready for it. To add it:
 
 Components do not change.
 
+## When the system has no answer
+
+Nobody invents visual design for the workspace, whether a person or an agent. First decide whether the work is covered:
+
+- **Covered, so build it:** combining existing components and patterns, new wording, new fields in an existing form, new rows or columns in an existing list, or a screen shaped like one of the reference screens.
+- **Not covered, so stop:** a new component or layout pattern, a new interaction (for example drag and drop), a chart, graph or map, a new token or visual treatment, or any departure from the eight design rules.
+
+When work is not covered:
+
+1. Stop that part of the work. Parts that are covered can continue.
+2. Describe the gap in the issue: what the screen needs, the closest existing pattern, and why it does not fit. Offer options where you can, such as a described layout or a sketch.
+3. Ask the product owner for a design decision (`needs-human-decision`).
+4. Once approved, extend this document and the shared components first, then build the screen.
+
+Never fill a gap by copying another product's look, adding a UI library, or styling a one-off component.
+
 ## Adding a screen
 
-1. Start from the closest [reference screen](#reference-screens). Compose it from the components above, and put layout in the feature's stylesheet using tokens.
-2. Give it a `PageHeader` with one `h1`, and state visibility where records are shown.
-3. Cover the loading, empty, error and success states in tests, and add the screen to `a11y.test.tsx`.
-4. Check it at 1280px and 390px wide, with no horizontal scrolling at 390px.
+Follow the `build-ui-screen` procedure in `.agents/skills/build-ui-screen/SKILL.md`. It applies this document step by step: start from the closest reference screen, use the shared components and tokens, cover every data state, test accessibility, check 1280px and 390px, and attach screenshots to the pull request.
 
 ## Dependencies
 

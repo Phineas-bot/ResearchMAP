@@ -26,3 +26,4 @@ Describe the user-visible or engineering result and link the issue.
 - [ ] No secrets, generated artifacts, or unrelated changes are included.
 - [ ] Documentation and migrations are updated when behavior requires it.
 - [ ] Architecture changes have an approved ADR.
+- [ ] Interface changes follow `docs/design/ui-system.md`, with screenshots at 1280px and 390px attached; no new component, pattern or token was added without an approved design.
