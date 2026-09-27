@@ -37,6 +37,8 @@ required_paths = [
   "backend/migrations/versions/20260926_0001_migration_baseline.py",
   "backend/uv.lock",
   "frontend/AGENTS.md",
+  "docs/design/ui-system.md",
+  ".agents/skills/build-ui-screen/SKILL.md",
   "frontend/pnpm-lock.yaml",
   "infrastructure/AGENTS.md",
   ".github/PULL_REQUEST_TEMPLATE.md",
@@ -57,3 +59,15 @@ description = "accepted architecture decisions"
 glob = "docs/adr/[0-9][0-9][0-9]-*.md"
 exact = 13
 contains = "- Status: Accepted"
+
+[[repository.rules]]
+description = "root instructions bind interface work to the UI system"
+glob = "AGENTS.md"
+exact = 1
+contains = "docs/design/ui-system.md"
+
+[[repository.rules]]
+description = "frontend instructions link to the UI system"
+glob = "frontend/AGENTS.md"
+exact = 1
+contains = "docs/design/ui-system.md"

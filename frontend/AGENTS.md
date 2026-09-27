@@ -2,7 +2,7 @@
 
 Read the root `AGENTS.md`, UI/UX baseline, API contract, role rules, and the issue before editing this subtree.
 
-Build every screen with the Ledger UI system in [`docs/design/ui-system.md`](../docs/design/ui-system.md): semantic tokens only (no raw colours outside `src/design/tokens.css`), the shared components in `src/ui/`, and its eight design rules.
+Build every screen with the Ledger UI system in [`docs/design/ui-system.md`](../docs/design/ui-system.md): semantic tokens only (no raw colours, font families, text sizes or radii outside `src/design/tokens.css`), the shared components in `src/ui/`, and its eight design rules. When adding or changing a screen, component or style, follow the `build-ui-screen` procedure in `.agents/skills/build-ui-screen/SKILL.md`.
 
 - Use React with TypeScript. Avoid `any`; keep public component and API types explicit.
 - Use React Router for routes, TanStack Query for server state, React Hook Form with Zod for forms, and the Ledger components in `src/ui/` (built on Radix UI primitives) for consistent UI.

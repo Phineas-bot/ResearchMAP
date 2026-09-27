@@ -61,6 +61,19 @@ required_paths = ["missing.txt"]
         self.assertIn("tools/harness.py", required)
         self.assertIn("harness/project.toml", required)
 
+    def test_design_system_is_required_and_linked(self) -> None:
+        project = harness.load_toml(ROOT / "harness" / "project.toml")
+        required = project["repository"]["required_paths"]
+        linked = {
+            rule["glob"]
+            for rule in project["repository"]["rules"]
+            if rule.get("contains") == "docs/design/ui-system.md"
+        }
+
+        self.assertIn("docs/design/ui-system.md", required)
+        self.assertIn(".agents/skills/build-ui-screen/SKILL.md", required)
+        self.assertEqual(linked, {"AGENTS.md", "frontend/AGENTS.md"})
+
     def test_engineering_contract_artifacts_are_required(self) -> None:
         project = harness.load_toml(ROOT / "harness" / "project.toml")
         required = project["repository"]["required_paths"]

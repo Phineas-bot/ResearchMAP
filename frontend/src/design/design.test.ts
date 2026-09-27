@@ -183,3 +183,92 @@ describe("colour discipline", () => {
     ).toEqual([]);
   });
 });
+
+/** Font families, text sizes and corner radii come from tokens too. */
+const TYPE_AND_SHAPE =
+  /(?:^|[\s;{])(font-family|font-size|font|border(?:-[a-z]+)*-radius)\s*:\s*([^;{}]+);/gi;
+const INLINE_TYPE_AND_SHAPE =
+  /\b(fontFamily|fontSize|font|border\w*Radius)\s*:\s*([^,}]+)/g;
+const TOKEN_VALUE = /^var\(--[\w-]+\)$/;
+const ALLOWED_KEYWORDS = new Set([
+  "inherit",
+  "initial",
+  "unset",
+  "revert",
+  "0",
+]);
+
+function rawTypeAndShape(css: string): string[] {
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const found: string[] = [];
+  for (const [, property, raw] of code.matchAll(TYPE_AND_SHAPE)) {
+    const value = raw.trim();
+    const allowed =
+      TOKEN_VALUE.test(value) ||
+      ALLOWED_KEYWORDS.has(value) ||
+      // Circles, such as the account avatar.
+      (property.endsWith("radius") && value === "50%");
+    if (!allowed) found.push(`${property}: ${value}`);
+  }
+  return found;
+}
+
+/** The same rule for inline `style={{ ... }}` objects in components. */
+function rawInlineTypeAndShape(source: string): string[] {
+  return [...source.matchAll(/style=\{\{([\s\S]*?)\}\}/g)].flatMap(([, body]) =>
+    [...body.matchAll(INLINE_TYPE_AND_SHAPE)]
+      .filter(
+        ([, , value]) => !/^["'`]var\(--[\w-]+\)["'`]$/.test(value.trim()),
+      )
+      .map(([, property, value]) => `${property}: ${value.trim()}`),
+  );
+}
+
+describe("type and shape discipline", () => {
+  it("keeps font families, text sizes and radii on tokens in stylesheets", () => {
+    const offenders = Object.entries(stylesheets)
+      // The token file defines the values; fonts.css declares the font faces.
+      .filter(([path]) => !/\/design\/(tokens|fonts)\.css$/.test(path))
+      .flatMap(([path, css]) =>
+        rawTypeAndShape(css).map((value) => `${path}: ${value}`),
+      );
+    expect(offenders).toEqual([]);
+  });
+
+  it("keeps them on tokens in component markup", () => {
+    const offenders = Object.entries(components).flatMap(([path, source]) =>
+      rawInlineTypeAndShape(source).map((value) => `${path}: ${value}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it("detects the values it is meant to reject", () => {
+    expect(rawTypeAndShape(".a { font-size: 13px; }")).toEqual([
+      "font-size: 13px",
+    ]);
+    expect(rawTypeAndShape(".a { border-radius: 8px; }")).toEqual([
+      "border-radius: 8px",
+    ]);
+    expect(
+      rawTypeAndShape('.a { font-family: "Inter", sans-serif; }'),
+    ).toHaveLength(1);
+    expect(rawTypeAndShape(".a { font: 600 14px/1.2 Inter; }")).toHaveLength(1);
+    expect(rawTypeAndShape(".a { border-top-left-radius: 2px; }")).toHaveLength(
+      1,
+    );
+    expect(
+      rawTypeAndShape(
+        ".a { font-size: var(--text-sm); border-radius: 50%; font: inherit; font-weight: 600; }",
+      ),
+    ).toEqual([]);
+    expect(rawInlineTypeAndShape("<p style={{ fontSize: 13 }} />")).toEqual([
+      "fontSize: 13",
+    ]);
+    expect(
+      rawInlineTypeAndShape('<p style={{ borderRadius: "8px" }} />'),
+    ).toHaveLength(1);
+    expect(
+      rawInlineTypeAndShape('<p style={{ fontSize: "var(--text-sm)" }} />'),
+    ).toEqual([]);
+  });
+});
