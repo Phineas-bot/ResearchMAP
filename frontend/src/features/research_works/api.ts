@@ -15,6 +15,9 @@ export type WorkAudience =
   | "owner"
   | "department_coordinator"
   | "faculty_administrator"
+  | "supervisor"
+  | "examiner"
+  | "co_researcher"
   | "research_administrator";
 
 export type WorkStatus = "active" | "completed" | "archived";
@@ -97,6 +100,12 @@ export const researchWorkKeys = {
   all: ["research-works"] as const,
   detail: (id: string) => [...researchWorkKeys.all, id] as const,
   workflow: (id: string) => [...researchWorkKeys.all, id, "workflow"] as const,
+  team: (id: string) => [...researchWorkKeys.all, id, "team"] as const,
+  candidates: (id: string, position: CandidateFor, search: string) =>
+    [...researchWorkKeys.all, id, "candidates", position, search] as const,
+  portfolio: ["research-works", "portfolio"] as const,
+  view: (view: ViewKey) => [...researchWorkKeys.portfolio, view] as const,
+  summary: ["research-works", "portfolio", "summary"] as const,
 };
 
 export function getResearchWork(
@@ -142,4 +151,208 @@ export function performTransition(
     },
     acceptedStatuses: [200, 201],
   });
+}
+
+export type AssignmentRole = "supervisor" | "examiner";
+export type CandidateFor = AssignmentRole | "co_researcher";
+
+export interface PersonRef {
+  id: string;
+  display_name: string;
+}
+
+export interface Participation {
+  id: string;
+  contribution_role: "lead" | "co_researcher";
+  person: PersonRef;
+  started_at: string;
+  /** Null for the lead researcher, whom the system records. */
+  added_by: PersonRef | null;
+  ended_at: string | null;
+  ended_by: PersonRef | null;
+  /** Only coordinators and faculty administrators read why it ended. */
+  end_reason: string | null;
+}
+
+export interface Assignment {
+  id: string;
+  role: AssignmentRole;
+  person: PersonRef;
+  started_at: string;
+  assigned_by: PersonRef;
+  replaces_id: string | null;
+  ended_at: string | null;
+  ended_by: PersonRef | null;
+  end_reason: string | null;
+  /** For active assignments, shown to governance: whether the holder still has the role. */
+  eligible: boolean | null;
+}
+
+export interface Team {
+  research_work_id: string;
+  team_revision: number;
+  can_manage: boolean;
+  participants: Participation[];
+  assignments: Assignment[];
+}
+
+export interface CandidatePage {
+  items: PersonRef[];
+  page: number;
+  page_size: number;
+  total: number;
+}
+
+export function getTeam(id: string, signal?: AbortSignal): Promise<Team> {
+  return requestJson<Team>(`${API}/research-works/${id}/team`, { signal });
+}
+
+export function getCandidates(
+  id: string,
+  position: CandidateFor,
+  search: string,
+  signal?: AbortSignal,
+): Promise<CandidatePage> {
+  const query = new URLSearchParams({ for: position, q: search });
+  return requestJson<CandidatePage>(
+    `${API}/research-works/${id}/candidates?${query.toString()}`,
+    { signal },
+  );
+}
+
+/** One team change; the key makes a retry after a lost response safe. */
+export interface TeamCommand {
+  csrfToken: string;
+  idempotencyKey: string;
+  teamRevision: number;
+}
+
+function teamPost(
+  path: string,
+  command: TeamCommand,
+  body: Record<string, unknown>,
+): Promise<unknown> {
+  return requestJson<unknown>(`${API}/research-works/${path}`, {
+    method: "POST",
+    headers: {
+      "X-CSRF-Token": command.csrfToken,
+      "Idempotency-Key": command.idempotencyKey,
+    },
+    body: { ...body, team_revision: command.teamRevision },
+    acceptedStatuses: [200, 201],
+  });
+}
+
+function reasonOf(reason: string): string | null {
+  return reason.trim() === "" ? null : reason;
+}
+
+export function assignPerson(
+  id: string,
+  command: TeamCommand,
+  request: {
+    role: AssignmentRole;
+    userId: string;
+    replacesId: string | null;
+    reason: string;
+  },
+): Promise<unknown> {
+  return teamPost(`${id}/assignments`, command, {
+    role: request.role,
+    user_id: request.userId,
+    replaces_id: request.replacesId,
+    reason: request.replacesId ? reasonOf(request.reason) : null,
+  });
+}
+
+export function endAssignment(
+  id: string,
+  assignmentId: string,
+  command: TeamCommand,
+  reason: string,
+): Promise<unknown> {
+  return teamPost(`${id}/assignments/${assignmentId}/end`, command, {
+    reason: reasonOf(reason),
+  });
+}
+
+export function addCoResearcher(
+  id: string,
+  command: TeamCommand,
+  userId: string,
+): Promise<unknown> {
+  return teamPost(`${id}/participants`, command, { user_id: userId });
+}
+
+export function endParticipation(
+  id: string,
+  participantId: string,
+  command: TeamCommand,
+  reason: string,
+): Promise<unknown> {
+  return teamPost(`${id}/participants/${participantId}/end`, command, {
+    reason: reasonOf(reason),
+  });
+}
+
+export type ViewKey =
+  | "mine"
+  | "assigned"
+  | "department"
+  | "faculty"
+  | "waiting"
+  | "unassigned"
+  | "ready_to_archive"
+  | "archival";
+
+export interface ViewCount {
+  key: ViewKey;
+  label: string;
+  count: number;
+}
+
+export interface PortfolioMember {
+  id: string;
+  display_name: string;
+  eligible: boolean | null;
+}
+
+export interface PortfolioItem {
+  id: string;
+  title: string;
+  research_type: ResearchType;
+  status: WorkStatus;
+  owner: PersonRef;
+  current_stage: StageRef;
+  waiting_for: Workflow["waiting_for"];
+  supervisor: PortfolioMember | null;
+  examiner: PortfolioMember | null;
+  updated_at: string;
+}
+
+export interface PortfolioPage {
+  view: ViewKey;
+  items: PortfolioItem[];
+  page: number;
+  page_size: number;
+  total: number;
+}
+
+/** The active role's views with counts; each count is its list's total. */
+export async function getSummary(signal?: AbortSignal): Promise<ViewCount[]> {
+  const summary = await requestJson<{ views: ViewCount[] }>(
+    `${API}/research-works/summary`,
+    { signal },
+  );
+  return summary.views;
+}
+
+export function listResearchWorks(
+  view: ViewKey,
+  signal?: AbortSignal,
+): Promise<PortfolioPage> {
+  return requestJson<PortfolioPage>(
+    `${API}/research-works?view=${view}&page_size=100`,
+    { signal },
+  );
 }

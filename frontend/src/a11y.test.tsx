@@ -21,7 +21,14 @@ import {
   signedOut,
 } from "./test/api";
 import { check, latest, noChecks, report } from "./test/evidence";
-import { researchWork, workflowAt } from "./test/workflows";
+import {
+  coResearcher,
+  lead,
+  researchWork,
+  supervisor,
+  teamOf,
+  workflowAt,
+} from "./test/workflows";
 
 const revision = {
   id: "v1",
@@ -536,6 +543,109 @@ describe("accessibility of the restyled screens", () => {
 
     renderAt("/research-works/w1");
     await screen.findByText(/This workflow is complete/);
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("research portfolio, dashboard counts and the People panel with a form open", async () => {
+    const coordinatorRole: RoleAssignment = role(
+      "department_coordinator",
+      "Department Coordinator",
+      "a-coordinate",
+    );
+    const asCoordinator = () =>
+      json(
+        200,
+        me({
+          active_role: coordinatorRole,
+          roles: [coordinatorRole],
+          capabilities: ["workspace.department", "users.read_scoped"],
+        }),
+      );
+    const views = [
+      { key: "department", label: "Department research works", count: 1 },
+      { key: "waiting", label: "Waiting for you", count: 0 },
+      {
+        key: "unassigned",
+        label: "Missing a supervisor or examiner",
+        count: 1,
+      },
+    ];
+    mockApi({
+      "GET /api/v1/me": asCoordinator,
+      "GET /api/v1/system/readiness": readiness,
+      "GET /api/v1/research-works/summary": () => json(200, { views }),
+      "GET /api/v1/research-works": () =>
+        json(200, {
+          view: "department",
+          items: [
+            {
+              id: "w1",
+              title: "Low-cost sensor networks for campus energy demand",
+              research_type: "BSC_PROJECT",
+              status: "active",
+              owner: { id: "u1", display_name: "Rui Researcher" },
+              current_stage: {
+                code: "SUPERVISOR_REVIEW",
+                name: "Supervisor review",
+              },
+              waiting_for: {
+                responsible: "supervisor",
+                awaiting_assignment: true,
+              },
+              supervisor: {
+                id: "u7",
+                display_name: "Sam Supervisor",
+                eligible: false,
+              },
+              examiner: null,
+              updated_at: "2026-09-27T10:00:00Z",
+            },
+          ],
+          page: 1,
+          page_size: 100,
+          total: 1,
+        }),
+      "GET /api/v1/research-works/w1": () =>
+        json(200, researchWork({ audience: "department_coordinator" })),
+      "GET /api/v1/research-works/w1/workflow": () =>
+        json(200, workflowAt("SUPERVISOR_REVIEW")),
+      "GET /api/v1/research-works/w1/team": () =>
+        json(
+          200,
+          teamOf({
+            can_manage: true,
+            participants: [lead, coResearcher],
+            assignments: [{ ...supervisor, eligible: false }],
+          }),
+        ),
+      "GET /api/v1/research-works/w1/candidates": () =>
+        json(200, {
+          items: [{ id: "u6", display_name: "Sue Supervisor" }],
+          page: 1,
+          page_size: 20,
+          total: 1,
+        }),
+    });
+    renderAt("/research?view=department");
+    await screen.findByRole("list", { name: "Department research works" });
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/");
+    await screen.findByRole("list", { name: "Research work counts" });
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/research-works/w1");
+    const people = await screen.findByRole("region", { name: "People" });
+    fireEvent.click(within(people).getByRole("button", { name: "Replace" }));
+    await within(people).findByRole("option", { name: "Sue Supervisor" });
+    fireEvent.click(
+      within(people).getByRole("button", { name: "Replace supervisor" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Choose a person.",
+    );
     expect(await seriousViolations()).toEqual([]);
   });
 });

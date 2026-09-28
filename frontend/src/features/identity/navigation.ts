@@ -13,19 +13,35 @@ export interface NavigationItem {
 export const NAVIGATION: readonly NavigationItem[] = [
   { to: "/", label: "Dashboard", capability: null },
   { to: "/proposals", label: "Proposals", capability: "workspace.research" },
+  // Every role with research works opens the same portfolio, filtered by the server.
   { to: "/research", label: "Research", capability: "workspace.research" },
   {
-    to: "/supervision",
+    to: "/research",
     label: "Supervision",
     capability: "workspace.supervision",
   },
-  { to: "/reviews", label: "Reviews", capability: "workspace.review" },
+  { to: "/research", label: "Reviews", capability: "workspace.review" },
   {
     to: "/review-queue",
     label: "Review queue",
     capability: "workspace.department",
   },
+  {
+    to: "/research",
+    label: "Research portfolio",
+    capability: "workspace.department",
+  },
+  {
+    to: "/research",
+    label: "Research portfolio",
+    capability: "workspace.faculty",
+  },
   { to: "/faculty", label: "Faculty", capability: "workspace.faculty" },
+  {
+    to: "/research",
+    label: "Research portfolio",
+    capability: "workspace.research_administration",
+  },
   {
     to: "/research-administration",
     label: "Research administration",

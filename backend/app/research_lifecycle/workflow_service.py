@@ -1,18 +1,13 @@
-"""Reading a ResearchWork's workflow and applying authorized transitions (RM-024).
+"""Reading a ResearchWork's workflow and applying authorized transitions (RM-024, RM-025).
 
 Authority follows docs/product/v1-implementation-policies.md, section 1.3, as approved on
-issue #20: whoever is responsible for the current stage completes it.
+issues #20 and #21: whoever is responsible for the current stage completes it. Who may
+see a work is decided in ``access``; everyone else gets the same ``not_found`` as for a
+missing work.
 
-Visibility, decided at query time:
-
-- the owner, acting in a role with ``workspace.research`` for the work's department;
-- Department Coordinators of the work's department;
-- Faculty Administrators / Deans of the department's faculty;
-- Research Administrators, once the work is completed or archived.
-
-Everyone else, system administrators included, sees the same ``not_found`` as for a
-missing work. Supervisors and examiners act only once RM-025 records their assignment,
-and nobody stands in for them.
+Supervisor and examiner stages need an eligible assignee: an unended assignment whose
+holder has the matching role in the work's department now. Only that person, acting in
+that role, performs the stage's transitions, and nobody stands in for them.
 
 Within a visible work, an action the viewer has no authority for is ``forbidden``, and so
 is any staff action on the viewer's own work: staff may act as owners of their own work,
@@ -30,14 +25,16 @@ from uuid import UUID, uuid4
 from sqlalchemy import Connection
 
 from app.governance_audit.public import record_audit
-from app.identity.public import Capability, Principal
+from app.identity.public import Principal
 from app.organization.public import DepartmentRef, get_department
+from app.research_lifecycle.access import Audience, work_audience
 from app.research_lifecycle.events import workflow_transitioned
 from app.research_lifecycle.research_works import (
     ResearchWork,
     get_research_work,
     set_work_status,
 )
+from app.research_lifecycle.team import Team, load_team
 from app.research_lifecycle.workflows import (
     ASSIGNED_ROLES,
     HistoryEntry,
@@ -54,13 +51,8 @@ from app.research_lifecycle.workflows import (
 from app.system.observability import current_correlation_id
 from app.system.work import append_outbox_event
 
-Audience = Literal[
-    "owner", "department_coordinator", "faculty_administrator", "research_administrator"
-]
 COMMENT_MIN = 10
 COMMENT_MAX = 2000
-# Research Administrators archive completed work and see nothing earlier.
-ARCHIVAL_STATUSES: frozenset[str] = frozenset(("completed", "archived"))
 
 
 class WorkflowRuleError(Exception):
@@ -87,6 +79,7 @@ class Workflow:
     work: ResearchWork
     department: DepartmentRef
     audience: Audience
+    team: Team
     template: Template
     instance: Instance
     history: tuple[HistoryEntry, ...]
@@ -97,35 +90,15 @@ class Workflow:
     def current_stage(self) -> Stage:
         return self.template.stage(self.instance.current_stage_id)
 
-
-def work_audience(principal: Principal, work: ResearchWork, faculty_id: UUID) -> Audience | None:
-    """How the principal may see the work, or None when it must stay invisible."""
-    role = principal.active_role
-    if role is None:
-        return None
-    if (
-        work.owner_user_id == principal.user_id
-        and principal.can(Capability.WORKSPACE_RESEARCH)
-        and role.scope.department_id == work.department_id
-    ):
-        return "owner"
-    if (
-        principal.can(Capability.WORKSPACE_DEPARTMENT)
-        and role.scope.department_id == work.department_id
-    ):
-        return "department_coordinator"
-    if principal.can(Capability.WORKSPACE_FACULTY) and role.scope.faculty_id == faculty_id:
-        return "faculty_administrator"
-    if (
-        principal.can(Capability.WORKSPACE_RESEARCH_ADMINISTRATION)
-        and work.status in ARCHIVAL_STATUSES
-    ):
-        return "research_administrator"
-    return None
+    @property
+    def awaiting_assignment(self) -> bool:
+        """The current stage needs a supervisor or examiner and has no eligible one."""
+        responsible = self.current_stage.responsible
+        return responsible in ASSIGNED_ROLES and self.team.eligible_assignment(responsible) is None
 
 
 def refusal(
-    principal: Principal, audience: Audience, work: ResearchWork, stage: Stage
+    principal: Principal, audience: Audience, work: ResearchWork, team: Team, stage: Stage
 ) -> WorkflowRuleError | None:
     """Why the viewer may not perform an action leaving this stage, or None if they may."""
     responsible = stage.responsible
@@ -133,11 +106,11 @@ def refusal(
         return WorkflowRuleError(
             "forbidden", "workflow_action_not_permitted", "This workflow has no further steps."
         )
-    if responsible in ASSIGNED_ROLES:
+    if responsible in ASSIGNED_ROLES and team.eligible_assignment(responsible) is None:
         return WorkflowRuleError(
             "forbidden",
             "workflow_action_not_permitted",
-            f"This step needs an assigned {responsible}. Assignments are not available yet.",
+            f"This step needs an assigned {responsible}, and none is assigned.",
             details={"awaiting_assignment": responsible},
         )
     if responsible == "owner":
@@ -152,7 +125,9 @@ def refusal(
         return WorkflowRuleError(
             "forbidden",
             "workflow_action_not_permitted",
-            "Your active role can't perform this step.",
+            f"Only the assigned {responsible} can do this."
+            if responsible in ASSIGNED_ROLES
+            else "Your active role can't perform this step.",
         )
     if principal.user_id == work.owner_user_id:
         return WorkflowRuleError(
@@ -191,7 +166,12 @@ def comment_problems(transition: Transition, comment: str | None) -> list[dict[s
 
 
 def read_workflow(
-    connection: Connection, principal: Principal, research_work_id: UUID, *, lock: bool = False
+    connection: Connection,
+    principal: Principal,
+    research_work_id: UUID,
+    *,
+    now: datetime,
+    lock: bool = False,
 ) -> Workflow:
     """The work's workflow as this viewer may see it; ``lock`` holds the workflow row."""
     instance = instance_of(connection, research_work_id, lock=lock)
@@ -200,20 +180,22 @@ def read_workflow(
         raise _not_found()
     department = get_department(connection, work.department_id)
     assert department is not None
-    audience = work_audience(principal, work, department.faculty_id)
+    team = load_team(connection, work.id, work.department_id, now=now)
+    audience = work_audience(principal, work, department.faculty_id, team)
     if audience is None:
         raise _not_found()
     template = load_template(connection, instance.template_id)
     stage = template.stage(instance.current_stage_id)
     actions = (
         ()
-        if refusal(principal, audience, work, stage) is not None
+        if refusal(principal, audience, work, team, stage) is not None
         else tuple(template.leaving(stage.id))
     )
     return Workflow(
         work=work,
         department=department,
         audience=audience,
+        team=team,
         template=template,
         instance=instance,
         history=tuple(history_of(connection, instance.id)),
@@ -242,7 +224,7 @@ def perform_transition(
     Returns the workflow and whether this call performed the transition.
     """
     comment = normalize_comment(comment)
-    workflow = read_workflow(connection, principal, research_work_id, lock=True)
+    workflow = read_workflow(connection, principal, research_work_id, now=now, lock=True)
     template, instance, work = workflow.template, workflow.instance, workflow.work
 
     keyed = keyed_entry(connection, principal.user_id, idempotency_key)
@@ -274,7 +256,7 @@ def perform_transition(
             },
         )
     source = template.stage(transition.from_stage_id)
-    refused = refusal(principal, workflow.audience, work, source)
+    refused = refusal(principal, workflow.audience, work, workflow.team, source)
     if refused is not None:
         raise refused
     problems = comment_problems(transition, comment)
@@ -360,4 +342,4 @@ def perform_transition(
         ),
         now=now,
     )
-    return read_workflow(connection, principal, research_work_id), True
+    return read_workflow(connection, principal, research_work_id, now=now), True

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import Connection, Executable, RowMapping, func, select
+from sqlalchemy import Connection, Executable, RowMapping, Select, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.organization.tables import academic_periods, departments, faculties
@@ -55,6 +55,11 @@ def get_department(connection: Connection, department_id: UUID) -> DepartmentRef
         .first()
     )
     return None if found is None else _department(found)
+
+
+def faculty_departments(faculty_id: UUID) -> Select[UUID]:
+    """The IDs of a faculty's departments, as a query to use inside another query."""
+    return select(departments.c.id).where(departments.c.faculty_id == faculty_id)
 
 
 def find_faculty_id(connection: Connection, code: str) -> UUID | None:

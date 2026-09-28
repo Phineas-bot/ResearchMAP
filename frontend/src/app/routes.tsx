@@ -16,6 +16,7 @@ import {
 } from "../features/proposals/ProposalEditorPages";
 import { ProposalListPage } from "../features/proposals/ProposalListPage";
 import { SubmitProposalPage } from "../features/proposals/SubmitProposalPage";
+import { ResearchPortfolioPage } from "../features/research_works/ResearchPortfolioPage";
 import { ResearchWorkPage } from "../features/research_works/ResearchWorkPage";
 import { ReviewProposalPage } from "../features/reviews/ReviewProposalPage";
 import { ReviewQueuePage } from "../features/reviews/ReviewQueuePage";
@@ -74,15 +75,20 @@ function AuthenticatedApp({ me }: { me: Me }) {
           path="proposals/:proposalId/revisions/:revisionId"
           element={<RevisionPage />}
         />
+        <Route path="research" element={<ResearchPortfolioPage me={me} />} />
         <Route
           path="research-works/:researchWorkId"
           element={<ResearchWorkPage me={me} />}
         />
         {NAVIGATION.filter(
           (item) =>
-            !["/", "/admin/users", "/proposals", "/review-queue"].includes(
-              item.to,
-            ),
+            ![
+              "/",
+              "/admin/users",
+              "/proposals",
+              "/review-queue",
+              "/research",
+            ].includes(item.to),
         ).map((item) => (
           <Route
             key={item.to}

@@ -113,10 +113,118 @@ research_works = Table(
     Column("status", String(20), nullable=False),
     Column("created_by", Uuid(), ForeignKey("users.id"), nullable=False),
     Column("created_at", _TIMESTAMP, nullable=False),
+    # Counts changes to the team; a team command names the revision it was based on.
+    Column("team_revision", Integer(), nullable=False, server_default=text("0")),
     UniqueConstraint("proposal_id"),
     UniqueConstraint("decision_id"),
     CheckConstraint(RESEARCH_TYPE_CHECK, name="research_type"),
     CheckConstraint("status IN ('active', 'completed', 'archived')", name="status"),
+    CheckConstraint("team_revision >= 0", name="team_revision"),
+)
+
+# Ending a participation or an assignment records when, by whom and why, exactly once.
+END_FIELDS = (
+    "(ended_at IS NULL AND ended_by IS NULL AND end_reason IS NULL)"
+    " OR (ended_at IS NOT NULL AND ended_by IS NOT NULL"
+    " AND length(end_reason) BETWEEN 10 AND 2000)"
+)
+
+# Who takes part in a ResearchWork. The lead researcher is the owner, recorded by the
+# system and never ended; the coordinator adds and ends co-researchers. Rows are never
+# deleted and only their end fields are set, once (PostgreSQL trigger).
+research_participants = Table(
+    "research_participants",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("research_work_id", Uuid(), ForeignKey("research_works.id"), nullable=False),
+    Column("user_id", Uuid(), ForeignKey("users.id"), nullable=False),
+    Column("contribution_role", String(20), nullable=False),
+    Column("started_at", _TIMESTAMP, nullable=False),
+    # Null for the system-managed lead researcher.
+    Column("added_by", Uuid(), ForeignKey("users.id")),
+    Column("ended_at", _TIMESTAMP),
+    Column("ended_by", Uuid(), ForeignKey("users.id")),
+    Column("end_reason", Text()),
+    CheckConstraint("contribution_role IN ('lead', 'co_researcher')", name="contribution_role"),
+    CheckConstraint(END_FIELDS, name="end_fields"),
+    CheckConstraint(
+        "contribution_role <> 'lead' OR (added_by IS NULL AND ended_at IS NULL)", name="lead"
+    ),
+    Index(
+        "uq_research_participants_active",
+        "research_work_id",
+        "user_id",
+        unique=True,
+        postgresql_where=text("ended_at IS NULL"),
+        sqlite_where=text("ended_at IS NULL"),
+    ),
+    Index(
+        "uq_research_participants_lead",
+        "research_work_id",
+        unique=True,
+        postgresql_where=text("contribution_role = 'lead'"),
+        sqlite_where=text("contribution_role = 'lead'"),
+    ),
+)
+
+# ResearchWork-level supervisors and examiners. Assignments to review a specific
+# submission belong to review_supervision (RM-041). One active assignment per role, and
+# one per person, on a work. Rows are never deleted; only their end fields are set, once.
+work_assignments = Table(
+    "work_assignments",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("research_work_id", Uuid(), ForeignKey("research_works.id"), nullable=False),
+    Column("user_id", Uuid(), ForeignKey("users.id"), nullable=False),
+    Column("role", String(20), nullable=False),
+    Column("started_at", _TIMESTAMP, nullable=False),
+    Column("assigned_by", Uuid(), ForeignKey("users.id"), nullable=False),
+    # The assignment this one replaced, in the same transaction.
+    Column("replaces_id", Uuid(), ForeignKey("work_assignments.id")),
+    Column("ended_at", _TIMESTAMP),
+    Column("ended_by", Uuid(), ForeignKey("users.id")),
+    Column("end_reason", Text()),
+    CheckConstraint("role IN ('supervisor', 'examiner')", name="role"),
+    CheckConstraint(END_FIELDS, name="end_fields"),
+    Index(
+        "uq_work_assignments_active_role",
+        "research_work_id",
+        "role",
+        unique=True,
+        postgresql_where=text("ended_at IS NULL"),
+        sqlite_where=text("ended_at IS NULL"),
+    ),
+    Index(
+        "uq_work_assignments_active_person",
+        "research_work_id",
+        "user_id",
+        unique=True,
+        postgresql_where=text("ended_at IS NULL"),
+        sqlite_where=text("ended_at IS NULL"),
+    ),
+)
+
+# Every team command, once, for idempotent retries. Append-only (PostgreSQL trigger).
+team_commands = Table(
+    "team_commands",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("research_work_id", Uuid(), ForeignKey("research_works.id"), nullable=False),
+    Column("actor_user_id", Uuid(), ForeignKey("users.id"), nullable=False),
+    Column("idempotency_key", String(100), nullable=False),
+    Column("command", String(40), nullable=False),
+    Column("payload", JSON().with_variant(JSONB(), "postgresql"), nullable=False),
+    Column("base_revision", Integer(), nullable=False),
+    # The participation or assignment the command created or ended.
+    Column("result_id", Uuid(), nullable=False),
+    # The assignment a replacement ended.
+    Column("replaced_id", Uuid()),
+    Column("occurred_at", _TIMESTAMP, nullable=False),
+    UniqueConstraint("actor_user_id", "idempotency_key"),
+    CheckConstraint(
+        "command IN ('assign', 'end_assignment', 'add_participant', 'end_participant')",
+        name="command",
+    ),
 )
 
 # Who completes a workflow stage. Supervisors and examiners act only once RM-025 records

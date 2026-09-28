@@ -5,3 +5,21 @@ Domain events record completed business facts such as proposal decided, Research
 Each persisted event carries a stable identifier, event type/version, aggregate identifier/version, actor and authorization context, occurrence time, correlation/causation identifiers, and minimal payload. Consumers are idempotent and record processing status. Sensitive document bodies and credentials never enter event payloads.
 
 Events coordinate derived work; they are not a substitute for authorization or an excuse for hidden cross-module writes.
+
+## Event catalogue
+
+Implemented events, by canonical name. The event type stored in the outbox is `module.snake_case`, and every event starts at version 1. Payloads carry identifiers, codes and times only: no comments, reasons, rationale or research text.
+
+| Canonical name | Event type | Emitted when | Payload |
+| --- | --- | --- | --- |
+| `PROPOSAL_SUBMITTED` | `research_lifecycle.proposal_submitted` | A researcher submits an exact proposal revision | Proposal, revision and number, department, research type, owner, time |
+| `PROPOSAL_DECIDED` | `review_supervision.proposal_decided` | A coordinator approves, rejects or requests revision of a revision | Decision, proposal, revision, outcome, next status, department, owner, ResearchWork |
+| `RESEARCH_WORK_CREATED` | `research_lifecycle.research_work_created` | Approval creates a ResearchWork | ResearchWork, proposal, revision, decision, department, research type, owner, time |
+| `WORKFLOW_TRANSITIONED` | `research_lifecycle.workflow_transitioned` | An authorized person moves a ResearchWork's workflow | ResearchWork, workflow, template and version, action, stages, revision, department, owner, time |
+| `SUPERVISOR_ASSIGNED` | `research_lifecycle.supervisor_assigned` | A coordinator assigns or replaces a work's supervisor | ResearchWork, assignment, role, assignee, department, owner, the assignment it replaces, time |
+| `EXAMINER_ASSIGNED` | `research_lifecycle.examiner_assigned` | A coordinator assigns or replaces a work's examiner | As `SUPERVISOR_ASSIGNED` |
+| `ASSIGNMENT_ENDED` | `research_lifecycle.assignment_ended` | A supervisor's or examiner's assignment ends, on its own or by replacement | ResearchWork, assignment, role, former assignee, department, owner, time |
+| `PARTICIPANT_ADDED` | `research_lifecycle.participant_added` | A coordinator adds a co-researcher | ResearchWork, participation, contribution role, person, department, owner, time |
+| `PARTICIPANT_ENDED` | `research_lifecycle.participant_ended` | A co-researcher's participation ends | As `PARTICIPANT_ADDED` |
+
+The reasons for ending an assignment or a participation are kept in the authoritative records and noted in the audit trail, which readers reach only through authorized endpoints.

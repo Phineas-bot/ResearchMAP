@@ -256,6 +256,51 @@ test "$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" -d "${POSTGR
   -tAc "SELECT count(*) FROM workflow_history h JOIN workflow_instances i ON i.id = h.instance_id
         WHERE i.research_work_id = '${research_work_id}'")" = "2"
 
+# The coordinator assigns a supervisor, recorded once even when the request is retried.
+# After the researcher submits the draft, the assigned supervisor takes the review step.
+admin_csrf="$(csrf_of "$(sign_in_as admin)")"
+admin_users="$(curl --fail --silent --show-error --cookie "${cookie_jar}" \
+  "${frontend_api}/admin/users?page_size=100")"
+supervisor_id="$(sed -E 's/.*"id":"([^"]+)","email":"mathematician@researchmap.test".*/\1/' <<<"${admin_users}")"
+department_id="$(sed -E 's/.*"department":\{"id":"([^"]+)".*/\1/' <<<"${approved_proposal}")"
+curl --fail --silent --show-error --cookie "${cookie_jar}" \
+  --header 'Content-Type: application/json' --header "X-CSRF-Token: ${admin_csrf}" \
+  --data "{\"role_code\":\"supervisor\",\"department_id\":\"${department_id}\"}" \
+  "${frontend_api}/admin/users/${supervisor_id}/role-assignments" >/dev/null
+coordinator_csrf="$(csrf_of "$(sign_in_as coordinator)")"
+assign_supervisor() {
+  curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+    --header 'Content-Type: application/json' --header "X-CSRF-Token: ${coordinator_csrf}" \
+    --header 'Idempotency-Key: smoke-assign-supervisor' \
+    --data "{\"role\":\"supervisor\",\"user_id\":\"${supervisor_id}\",\"team_revision\":0}" \
+    "${frontend_api}/research-works/${research_work_id}/assignments"
+}
+test "$(assign_supervisor)" = "201"
+test "$(assign_supervisor)" = "200"
+curl --fail --silent --show-error --cookie "${cookie_jar}" \
+  "${frontend_api}/research-works/summary" | grep --quiet '"key":"department","label":"Department research works","count":1'
+step() {
+  curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+    --header 'Content-Type: application/json' --header "X-CSRF-Token: $1" \
+    --header "Idempotency-Key: $2" \
+    --data "{\"action\":\"$3\",\"workflow_revision\":$4}" \
+    "${frontend_api}/research-works/${research_work_id}/transitions"
+}
+researcher_csrf="$(csrf_of "$(sign_in_as researcher)")"
+test "$(step "${researcher_csrf}" smoke-submit-draft SUBMIT_DRAFT 1)" = "201"
+supervisor_me="$(sign_in_as mathematician)"
+supervisor_csrf="$(csrf_of "${supervisor_me}")"
+supervisor_role="$(sed -E 's/.*"assignment_id":"([^"]+)","role_code":"supervisor".*/\1/' <<<"${supervisor_me}")"
+curl --fail --silent --show-error --cookie "${cookie_jar}" --request PUT \
+  --header 'Content-Type: application/json' --header "X-CSRF-Token: ${supervisor_csrf}" \
+  --data "{\"assignment_id\":\"${supervisor_role}\"}" "${frontend_api}/me/active-role" >/dev/null
+test "$(step "${supervisor_csrf}" smoke-supervisor-step RECOMMEND_FINAL_SUBMISSION 2)" = "201"
+curl --fail --silent --show-error --cookie "${cookie_jar}" "${workflow_url}" \
+  | grep --quiet '"revision":3,"current_stage":{"code":"FINAL_SUBMISSION"'
+rm -f "${cookie_jar}"
+test "$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" -d "${POSTGRES_DB:-researchmap}" \
+  -tAc "SELECT count(*) FROM work_assignments WHERE research_work_id = '${research_work_id}'")" = "1"
+
 curl --fail --silent --show-error http://localhost:${FRONTEND_PORT:-3000}/ \
   | grep --quiet "ResearchMAP"
 

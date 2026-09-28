@@ -19,6 +19,18 @@ describe("role-aware navigation", () => {
     expect(labels(["workspace.department", "users.read_scoped"])).toEqual([
       "Dashboard",
       "Review queue",
+      "Research portfolio",
+    ]);
+    // Supervisors and examiners reach the same portfolio through their own item.
+    expect(navigationFor(["workspace.supervision"]).at(-1)).toEqual({
+      to: "/research",
+      label: "Supervision",
+      capability: "workspace.supervision",
+    });
+    expect(labels(["workspace.faculty", "users.read_scoped"])).toEqual([
+      "Dashboard",
+      "Research portfolio",
+      "Faculty",
     ]);
   });
 

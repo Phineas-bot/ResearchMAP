@@ -1,6 +1,6 @@
-# ResearchWorks and their workflows (RM-024)
+# ResearchWorks: workflows, teams and portfolios (RM-024, RM-025)
 
-An approved proposal becomes a ResearchWork ([proposal-decisions.md](proposal-decisions.md)). Each ResearchWork follows one versioned workflow from the approved templates in `docs/product/v1-implementation-policies.md`, section 1.2. Authority follows section 1.3, as approved on issue #20. The endpoint baseline is `../baseline/03-rest-api-contract.md` §6. All failures use the error envelope described in `api-contract.md`.
+An approved proposal becomes a ResearchWork ([proposal-decisions.md](proposal-decisions.md)). Each ResearchWork follows one versioned workflow from the approved templates in `docs/product/v1-implementation-policies.md`, section 1.2. Authority follows section 1.3, as approved on issues #20 and #21. The endpoint baseline is `../baseline/03-rest-api-contract.md` §6. All failures use the error envelope described in `api-contract.md`.
 
 ## Templates
 
@@ -47,9 +47,11 @@ Faculty Administrators / Deans act only within the faculty that owns the work.
   - The owner sees their work while acting in a role with `workspace.research` for its department.
   - Department Coordinators see their department's work.
   - Faculty Administrators / Deans see their faculty's work.
+  - The assigned supervisor or examiner sees the work while acting in that role in its department.
+  - Active co-researchers see the work while acting in a role with `workspace.research` for its department.
   - Research Administrators see work only once it is completed or archived.
-  - Everyone else gets `404`, as for a missing work. This includes system administrators, other departments and faculties, and supervisors or examiners.
-- **Assignments:** supervisor and examiner transitions need an assignment, which arrives with RM-025. Until then nobody can perform them, and nobody stands in for them. The workflow reports `awaiting_assignment: true`.
+  - Everyone else gets `404`, as for a missing work. This includes system administrators, other departments and faculties, unassigned supervisors and examiners, and people whose assignment or participation has ended.
+- **Assignments:** supervisor and examiner transitions need an eligible assignee: an unended assignment whose holder has the matching role in the work's department now. Only that person, acting in that role, performs them, and nobody stands in for them. Without one, the workflow reports `awaiting_assignment: true`.
 - **Self-review:** staff may perform owner actions on their own work through their researcher role. They never review, recommend, approve or archive their own work with a staff role; another authorized person must.
 - **Submissions:** submission actions record the researcher's step only. They create no files and no `SubmissionVersion` records; RM-031 attaches versions later.
 - **Revision:** every transition increments the workflow's `revision`. A request names the revision it was based on, because a workflow can return to an earlier stage.
@@ -103,6 +105,91 @@ The history entry, the new stage and revision, any ResearchWork status change, t
 - the title, status, research type and department, and who can see the work;
 - the stage tracker;
 - the full history, newest first, with exact times and comments;
-- a Next step panel with the caller's actions and a comment field. Until RM-025 it says a stage is awaiting assignment of a supervisor or examiner, without implying anyone is assigned.
+- a Next step panel with the caller's actions and a comment field. When a supervisor or examiner stage has no eligible assignee, it says the stage is awaiting assignment, without implying anyone is assigned.
 
-The researcher's approval notice and the coordinator's recorded decision link to the page. ResearchWork lists and dashboards come with RM-025.
+The researcher's approval notice, the coordinator's recorded decision and the research portfolio link to the page.
+
+## Teams (RM-025)
+
+`research_lifecycle` owns ResearchWork-level participants, supervisors and examiners. Assignments to review a specific submission belong to `review_supervision` (RM-041).
+
+- **Lead researcher:** the owner.
+  - The system records this participation with every ResearchWork, and migration `20260930_0009` backfilled it for existing works.
+  - It can't be ended or changed through the endpoints (`409 lead_researcher_fixed`).
+- **Who changes the team:** only the Department Coordinator of the work's department, while the work is active.
+- **Co-researchers:**
+  - They must hold the Researcher role in the department.
+  - They can view the work and have no workflow authority in V1.
+- **Supervisors and examiners:**
+  - A supervisor holds the Supervisor role in the department, and an examiner holds the Reviewer / Examiner role there.
+  - Each work has at most one active supervisor and one active examiner.
+- **Conflicts:**
+  - The owner and active co-researchers are never assigned.
+  - Nobody is both the active supervisor and the active examiner.
+  - An assignee is never added as a co-researcher.
+- **Eligibility:**
+  - An assignment gives authority only while its holder has the matching role in the department now.
+  - When that role is revoked, access ends at once. The assignment stays recorded but shows `eligible: false` to coordinators and Deans, counts as missing, and can be replaced.
+- **History:**
+  - Nothing is deleted or overwritten. Ending records when, by whom and why (a trimmed reason of 10 to 2,000 characters), once.
+  - Replacing ends the old assignment and creates the new one in one transaction. A failed replacement leaves the original intact.
+  - PostgreSQL triggers and partial unique indexes enforce these rules.
+- **Reasons:** only the department's coordinators and the faculty's administrators read why something ended. Others see that it ended and when.
+- **Commands:** every command carries an `Idempotency-Key` header and the `team_revision` it was based on.
+  - An exact retry returns the original result.
+  - A changed payload under the same key returns `409 idempotency_key_reused`.
+  - A stale revision returns `409 team_revision_changed`.
+  - The work row is locked for the whole command.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/v1/research-works/{id}/team` | Participants and assignments, current and past, with `team_revision` and whether the caller may change the team |
+| `GET /api/v1/research-works/{id}/participants` | Participations, oldest first, including ended ones |
+| `POST /api/v1/research-works/{id}/participants` | Add a co-researcher: `{"user_id", "team_revision"}`. Returns `201`, or `200` for a retry. |
+| `POST /api/v1/research-works/{id}/participants/{participant_id}/end` | End a co-researcher's participation: `{"reason", "team_revision"}` |
+| `GET /api/v1/research-works/{id}/assignments` | Supervisor and examiner assignments, oldest first, including ended ones |
+| `POST /api/v1/research-works/{id}/assignments` | Assign: `{"role", "user_id", "team_revision"}`. To replace, add `"replaces_id"` and `"reason"`. Returns `201` with the new assignment and the replaced one, or `200` for a retry. |
+| `POST /api/v1/research-works/{id}/assignments/{assignment_id}/end` | End an assignment: `{"reason", "team_revision"}` |
+| `GET /api/v1/research-works/{id}/candidates?for=supervisor\|examiner\|co_researcher&q=&page=&page_size=` | Coordinator-only. People who may take that position, searchable by name and paginated. Each has only an ID and a display name. The owner, active co-researchers and active assignees are left out. |
+
+| Response | When |
+| --- | --- |
+| `404 not_found` | The caller may not see the work, or the participation or assignment is not on it |
+| `403 team_change_not_permitted` | The caller can see the work but is not its department's coordinator |
+| `422 team_change_invalid` | The person lacks the needed role in the department, or the reason breaks the rules. `details.field_errors` names the field. |
+| `409 research_work_closed` | The work is completed or archived |
+| `409 assignment_conflict`, `409 participant_conflict` | One of the conflict rules above |
+| `409 assignment_role_filled` | The role already has an active assignee; replace them instead |
+| `409 assignment_not_active`, `409 participant_not_active` | The record being ended or replaced has already ended |
+
+- **Audit:** `research_work.assignment_started`, `research_work.assignment_ended`, `research_work.participant_added` and `research_work.participant_ended`. Each records the actor and role, the department and faculty, and the previous and new team revision. Records of an ending note that a reason was recorded.
+- **Events:** `SUPERVISOR_ASSIGNED`, `EXAMINER_ASSIGNED`, `ASSIGNMENT_ENDED`, `PARTICIPANT_ADDED` and `PARTICIPANT_ENDED`, as listed in `docs/architecture/event-model.md`. Payloads carry no reasons.
+
+## Portfolios and counts (RM-025)
+
+Each view is one query with authorization in its `WHERE` clause. A view's list and its count run that same query, so a count always equals its list's total. "Waiting for you" holds exactly the works where the caller has an available action now.
+
+| Active role | Views |
+| --- | --- |
+| Researcher | `mine` (owned, or an active co-researcher); `waiting` |
+| Supervisor | `assigned` (an active supervisor assignment); `waiting` |
+| Reviewer / Examiner | `assigned` (an active examiner assignment); `waiting` |
+| Department Coordinator | `department`; `waiting`; `unassigned` (active works whose template has a supervisor or examiner stage and no eligible assignee for it) |
+| Faculty Administrator / Dean | `faculty`; `waiting` |
+| Research Administrator | `ready_to_archive`; `archival` (completed and archived works) |
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/v1/research-works/summary` | The caller's views with their labels and counts. Roles without research works get none. |
+| `GET /api/v1/research-works?view=&page=&page_size=` | One view, most recently moved first, in the standard list envelope. Each item gives the work, its owner, the current stage, who it is waiting on, and the supervisor and examiner. Coordinators and Deans also see each assignee's eligibility. A view the role doesn't have returns `422 view_unavailable`. |
+
+Hidden records are never counted, and an empty view reads the same whether nothing exists or nothing is visible.
+
+## Browser client, teams and portfolios
+
+- **ResearchWork page:** a People panel shows the current team and earlier members with their periods. For the department coordinator it offers assign, replace and end controls for the supervisor and the examiner, and add and end controls for co-researchers.
+- **Research portfolio `/research`:** the active role's views as tabs with counts, then a row list. The view is in the URL.
+  - Researchers reach it as "Research".
+  - Coordinators, Deans and Research Administrators reach it as "Research portfolio".
+  - Supervisors and examiners reach it through their Supervision and Reviews items.
+- **Dashboard:** a "Research works" panel shows each count as a summary pill that opens its list.
