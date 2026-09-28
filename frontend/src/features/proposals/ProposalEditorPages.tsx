@@ -91,7 +91,7 @@ export function EditProposalPage({ me }: { me: Me }) {
   if (proposal.isPending) return <PageLoading label="Loading proposal…" />;
   if (!proposal.data) return <ProposalUnavailable error={proposal.error} />;
   const data = proposal.data;
-  if (data.status !== "draft") {
+  if (data.status !== "draft" && data.status !== "revision_requested") {
     return (
       <div className="page">
         <PageHeader
@@ -103,9 +103,17 @@ export function EditProposalPage({ me }: { me: Me }) {
           title={data.title}
           meta={<ProposalMeta proposal={data} />}
         />
-        <Notice tone="info" title="Submitted proposals can't be edited.">
-          The submitted revision stays exactly as your coordinator received it.
-        </Notice>
+        {data.status === "submitted" ? (
+          <Notice tone="info" title="Submitted proposals can't be edited.">
+            The submitted revision stays exactly as your coordinator received
+            it.
+          </Notice>
+        ) : (
+          <Notice tone="info" title="Decided proposals can't be edited.">
+            This proposal has a final decision. Its revisions stay exactly as
+            they were decided.
+          </Notice>
+        )}
         <p>
           <Link className="link-quiet" to={`/proposals/${data.id}`}>
             View the proposal

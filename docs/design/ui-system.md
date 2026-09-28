@@ -113,9 +113,9 @@ These images are the approved Ledger mockups, rendered from the design canvas. T
 | Sign-in | [desktop-sign-in](screens/desktop-sign-in.png) | [phone-sign-in](screens/phone-sign-in.png), after a failed sign-in | Yes |
 | Proposal list | [desktop-proposal-list](screens/desktop-proposal-list.png) | [phone-proposal-list](screens/phone-proposal-list.png) | Yes |
 | Proposal list: empty, loading, error | [empty](screens/desktop-proposal-list-empty.png), [loading](screens/desktop-proposal-list-loading.png), [error](screens/desktop-proposal-list-error.png) | | Yes |
-| Proposal editor, for a proposal returned for revision | [desktop-proposal-editor](screens/desktop-proposal-editor.png) | [phone-proposal-editor](screens/phone-proposal-editor.png) | Drafts only |
+| Proposal editor, for a proposal returned for revision | [desktop-proposal-editor](screens/desktop-proposal-editor.png) | [phone-proposal-editor](screens/phone-proposal-editor.png) | Partly (RM-023): drafts, the coordinator's feedback and "Resubmit for review" |
 | Proposal editor with validation errors | [desktop-proposal-editor-errors](screens/desktop-proposal-editor-errors.png) | | Yes |
-| Coordinator review queue | [desktop-review-queue](screens/desktop-review-queue.png) | | Partly (RM-021, RM-022): the list, the filter, the Related work column and a read-only page per proposal |
+| Coordinator review queue | [desktop-review-queue](screens/desktop-review-queue.png) | | Partly (RM-021 to RM-023): the list, the filter, the To review, Awaiting resubmission and Decided tabs, the Related work column, and a page per proposal with its Decision panel |
 | Related-work report, as a coordinator sees it | [desktop-related-work-report](screens/desktop-related-work-report.png) | [phone-related-work-report](screens/phone-related-work-report.png) | Yes (RM-022), as the Evidence tab of the proposal and review pages |
 | Related-work check states and queue pills | [desktop-related-work-states](screens/desktop-related-work-states.png) | | Yes (RM-022) |
 | Discover | [desktop-discover](screens/desktop-discover.png) | | No: RM-050 (#29), RM-052 (#31) |
@@ -125,10 +125,10 @@ Shown in the images but not built yet:
 
 - **Header:** the search box arrives with Discover (RM-050, #29), and the notifications bell with RM-072 (#37). The Submissions, Discover and Collaboration navigation items, and counts such as "Proposals 3", arrive with their screens.
 - **Dashboard:** the deadline banner, recent activity and research works panels have no API yet.
-- **Proposal workflow:** statuses beyond Draft, coordinator feedback, the progress tracker, "Resubmit", changes since the reviewed revision and collapsed unchanged fields come with submission and review (RM-021, #17; RM-023, #19).
+- **Proposal workflow:** the progress tracker, changes since the reviewed revision and collapsed unchanged fields are not built yet. Statuses, the coordinator's feedback and "Resubmit for review" are built (RM-021, RM-023).
 - **Evidence:** the editor's Edit, History and Evidence tabs are built as a detail page (Current revision, Full history and Evidence tabs) with a separate edit page. The related-work check panel sits beside the revision trail (RM-022).
 - **Keywords:** the images show keyword chips; the built form uses one comma-separated field.
-- **Review queue:** the reviewer column, the preview panel beside the list, the summary pills and the other tabs come with reviewer assignment (RM-025) and decisions (RM-023). Each queued proposal opens on its own read-only page instead of the preview panel. The Related work column shows the check's state; "Ready" replaces the image's "4 related" until an evaluated threshold exists.
+- **Review queue:** the reviewer column, the preview panel beside the list and the summary pills come with reviewer assignment (RM-025). The Decided tab lists all decided proposals rather than "this term". Each queued proposal opens on its own read-only page instead of the preview panel. The Related work column shows the check's state; "Ready" replaces the image's "4 related" until an evaluated threshold exists.
 - **Sign-in:** the Help link and the footer links (accessibility statement, privacy notice, service status) wait for those pages to exist.
 
 ## Components
@@ -149,6 +149,8 @@ Shown in the images but not built yet:
 | `AdvisoryPanel` | `ui/AdvisoryPanel.tsx` | Rule 5, for every automated finding. Before a result exists (not run, running, couldn't run) pass `provenance` instead of `ranOnRevision`; `outOfDate` gives a reason other than a newer revision, such as a changed model. |
 | `SimilarityBar` | `ui/SimilarityBar.tsx` | A similarity from 0 to 1 as a bar and its value, with no thresholds. |
 | Advisory pill and tag | `.advisory-pill` and `.advisory-tag` in `ui.css` | The state of an advisory check in a list (`--none`, `--stale`, `--failed` variants), and the dashed "Advisory" tag beside a tab label. |
+| Decision panel | `features/reviews/DecisionPanel.tsx` | The coordinator's decision: a `SegmentedControl` for the outcome, a rationale `Field` with a character count, `ErrorSummary`, and a warning `Notice` for final outcomes. Afterwards it shows the recorded decision as a solid record. |
+| Revision feedback | `.feedback` in `features/proposals/proposals.css` | A coordinator's revision request as the researcher sees it: who and when in the revision colour, then their words, as in the approved editor screen. |
 | Facts list | `.facts` in `ui.css` | Label and value pairs in a solid panel, such as "About this check". |
 | Related-work check and report | `features/evidence/` | `CheckPanel` shows a check's state and next action; the report lists match cards (dashed, ranked, with topic, method, technology and context evidence and an excerpt) beside "About this check", "How to read it" and "Earlier runs". |
 | `RevisionTrail` | `ui/RevisionTrail.tsx` | Saved revisions, newest first, with visibility and links; can show unsaved edits. |

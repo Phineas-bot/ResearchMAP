@@ -21,6 +21,7 @@ import {
   ProposalUnavailable,
   RevisionContent,
 } from "./ProposalParts";
+import { DecisionOutcome } from "./DecisionOutcome";
 import { trailOf, useProposal, useRevision } from "./queries";
 import { visibilityOf } from "./visibility";
 
@@ -38,6 +39,8 @@ export function ProposalDetailPage({ me }: { me: Me }) {
     id: data.current_revision.id,
     number: data.current_version_number,
   };
+  const editable =
+    data.status === "draft" || data.status === "revision_requested";
 
   return (
     <div className="page">
@@ -49,11 +52,13 @@ export function ProposalDetailPage({ me }: { me: Me }) {
         title={data.title}
         meta={<ProposalMeta proposal={data} />}
         actions={
-          data.status === "draft" ? (
+          editable ? (
             <>
               <Button asChild variant="secondary">
                 <Link to={`/proposals/${data.id}/submit`}>
-                  Submit for review
+                  {data.status === "draft"
+                    ? "Submit for review"
+                    : "Resubmit for review"}
                 </Link>
               </Button>
               <Button asChild variant="primary">
@@ -73,6 +78,7 @@ export function ProposalDetailPage({ me }: { me: Me }) {
           edited or withdrawn.
         </Notice>
       ) : null}
+      <DecisionOutcome proposal={data} />
       <div className="split">
         <div className="split__main">
           <Tabs

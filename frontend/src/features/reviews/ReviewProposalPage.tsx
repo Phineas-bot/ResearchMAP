@@ -20,6 +20,7 @@ import {
   RevisionContent,
 } from "../proposals/ProposalParts";
 import { useProposal } from "../proposals/queries";
+import { DecisionPanel } from "./DecisionPanel";
 
 const QUEUE = { label: "Review queue", to: "/review-queue" };
 
@@ -79,7 +80,7 @@ export function ReviewProposalPage({ me }: { me: Me }) {
                     <Notice tone="info" title="Submitted revision, read-only.">
                       The researcher and the {data.department.name} department
                       coordinator can see it. Unsubmitted drafts are never shown
-                      here.
+                      here, including new revisions after a revision request.
                     </Notice>
                     <div className="panel revision-sheet">
                       <RevisionContent
@@ -118,13 +119,16 @@ export function ReviewProposalPage({ me }: { me: Me }) {
               audience="department"
             />
           ) : (
-            <CheckPanel
-              me={me}
-              proposalId={data.id}
-              reference={reference}
-              audience="department"
-              onViewReport={() => setView("evidence")}
-            />
+            <>
+              <DecisionPanel me={me} proposal={data} />
+              <CheckPanel
+                me={me}
+                proposalId={data.id}
+                reference={reference}
+                audience="department"
+                onViewReport={() => setView("evidence")}
+              />
+            </>
           )}
         </div>
       </div>

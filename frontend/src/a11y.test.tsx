@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { RoleAssignment } from "./features/identity/api";
@@ -37,6 +43,7 @@ const summary: ProposalSummary = {
   owner: { id: "u1", display_name: "Rui Researcher" },
   submitted_at: null,
   submitted_version_number: null,
+  decided_at: null,
   current_version_number: 2,
   created_at: revision.created_at,
   updated_at: "2026-09-21T10:00:00Z",
@@ -44,6 +51,7 @@ const summary: ProposalSummary = {
 
 const detail: ProposalDetail = {
   ...summary,
+  research_work: null,
   current_revision: {
     ...revision,
     id: "v2",
@@ -381,6 +389,97 @@ describe("accessibility of the restyled screens", () => {
     expect(await seriousViolations()).toEqual([]);
     fireEvent.click(await screen.findByRole("button", { name: "View report" }));
     await screen.findByRole("list", { name: "Closest proposals" });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("decision panel, recorded decision, researcher feedback and queue tabs", async () => {
+    const coordinatorRole: RoleAssignment = role(
+      "department_coordinator",
+      "Department Coordinator",
+      "a-coordinate",
+    );
+    const asCoordinator = () =>
+      json(
+        200,
+        me({
+          active_role: coordinatorRole,
+          roles: [coordinatorRole],
+          capabilities: ["workspace.department", "users.read_scoped"],
+        }),
+      );
+    const submitted = {
+      ...detail,
+      status: "submitted",
+      submitted_at: "2026-09-22T09:30:00Z",
+      submitted_version_number: 2,
+    };
+    const requested = {
+      id: "d1",
+      proposal_id: "p1",
+      version_id: "v2",
+      version_number: 2,
+      decision: "request_revision",
+      rationale: "Explain how occupancy data will be anonymised.",
+      decided_by: { id: "u5", display_name: "Cora Coordinator" },
+      decided_by_role: "department_coordinator",
+      previous_status: "submitted",
+      next_status: "revision_requested",
+      policy_version: "v1-implementation-policies@2026-09-21",
+      decided_at: "2026-09-23T09:30:00Z",
+      research_work: null,
+    };
+    mockApi({
+      "GET /api/v1/me": [
+        asCoordinator,
+        asCoordinator,
+        asCoordinator,
+        researcher,
+      ],
+      "GET /api/v1/proposals/p1": [
+        () => json(200, submitted),
+        () => json(200, { ...submitted, status: "revision_requested" }),
+      ],
+      "GET /api/v1/proposals/p1/decisions": [
+        () => json(200, { items: [] }),
+        () => json(200, { items: [requested] }),
+      ],
+      "GET /api/v1/proposals": () =>
+        page([
+          {
+            ...summary,
+            status: "revision_requested",
+            submitted_version_number: 2,
+          },
+        ]),
+      "GET /api/v1/proposal-analyses": noChecks,
+    });
+    renderAt("/review-queue/p1");
+    const panel = await screen.findByRole("region", { name: "Decision" });
+    fireEvent.click(within(panel).getByRole("radio", { name: "Reject" }));
+    fireEvent.click(
+      within(panel).getByRole("button", { name: "Reject revision 2" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Explain the decision in at least 10 characters.",
+    );
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/review-queue/p1");
+    await screen.findByText(/Waiting for the researcher to resubmit/);
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/review-queue");
+    fireEvent.click(
+      await screen.findByRole("radio", { name: /Awaiting resubmission/ }),
+    );
+    await screen.findByText("Waiting for the researcher");
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/proposals/p1");
+    await screen.findByText(/Changes requested on/);
     expect(await seriousViolations()).toEqual([]);
   });
 });

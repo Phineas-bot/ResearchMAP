@@ -1,0 +1,173 @@
+"""ResearchWork: the canonical research record an approved proposal becomes (ADR-010).
+
+A proposal decision moves the proposal to its next state here. Approval also creates
+exactly one ResearchWork, built from the exact approved revision rather than from the
+proposal's mutable head, with the proposal, revision and decision it came from.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+from uuid import UUID, uuid4
+
+from sqlalchemy import Connection, RowMapping, select, update
+
+from app.governance_audit.public import record_audit
+from app.identity.public import Principal
+from app.research_lifecycle.events import research_work_created
+from app.research_lifecycle.proposals import FINAL_STATUSES, Proposal, versions_by_id
+from app.research_lifecycle.tables import research_proposals, research_works
+from app.system.observability import current_correlation_id
+from app.system.work import append_outbox_event
+
+Outcome = Literal["approve", "request_revision", "reject"]
+NEXT_STATUS: dict[str, str] = {
+    "approve": "approved",
+    "request_revision": "revision_requested",
+    "reject": "rejected",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class ResearchWork:
+    id: UUID
+    proposal_id: UUID
+    proposal_version_id: UUID
+    decision_id: UUID
+    owner_user_id: UUID
+    department_id: UUID
+    research_type: str
+    title: str
+    status: str
+    created_by: UUID
+    created_at: datetime
+
+
+def _research_work(row: RowMapping) -> ResearchWork:
+    return ResearchWork(
+        id=row["id"],
+        proposal_id=row["proposal_id"],
+        proposal_version_id=row["proposal_version_id"],
+        decision_id=row["decision_id"],
+        owner_user_id=row["owner_user_id"],
+        department_id=row["department_id"],
+        research_type=row["research_type"],
+        title=row["title"],
+        status=row["status"],
+        created_by=row["created_by"],
+        created_at=row["created_at"],
+    )
+
+
+def research_work_for(connection: Connection, proposal_id: UUID) -> ResearchWork | None:
+    row = (
+        connection.execute(
+            select(research_works).where(research_works.c.proposal_id == proposal_id)
+        )
+        .mappings()
+        .first()
+    )
+    return None if row is None else _research_work(row)
+
+
+def _correlation_id() -> UUID:
+    current = current_correlation_id()
+    return UUID(current) if current is not None else uuid4()
+
+
+def apply_decision(
+    connection: Connection,
+    proposal: Proposal,
+    *,
+    outcome: Outcome,
+    decision_id: UUID,
+    actor: Principal,
+    policy_version: str,
+    now: datetime,
+) -> ResearchWork | None:
+    """Move a locked, submitted proposal to the decision's state.
+
+    The caller has locked the proposal row, checked the actor's authority and recorded
+    the decision. On approval this creates the proposal's one ResearchWork, from the
+    exact approved revision.
+    """
+    assert proposal.status == "submitted" and proposal.submitted_version_id is not None
+    next_status = NEXT_STATUS[outcome]
+    connection.execute(
+        update(research_proposals)
+        .where(research_proposals.c.id == proposal.id)
+        .values(
+            status=next_status,
+            updated_at=now,
+            decided_at=now if next_status in FINAL_STATUSES else None,
+        )
+    )
+    if outcome != "approve":
+        return None
+
+    revision = versions_by_id(connection, [proposal.submitted_version_id])[
+        proposal.submitted_version_id
+    ]
+    work = ResearchWork(
+        id=uuid4(),
+        proposal_id=proposal.id,
+        proposal_version_id=revision.id,
+        decision_id=decision_id,
+        owner_user_id=proposal.owner_user_id,
+        department_id=proposal.department_id,
+        research_type=proposal.research_type,
+        title=revision.content.title,
+        status="active",
+        created_by=actor.user_id,
+        created_at=now,
+    )
+    connection.execute(
+        research_works.insert().values(
+            id=work.id,
+            proposal_id=work.proposal_id,
+            proposal_version_id=work.proposal_version_id,
+            decision_id=work.decision_id,
+            owner_user_id=work.owner_user_id,
+            department_id=work.department_id,
+            research_type=work.research_type,
+            title=work.title,
+            status=work.status,
+            created_by=work.created_by,
+            created_at=work.created_at,
+        )
+    )
+    record_audit(
+        connection,
+        action="research_work.created",
+        resource_type="research_work",
+        resource_id=work.id,
+        actor_user_id=actor.user_id,
+        actor_role=None if actor.active_role is None else actor.active_role.role_code,
+        occurred_at=now,
+        details={
+            "proposal_id": str(work.proposal_id),
+            "version_id": str(work.proposal_version_id),
+            "version_number": revision.version_number,
+            "decision_id": str(decision_id),
+            "department_id": str(work.department_id),
+            "research_type": work.research_type,
+            "policy_version": policy_version,
+        },
+    )
+    append_outbox_event(
+        connection,
+        research_work_created(
+            research_work_id=work.id,
+            proposal_id=work.proposal_id,
+            version_id=work.proposal_version_id,
+            decision_id=decision_id,
+            department_id=work.department_id,
+            research_type=work.research_type,
+            owner_user_id=work.owner_user_id,
+            actor_user_id=actor.user_id,
+            created_at=now,
+            correlation_id=_correlation_id(),
+        ),
+        now=now,
+    )
+    return work

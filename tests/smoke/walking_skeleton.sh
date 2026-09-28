@@ -182,6 +182,55 @@ rm -f "${cookie_jar}"
 # The pinned model still meets the recorded retrieval baseline on the fixed fixture.
 "${compose[@]}" exec -T worker python -m app.research_knowledge.evaluate >/dev/null
 
+# The coordinator returns the submitted revision; the researcher revises and resubmits;
+# the coordinator approves, which creates exactly one ResearchWork.
+sign_in_as() {
+  rm -f "${cookie_jar}"
+  curl --fail --silent --show-error --cookie-jar "${cookie_jar}" \
+    --header 'Content-Type: application/json' \
+    --data "{\"email\":\"$1@researchmap.test\",\"password\":\"researchmap-demo-only\"}" \
+    "${frontend_api}/auth/sign-in"
+}
+csrf_of() {
+  sed -E 's/.*"csrf_token":"([^"]+)".*/\1/' <<<"$1"
+}
+coordinator_csrf="$(csrf_of "$(sign_in_as coordinator)")"
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+  --header 'Content-Type: application/json' --header "X-CSRF-Token: ${coordinator_csrf}" \
+  --data '{"decision":"request_revision","rationale":"Explain how the smoke data is anonymised."}' \
+  "${frontend_api}/proposal-versions/${submitted_revision_id}/reviews")" = "201"
+researcher_csrf="$(csrf_of "$(sign_in_as researcher)")"
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+  --header 'Content-Type: application/json' --header "X-CSRF-Token: ${researcher_csrf}" \
+  --data '{"base_version_number":3}' "${submit_url}")" = "409"
+revised_proposal="$(curl --fail --silent --show-error --cookie "${cookie_jar}" \
+  --header 'Content-Type: application/json' --header "X-CSRF-Token: ${researcher_csrf}" \
+  --data '{"base_version_number":3,"title":"Smoke draft, anonymised","abstract":"Smoke abstract.","keywords":["smoke"],"methodology_summary":"Smoke method, anonymised."}' \
+  "${frontend_api}/proposals/${proposal_id}/versions")"
+resubmitted_revision_id="$(sed -E 's/.*"current_revision":\{"id":"([^"]+)".*/\1/' <<<"${revised_proposal}")"
+curl --fail --silent --show-error --cookie "${cookie_jar}" \
+  --header 'Content-Type: application/json' --header "X-CSRF-Token: ${researcher_csrf}" \
+  --data '{"base_version_number":4}' "${submit_url}" | grep --quiet '"status":"submitted"'
+coordinator_csrf="$(csrf_of "$(sign_in_as coordinator)")"
+approve() {
+  curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+    --header 'Content-Type: application/json' --header "X-CSRF-Token: ${coordinator_csrf}" \
+    --data '{"decision":"approve","rationale":"Well scoped."}' \
+    "${frontend_api}/proposal-versions/${resubmitted_revision_id}/reviews"
+}
+test "$(approve)" = "201"
+# An exact retry returns the recorded outcome instead of creating anything.
+test "$(approve)" = "200"
+researcher_csrf="$(csrf_of "$(sign_in_as researcher)")"
+approved_proposal="$(curl --fail --silent --show-error --cookie "${cookie_jar}" \
+  "${frontend_api}/proposals/${proposal_id}")"
+grep --quiet '"status":"approved"' <<<"${approved_proposal}"
+grep --quiet '"research_work":{"id":"' <<<"${approved_proposal}"
+grep --quiet '"title":"Smoke draft, anonymised","status":"active"' <<<"${approved_proposal}"
+rm -f "${cookie_jar}"
+test "$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" -d "${POSTGRES_DB:-researchmap}" \
+  -tAc "SELECT count(*) FROM research_works WHERE proposal_id = '${proposal_id}'")" = "1"
+
 curl --fail --silent --show-error http://localhost:${FRONTEND_PORT:-3000}/ \
   | grep --quiet "ResearchMAP"
 

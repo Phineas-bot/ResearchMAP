@@ -34,6 +34,7 @@ from app.research_lifecycle.proposals import (
     submit_proposal,
     versions_by_id,
 )
+from app.research_lifecycle.research_works import research_work_for
 from app.system.problems import ApplicationProblem
 
 router = APIRouter()
@@ -47,7 +48,7 @@ ProposalReader = Annotated[
 ]
 MAX_KEYWORDS = 10
 _RULE_STATUS = {"not_found": 404, "conflict": 409, "invalid": 422}
-ProposalStatus = Literal["draft", "submitted"]
+ProposalStatus = Literal["draft", "submitted", "revision_requested", "approved", "rejected"]
 
 
 class RevisionFields(BaseModel):
@@ -133,11 +134,23 @@ class ProposalSummary(BaseModel):
     updated_at: datetime
     submitted_at: datetime | None
     submitted_version_number: int | None
+    # When an approval or rejection ended the proposal.
+    decided_at: datetime | None
+
+
+class ResearchWorkSummary(BaseModel):
+    id: UUID
+    title: str
+    status: str
+    proposal_version_id: UUID
+    created_at: datetime
 
 
 class ProposalDetail(ProposalSummary):
     current_revision: RevisionView
     revisions: list[RevisionSummary]
+    # The ResearchWork an approval created, built from the approved revision.
+    research_work: ResearchWorkSummary | None
 
 
 class ProposalPage(BaseModel):
@@ -209,6 +222,7 @@ def _summary(
         updated_at=updated_at,
         submitted_at=proposal.submitted_at,
         submitted_version_number=None if submitted is None else submitted.version_number,
+        decided_at=proposal.decided_at,
     )
 
 
@@ -224,8 +238,18 @@ def _detail(connection: Connection, principal: Principal, proposal: Proposal) ->
         else by_id[proposal.current_version_id]
     )
     names = display_names(connection, [proposal.owner_user_id])
+    work = research_work_for(connection, proposal.id)
     return ProposalDetail(
         **_summary(connection, principal, proposal, submitted=submitted, names=names).model_dump(),
+        research_work=None
+        if work is None
+        else ResearchWorkSummary(
+            id=work.id,
+            title=work.title,
+            status=work.status,
+            proposal_version_id=work.proposal_version_id,
+            created_at=work.created_at,
+        ),
         current_revision=_revision(current),
         revisions=[
             RevisionSummary(
@@ -245,10 +269,15 @@ def list_route(
     engine: EngineDependency,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+    status: Annotated[list[ProposalStatus] | None, Query()] = None,
 ) -> ProposalPage:
     with _transaction(engine, write=False) as connection:
         items, total = list_proposals(
-            connection, principal, offset=(page - 1) * page_size, limit=page_size
+            connection,
+            principal,
+            offset=(page - 1) * page_size,
+            limit=page_size,
+            statuses=status,
         )
         submitted = versions_by_id(
             connection,

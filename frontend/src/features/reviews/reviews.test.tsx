@@ -35,6 +35,7 @@ const queued: ProposalSummary = {
   updated_at: "2026-09-25T10:40:00Z",
   submitted_at: "2026-09-25T10:40:00Z",
   submitted_version_number: 1,
+  decided_at: null,
 };
 
 const second: ProposalSummary = {
@@ -47,6 +48,7 @@ const second: ProposalSummary = {
 
 const queuedDetail: ProposalDetail = {
   ...queued,
+  research_work: null,
   current_revision: {
     id: "v1",
     proposal_id: "p1",
