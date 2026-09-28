@@ -115,7 +115,7 @@ These images are the approved Ledger mockups, rendered from the design canvas. T
 | Proposal list: empty, loading, error | [empty](screens/desktop-proposal-list-empty.png), [loading](screens/desktop-proposal-list-loading.png), [error](screens/desktop-proposal-list-error.png) | | Yes |
 | Proposal editor, for a proposal returned for revision | [desktop-proposal-editor](screens/desktop-proposal-editor.png) | [phone-proposal-editor](screens/phone-proposal-editor.png) | Partly (RM-023): drafts, the coordinator's feedback and "Resubmit for review" |
 | Proposal editor with validation errors | [desktop-proposal-editor-errors](screens/desktop-proposal-editor-errors.png) | | Yes |
-| Coordinator review queue | [desktop-review-queue](screens/desktop-review-queue.png) | | Partly (RM-021 to RM-023): the list, the filter, the To review, Awaiting resubmission and Decided tabs, the Related work column, and a page per proposal with its Decision panel |
+| Coordinator review queue | [desktop-review-queue](screens/desktop-review-queue.png) | | Partly (RM-021 to RM-023): the list, the filter, the To review, Awaiting resubmission and Decided tabs, the Related work column, and a page per proposal with its Decision panel. Its layout also serves the research portfolio (RM-025), and its summary pills are built as `SummaryPill`. |
 | Related-work report, as a coordinator sees it | [desktop-related-work-report](screens/desktop-related-work-report.png) | [phone-related-work-report](screens/phone-related-work-report.png) | Yes (RM-022), as the Evidence tab of the proposal and review pages |
 | Related-work check states and queue pills | [desktop-related-work-states](screens/desktop-related-work-states.png) | | Yes (RM-022) |
 | Discover | [desktop-discover](screens/desktop-discover.png) | | No: RM-050 (#29), RM-052 (#31) |
@@ -124,11 +124,11 @@ These images are the approved Ledger mockups, rendered from the design canvas. T
 Shown in the images but not built yet:
 
 - **Header:** the search box arrives with Discover (RM-050, #29), and the notifications bell with RM-072 (#37). The Submissions, Discover and Collaboration navigation items, and counts such as "Proposals 3", arrive with their screens.
-- **Dashboard:** the deadline banner, recent activity and research works panels have no API yet. Their stage tracker and activity timeline are built as `StageTracker` and `Timeline`, and used on the ResearchWork page (RM-024).
+- **Dashboard:** the deadline banner and recent activity have no API yet. The research works panel shows the active role's counts as summary pills (RM-025). The stage tracker and activity timeline are built as `StageTracker` and `Timeline`, and used on the ResearchWork page (RM-024).
 - **Proposal workflow:** the proposal's progress tracker, changes since the reviewed revision and collapsed unchanged fields are not built yet. Statuses, the coordinator's feedback and "Resubmit for review" are built (RM-021, RM-023).
 - **Evidence:** the editor's Edit, History and Evidence tabs are built as a detail page (Current revision, Full history and Evidence tabs) with a separate edit page. The related-work check panel sits beside the revision trail (RM-022).
 - **Keywords:** the images show keyword chips; the built form uses one comma-separated field.
-- **Review queue:** the reviewer column, the preview panel beside the list and the summary pills come with reviewer assignment (RM-025). The Decided tab lists all decided proposals rather than "this term". Each queued proposal opens on its own read-only page instead of the preview panel. The Related work column shows the check's state; "Ready" replaces the image's "4 related" until an evaluated threshold exists.
+- **Review queue:** the proposal reviewer column, "Assign reviewer" and the preview panel beside the list are not built: V1 policy has the coordinator decide proposals, and reviewer assignment for submissions comes with RM-041. The Decided tab lists all decided proposals rather than "this term". Each queued proposal opens on its own read-only page instead of the preview panel. The Related work column shows the check's state; "Ready" replaces the image's "4 related" until an evaluated threshold exists.
 - **Sign-in:** the Help link and the footer links (accessibility statement, privacy notice, service status) wait for those pages to exist.
 
 ## Components
@@ -156,6 +156,9 @@ Shown in the images but not built yet:
 | `RevisionTrail` | `ui/RevisionTrail.tsx` | Saved revisions, newest first, with visibility and links; can show unsaved edits. |
 | `StageTracker` | `ui/StageTracker.tsx` | Ordered stages with the current one marked, as in the approved dashboard: dots and labels on wide screens, one bar per stage and "Stage n of m" on phones. States are done, current, upcoming and skipped; skipped stages read "Not needed". |
 | `Timeline` | `ui/Timeline.tsx` | Dated events joined by a line, newest first, as in the dashboard's "Recent activity": a title, a muted line naming who and when, and an optional quote. Dot tones are accent, neutral (the start) and attention. |
+| `SummaryPill` | `ui/SummaryPill.tsx` | A count that opens the records behind it, as in the review queue's summary. `info`, `attention` and `warning` tones for counts that ask for action; `neutral` otherwise. The count is always the total of the list it opens. |
+| People panel | `features/research_works/TeamPanel.tsx` | A ResearchWork's current team and earlier members with their periods. For the coordinator, assign, replace and end controls, each opening an inline form with a searchable list of eligible people and, when something ends, a reason `Field`. |
+| Research portfolio | `features/research_works/ResearchPortfolioPage.tsx` | The active role's views of ResearchWorks, laid out like the review queue: `SegmentedControl` tabs with counts, then a row list. The view is in the URL, so counts elsewhere link straight to it. |
 | Next step panel | `features/research_works/NextStepPanel.tsx` | A ResearchWork's current stage, who acts next and the viewer's actions, laid out like the Decision panel: a `SegmentedControl` when there is more than one action, a comment `Field` with a character count, and `ErrorSummary`. |
 | `PageHeader` | `ui/PageHeader.tsx` | Breadcrumb, title, description, status line and actions. |
 | Checklist | `.checklist` in `ui.css` | Recorded or required items, each with a check or missing mark and a word saying which, for example the completeness check before submitting. |

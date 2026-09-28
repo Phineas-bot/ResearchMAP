@@ -68,7 +68,7 @@ describe("ResearchWork page", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "You, your department coordinator and your faculty administrators can see it.",
+        "You, your research team, your department coordinator and your faculty administrators can see it.",
       ),
     ).toBeInTheDocument();
     const stages = await screen.findByRole("list", { name: "Workflow stages" });
@@ -255,7 +255,7 @@ describe("ResearchWork page", () => {
       const panel = await nextStepPanel();
       expect(panel).toHaveTextContent(title);
       expect(panel).toHaveTextContent(
-        "Nobody has been assigned to this work yet",
+        "The department coordinator assigns one under People.",
       );
       expect(within(panel).queryByRole("button")).toBeNull();
     },

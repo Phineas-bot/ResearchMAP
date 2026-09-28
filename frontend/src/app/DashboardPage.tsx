@@ -12,6 +12,7 @@ import {
 } from "../features/proposals/api";
 import { visibilityOf } from "../features/proposals/visibility";
 import { ServiceStatus } from "../features/system/ServiceStatus";
+import { ResearchWorksPanel } from "../features/research_works/ResearchWorksPanel";
 import { StatusBadge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
@@ -205,6 +206,7 @@ export function DashboardPage({ me }: { me: Me }) {
           )}
         </div>
         <div className="split__aside">
+          <ResearchWorksPanel />
           <ServiceStatus />
         </div>
       </div>

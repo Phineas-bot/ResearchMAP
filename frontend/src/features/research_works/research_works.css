@@ -21,3 +21,123 @@
 .work-history__note {
   font-size: var(--text-sm);
 }
+
+/* People: the current team, the coordinator's changes and earlier members. */
+.team-list {
+  list-style: none;
+}
+
+.team-list__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.team-list__item:last-child {
+  border-bottom: 0;
+}
+
+.team-list__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.team-list__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.team-form__title {
+  font-size: var(--text-md);
+}
+
+.team-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.team-history__title {
+  font-size: var(--text-sm);
+}
+
+.team-history__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.team-history__list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Research portfolio rows: the work, its stage, who it waits on and its staff. */
+.rows--portfolio {
+  --rows-columns: minmax(0, 1fr) 11rem 11rem 13rem;
+}
+
+.portfolio-row__title,
+.portfolio-row__stage,
+.portfolio-row__waiting,
+.portfolio-row__team {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.portfolio-row__waiting .muted {
+  font-size: var(--text-xs);
+}
+
+.portfolio-row__warning {
+  color: var(--status-revision-text);
+  font-weight: var(--weight-semibold);
+}
+
+@media (max-width: 900px) {
+  .portfolio-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "title title"
+      "stage waiting"
+      "team team";
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .portfolio-row__title {
+    grid-area: title;
+  }
+
+  .portfolio-row__stage {
+    grid-area: stage;
+  }
+
+  .portfolio-row__waiting {
+    grid-area: waiting;
+  }
+
+  .portfolio-row__team {
+    grid-area: team;
+  }
+}
+
+/* Dashboard: the active role's research-work counts. */
+.work-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}

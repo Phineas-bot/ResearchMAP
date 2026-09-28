@@ -1,6 +1,9 @@
 import type { ResearchType } from "../features/proposals/api";
 import type {
+  Assignment,
+  Participation,
   ResearchWork,
+  Team,
   Workflow,
   WorkflowAction,
   WorkflowEntry,
@@ -144,5 +147,59 @@ export function workflowAt(
     stages,
     actions,
     history,
+  };
+}
+
+const PERSON = {
+  rui: { id: "u1", display_name: "Rui Researcher" },
+  cora: { id: "u5", display_name: "Cora Coordinator" },
+  sam: { id: "u7", display_name: "Sam Supervisor" },
+  cleo: { id: "u8", display_name: "Cleo Colleague" },
+};
+
+export const lead: Participation = {
+  id: "pt1",
+  contribution_role: "lead",
+  person: PERSON.rui,
+  started_at: "2026-09-26T09:00:00Z",
+  added_by: null,
+  ended_at: null,
+  ended_by: null,
+  end_reason: null,
+};
+
+export const coResearcher: Participation = {
+  id: "pt2",
+  contribution_role: "co_researcher",
+  person: PERSON.cleo,
+  started_at: "2026-09-27T09:00:00Z",
+  added_by: PERSON.cora,
+  ended_at: null,
+  ended_by: null,
+  end_reason: null,
+};
+
+export const supervisor: Assignment = {
+  id: "as1",
+  role: "supervisor",
+  person: PERSON.sam,
+  started_at: "2026-09-27T10:00:00Z",
+  assigned_by: PERSON.cora,
+  replaces_id: null,
+  ended_at: null,
+  ended_by: null,
+  end_reason: null,
+  eligible: true,
+};
+
+/** The team of research work w1: by default only its lead researcher. */
+export function teamOf(overrides: Partial<Team> = {}): Team {
+  return {
+    research_work_id: "w1",
+    team_revision: 0,
+    can_manage: false,
+    participants: [lead],
+    assignments: [],
+    ...overrides,
   };
 }

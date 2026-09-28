@@ -11,11 +11,11 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, Request
-from sqlalchemy import Connection, Engine, select
+from sqlalchemy import Connection, Engine, Select, or_, select
 
 from app.identity.policy import Capability, ScopeGrant, ScopeLevel
 from app.identity.service import Principal, csrf_matches, resolve_principal
-from app.identity.tables import users
+from app.identity.tables import roles, user_roles, users
 from app.system.problems import ApplicationProblem
 
 SESSION_COOKIE = "researchmap_session"
@@ -35,6 +35,7 @@ __all__ = [
     "require_any_capability",
     "require_capability",
     "require_principal",
+    "role_holders",
     "utc_now",
 ]
 
@@ -121,3 +122,23 @@ def display_names(connection: Connection, user_ids: Iterable[UUID]) -> dict[UUID
         select(users.c.id, users.c.display_name).where(users.c.id.in_(wanted))
     ).all()
     return {row.id: row.display_name for row in rows}
+
+
+def role_holders(role_code: str, *, now: datetime) -> Select[UUID, UUID | None, str]:
+    """Active users whose grant of this role is effective now, one row per grant.
+
+    Columns: ``user_id``, ``department_id`` (the grant's scope) and ``display_name``.
+    A query builder, so callers keep authorization, search and counts in one query.
+    """
+    return (
+        select(user_roles.c.user_id, user_roles.c.department_id, users.c.display_name)
+        .join(roles, roles.c.id == user_roles.c.role_id)
+        .join(users, users.c.id == user_roles.c.user_id)
+        .where(
+            roles.c.code == role_code,
+            users.c.status == "active",
+            user_roles.c.revoked_at.is_(None),
+            user_roles.c.starts_at <= now,
+            or_(user_roles.c.ends_at.is_(None), user_roles.c.ends_at > now),
+        )
+    )

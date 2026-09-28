@@ -17,6 +17,7 @@ import type { ResearchWork, Workflow } from "./api";
 import { RESPONSIBLE_CAPTION, visibilityOf } from "./labels";
 import { NextStepPanel } from "./NextStepPanel";
 import { useResearchWork, useWorkflow } from "./queries";
+import { TeamPanel } from "./TeamPanel";
 
 function trackerStages(workflow: Workflow): TrackerStage[] {
   return workflow.stages.map((stage) => ({
@@ -202,6 +203,7 @@ export function ResearchWorkPage({ me }: { me: Me }) {
           </section>
           <div className="split">
             <div className="split__main">
+              <TeamPanel me={me} workId={data.id} />
               <section className="section" aria-labelledby={historyId}>
                 <h2 id={historyId} className="section__title">
                   History

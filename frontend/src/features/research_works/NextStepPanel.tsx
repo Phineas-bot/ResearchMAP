@@ -230,8 +230,8 @@ export function NextStepPanel({
           </p>
         ) : step.kind === "awaiting_assignment" ? (
           <Notice tone="info" title={`Awaiting assignment of ${step.role}.`}>
-            Nobody has been assigned to this work yet, so this stage can't move
-            on. Assignments are not available yet.
+            No eligible {step.noun} is assigned, so this stage can't move on.
+            The department coordinator assigns one under People.
           </Notice>
         ) : step.kind === "own_work" ? (
           <p className="muted">

@@ -3,8 +3,8 @@ import type { ResearchWork, Workflow, WorkflowRole } from "./api";
 /** Who acts next, as the viewer reads it. */
 const WAITING_FOR: Record<WorkflowRole, string> = {
   owner: "the researcher",
-  supervisor: "a supervisor",
-  examiner: "an examiner",
+  supervisor: "the supervisor",
+  examiner: "the examiner",
   department_coordinator: "the Department Coordinator",
   faculty_administrator: "the Faculty Administrator / Dean",
   research_administrator: "a Research Administrator",
@@ -20,10 +20,16 @@ export const RESPONSIBLE_CAPTION: Record<WorkflowRole, string> = {
   research_administrator: "Research Administrator",
 };
 
+/** The role a stage awaits, before anyone eligible holds it. */
+const AWAITED: Record<string, string> = {
+  supervisor: "a supervisor",
+  examiner: "an examiner",
+};
+
 export type NextStep =
   | { kind: "act" }
   | { kind: "finished" }
-  | { kind: "awaiting_assignment"; role: string }
+  | { kind: "awaiting_assignment"; role: string; noun: string }
   | { kind: "own_work"; role: string }
   | { kind: "waiting"; who: string };
 
@@ -40,7 +46,11 @@ export function nextStep(
   if (workflow.actions.length > 0) return { kind: "act" };
   if (responsible === null) return { kind: "finished" };
   if (workflow.waiting_for.awaiting_assignment) {
-    return { kind: "awaiting_assignment", role: WAITING_FOR[responsible] };
+    return {
+      kind: "awaiting_assignment",
+      role: AWAITED[responsible],
+      noun: responsible,
+    };
   }
   if (
     responsible !== "owner" &&
@@ -69,7 +79,7 @@ export function visibilityOf(work: ResearchWork): string {
       : "";
   const who =
     work.audience === "owner"
-      ? "You, your department coordinator and your faculty administrators can see it."
-      : "The researcher, the department coordinator and the faculty administrators can see it.";
+      ? "You, your research team, your department coordinator and your faculty administrators can see it."
+      : "The research team, the department coordinator and the faculty administrators can see it.";
   return who + archival;
 }

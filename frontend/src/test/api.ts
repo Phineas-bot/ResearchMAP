@@ -8,6 +8,7 @@ import { AppRoutes } from "../app/routes";
 import { type Institution, NO_INSTITUTION } from "../design/institution";
 import { InstitutionProvider } from "../design/InstitutionProvider";
 import type { Me, RoleAssignment } from "../features/identity/api";
+import { teamOf } from "./workflows";
 
 /** Handlers may read the URL, for example to answer by query string. */
 export type Handler = (
@@ -69,7 +70,13 @@ export function me(overrides: Partial<Me> = {}): Me {
 export const readiness = () => json(200, { status: "ready", dependencies: [] });
 
 /** Route fetch calls by "METHOD path"; each key may hold a queue of handlers. */
-export function mockApi(routes: Record<string, Handler | Handler[]>) {
+export function mockApi(given: Record<string, Handler | Handler[]>) {
+  // Shared screens ask for these; tests that don't care get the plain answers.
+  const routes: Record<string, Handler | Handler[]> = {
+    "GET /api/v1/research-works/summary": () => json(200, { views: [] }),
+    "GET /api/v1/research-works/w1/team": () => json(200, teamOf()),
+    ...given,
+  };
   const calls: { key: string; init: RequestInit | undefined }[] = [];
   const fetchMock = vi.fn(
     async (input: RequestInfo | URL, init?: RequestInit) => {

@@ -4,26 +4,35 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection, Engine
 
 from app.identity.public import (
+    Capability,
     Principal,
     database_engine,
     display_names,
     require_principal,
     utc_now,
 )
+from app.research_lifecycle.access import Audience
+from app.research_lifecycle.portfolio import (
+    Member,
+    PortfolioItem,
+    ViewKey,
+    count_view,
+    list_view,
+    views_for,
+)
 from app.research_lifecycle.proposals import versions_by_id
 from app.research_lifecycle.workflow_service import (
-    Audience,
     Workflow,
     WorkflowRuleError,
     perform_transition,
     read_workflow,
 )
-from app.research_lifecycle.workflows import ASSIGNED_ROLES, Stage
+from app.research_lifecycle.workflows import Stage
 from app.system.problems import ApplicationProblem
 
 router = APIRouter()
@@ -224,7 +233,7 @@ def _workflow_view(connection: Connection, workflow: Workflow) -> WorkflowView:
         current_stage=current,
         waiting_for=WaitingView(
             responsible=current.responsible,
-            awaiting_assignment=current.responsible in ASSIGNED_ROLES,
+            awaiting_assignment=workflow.awaiting_assignment,
         ),
         stages=stages,
         actions=[
@@ -240,13 +249,129 @@ def _workflow_view(connection: Connection, workflow: Workflow) -> WorkflowView:
     )
 
 
+class MemberView(BaseModel):
+    id: UUID
+    display_name: str
+    # Whether the assignee still holds the matching role; shown to coordinators and Deans.
+    eligible: bool | None
+
+
+class PortfolioItemView(BaseModel):
+    id: UUID
+    title: str
+    research_type: str
+    status: str
+    owner: PersonView
+    current_stage: StageRef
+    waiting_for: WaitingView
+    supervisor: MemberView | None
+    examiner: MemberView | None
+    updated_at: datetime
+
+
+class PortfolioPage(BaseModel):
+    view: ViewKey
+    items: list[PortfolioItemView]
+    page: int
+    page_size: int
+    total: int
+
+
+class ViewCount(BaseModel):
+    key: ViewKey
+    label: str
+    count: int
+
+
+class PortfolioSummary(BaseModel):
+    views: list[ViewCount]
+
+
+def _member(member: Member | None, governing: bool) -> MemberView | None:
+    if member is None:
+        return None
+    return MemberView(
+        id=member.user_id,
+        display_name=member.display_name,
+        eligible=member.eligible if governing else None,
+    )
+
+
+def _item(item: PortfolioItem, governing: bool) -> PortfolioItemView:
+    return PortfolioItemView(
+        id=item.id,
+        title=item.title,
+        research_type=item.research_type,
+        status=item.status,
+        owner=PersonView(id=item.owner_user_id, display_name=item.owner_name),
+        current_stage=StageRef(code=item.stage_code, name=item.stage_name),
+        waiting_for=WaitingView(
+            responsible=item.responsible, awaiting_assignment=item.awaiting_assignment
+        ),
+        supervisor=_member(item.supervisor, governing),
+        examiner=_member(item.examiner, governing),
+        updated_at=item.updated_at,
+    )
+
+
+@router.get("/research-works", response_model=PortfolioPage)
+def portfolio_route(
+    principal: Viewer,
+    engine: EngineDependency,
+    view: ViewKey | None = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 25,
+) -> PortfolioPage:
+    """One of the caller's views of ResearchWorks, with the total its count reports."""
+    views = views_for(principal)
+    chosen = view or (views[0].key if views else None)
+    if chosen is None or chosen not in {item.key for item in views}:
+        raise ApplicationProblem(
+            422,
+            "view_unavailable",
+            "This view is not available to your active role.",
+            {"views": [item.key for item in views]},
+        )
+    governing = principal.can(Capability.WORKSPACE_DEPARTMENT) or principal.can(
+        Capability.WORKSPACE_FACULTY
+    )
+    with _transaction(engine, write=False) as connection:
+        items, total = list_view(
+            connection, principal, chosen, page=page, page_size=page_size, now=utc_now()
+        )
+    return PortfolioPage(
+        view=chosen,
+        items=[_item(item, governing) for item in items],
+        page=page,
+        page_size=page_size,
+        total=total,
+    )
+
+
+@router.get("/research-works/summary", response_model=PortfolioSummary)
+def summary_route(principal: Viewer, engine: EngineDependency) -> PortfolioSummary:
+    """The caller's views with their counts, computed by the same queries as the lists."""
+    now = utc_now()
+    with _transaction(engine, write=False) as connection:
+        return PortfolioSummary(
+            views=[
+                ViewCount(
+                    key=view.key,
+                    label=view.label,
+                    count=count_view(connection, principal, view.key, now=now),
+                )
+                for view in views_for(principal)
+            ]
+        )
+
+
 @router.get("/research-works/{research_work_id}", response_model=ResearchWorkDetail)
 def research_work_route(
     research_work_id: UUID, principal: Viewer, engine: EngineDependency
 ) -> ResearchWorkDetail:
     """The ResearchWork, where it came from and how the caller may see it."""
     with _transaction(engine, write=False) as connection:
-        workflow = read_workflow(connection, principal, research_work_id)
+        workflow = read_workflow(connection, principal, research_work_id, now=utc_now())
         work = workflow.work
         owner_name = display_names(connection, [work.owner_user_id]).get(work.owner_user_id, "")
         version = versions_by_id(connection, [work.proposal_version_id])[work.proposal_version_id]
@@ -275,7 +400,8 @@ def workflow_route(
 ) -> WorkflowView:
     """The current stage, the caller's available actions and the full history."""
     with _transaction(engine, write=False) as connection:
-        return _workflow_view(connection, read_workflow(connection, principal, research_work_id))
+        workflow = read_workflow(connection, principal, research_work_id, now=utc_now())
+        return _workflow_view(connection, workflow)
 
 
 @router.post(

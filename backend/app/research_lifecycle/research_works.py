@@ -19,6 +19,7 @@ from app.identity.public import Principal
 from app.research_lifecycle.events import research_work_created
 from app.research_lifecycle.proposals import FINAL_STATUSES, Proposal, versions_by_id
 from app.research_lifecycle.tables import research_proposals, research_works
+from app.research_lifecycle.team import add_lead
 from app.research_lifecycle.workflows import start_workflow
 from app.system.observability import current_correlation_id
 from app.system.work import append_outbox_event
@@ -44,6 +45,7 @@ class ResearchWork:
     status: str
     created_by: UUID
     created_at: datetime
+    team_revision: int = 0
 
 
 def _research_work(row: RowMapping) -> ResearchWork:
@@ -59,6 +61,7 @@ def _research_work(row: RowMapping) -> ResearchWork:
         status=row["status"],
         created_by=row["created_by"],
         created_at=row["created_at"],
+        team_revision=row["team_revision"],
     )
 
 
@@ -73,13 +76,24 @@ def research_work_for(connection: Connection, proposal_id: UUID) -> ResearchWork
     return None if row is None else _research_work(row)
 
 
-def get_research_work(connection: Connection, research_work_id: UUID) -> ResearchWork | None:
-    row = (
-        connection.execute(select(research_works).where(research_works.c.id == research_work_id))
-        .mappings()
-        .first()
-    )
+def get_research_work(
+    connection: Connection, research_work_id: UUID, *, lock: bool = False
+) -> ResearchWork | None:
+    """The work; ``lock`` holds its row until the transaction ends, for team changes."""
+    statement = select(research_works).where(research_works.c.id == research_work_id)
+    if lock:
+        statement = statement.with_for_update()
+    row = connection.execute(statement).mappings().first()
     return None if row is None else _research_work(row)
+
+
+def advance_team_revision(connection: Connection, work: ResearchWork) -> int:
+    """Count one team change on the locked work; returns the new revision."""
+    revision = work.team_revision + 1
+    connection.execute(
+        update(research_works).where(research_works.c.id == work.id).values(team_revision=revision)
+    )
+    return revision
 
 
 def set_work_status(connection: Connection, research_work_id: UUID, status: str) -> None:
@@ -156,6 +170,7 @@ def apply_decision(
         )
     )
     actor_role = None if actor.active_role is None else actor.active_role.role_code
+    add_lead(connection, work.id, work.owner_user_id, now=now)
     template, _ = start_workflow(
         connection,
         research_work_id=work.id,
