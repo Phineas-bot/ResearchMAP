@@ -2,17 +2,29 @@ import { useQuery } from "@tanstack/react-query";
 
 import { isApiProblemError } from "../../api/client";
 import {
+  decisionKeys,
+  getDecisions,
   getProposal,
   getRevision,
   listProposals,
   type ProposalDetail,
   proposalKeys,
+  type ProposalStatus,
 } from "./api";
 
-export function useProposals() {
+export function useProposals(statuses: readonly ProposalStatus[] = []) {
   return useQuery({
-    queryKey: proposalKeys.list(),
-    queryFn: ({ signal }) => listProposals(signal),
+    queryKey: proposalKeys.list(statuses),
+    queryFn: ({ signal }) => listProposals(signal, statuses),
+    retry: false,
+  });
+}
+
+export function useDecisions(proposalId: string, enabled = true) {
+  return useQuery({
+    queryKey: decisionKeys.proposal(proposalId),
+    queryFn: ({ signal }) => getDecisions(proposalId, signal),
+    enabled,
     retry: false,
   });
 }

@@ -42,3 +42,40 @@ def proposal_submitted(
             "submitted_at": submitted_at.isoformat(),
         },
     )
+
+
+RESEARCH_WORK_CREATED = "research_lifecycle.research_work_created"
+
+
+def research_work_created(
+    *,
+    research_work_id: UUID,
+    proposal_id: UUID,
+    version_id: UUID,
+    decision_id: UUID,
+    department_id: UUID,
+    research_type: str,
+    owner_user_id: UUID,
+    actor_user_id: UUID,
+    created_at: datetime,
+    correlation_id: UUID,
+) -> OutboxMessage:
+    """An approved proposal revision became this ResearchWork."""
+    return OutboxMessage(
+        event_type=RESEARCH_WORK_CREATED,
+        event_version=1,
+        aggregate_type="research_work",
+        aggregate_id=research_work_id,
+        actor=f"user:{actor_user_id}",
+        correlation_id=correlation_id,
+        payload={
+            "research_work_id": str(research_work_id),
+            "proposal_id": str(proposal_id),
+            "version_id": str(version_id),
+            "decision_id": str(decision_id),
+            "department_id": str(department_id),
+            "research_type": research_type,
+            "owner_user_id": str(owner_user_id),
+            "created_at": created_at.isoformat(),
+        },
+    )

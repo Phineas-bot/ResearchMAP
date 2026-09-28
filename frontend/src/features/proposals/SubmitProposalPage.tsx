@@ -82,13 +82,40 @@ export function SubmitProposalPage({ me }: { me: Me }) {
   if (proposal.isPending) return <PageLoading label="Loading proposal…" />;
   if (!proposal.data) return <ProposalUnavailable error={proposal.error} />;
   const data = proposal.data;
+  const resubmitting = data.status === "revision_requested";
+  const heading = resubmitting ? "Resubmit for review" : "Submit for review";
   const breadcrumb = [
     { label: "Proposals", to: "/proposals" },
     { label: data.title, to: `/proposals/${data.id}` },
-    { label: "Submit" },
+    { label: resubmitting ? "Resubmit" : "Submit" },
   ];
 
-  if (data.status !== "draft") {
+  if (
+    resubmitting &&
+    data.current_version_number === data.submitted_version_number
+  ) {
+    return (
+      <div className="page">
+        <PageHeader
+          breadcrumb={breadcrumb}
+          title={heading}
+          meta={<ProposalMeta proposal={data} />}
+        />
+        <Notice tone="info" title="Save your changes first.">
+          Your coordinator already reviewed{" "}
+          <Rev n={data.current_version_number} />. Save a new revision that
+          addresses their feedback, then resubmit it.
+        </Notice>
+        <p>
+          <Link className="link-quiet" to={`/proposals/${data.id}/edit`}>
+            Edit the proposal
+          </Link>
+        </p>
+      </div>
+    );
+  }
+
+  if (data.status !== "draft" && !resubmitting) {
     return (
       <div className="page">
         <PageHeader
@@ -134,7 +161,7 @@ export function SubmitProposalPage({ me }: { me: Me }) {
     <div className="page">
       <PageHeader
         breadcrumb={breadcrumb}
-        title="Submit for review"
+        title={heading}
         description="Check what will be sent. Your department coordinator reviews it next."
         meta={<ProposalMeta proposal={data} />}
       />
@@ -202,7 +229,8 @@ export function SubmitProposalPage({ me }: { me: Me }) {
               "Submitting…"
             ) : (
               <span>
-                Submit <Rev n={data.current_version_number} /> for review
+                {resubmitting ? "Resubmit" : "Submit"}{" "}
+                <Rev n={data.current_version_number} /> for review
               </span>
             )}
           </Button>

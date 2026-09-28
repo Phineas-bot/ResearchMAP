@@ -24,7 +24,8 @@ export interface Revision extends RevisionContent {
   created_at: string;
 }
 
-export type ProposalStatus = "draft" | "submitted";
+export type ProposalStatus =
+  "draft" | "submitted" | "revision_requested" | "approved" | "rejected";
 
 /**
  * A proposal as the caller may see it. Owners see their working state; Department
@@ -42,9 +43,21 @@ export interface ProposalSummary {
   updated_at: string;
   submitted_at: string | null;
   submitted_version_number: number | null;
+  /** When an approval or rejection ended the proposal. */
+  decided_at: string | null;
+}
+
+/** The ResearchWork an approval created, from the approved revision. */
+export interface ResearchWorkSummary {
+  id: string;
+  title: string;
+  status: string;
+  proposal_version_id: string;
+  created_at: string;
 }
 
 export interface ProposalDetail extends ProposalSummary {
+  research_work: ResearchWorkSummary | null;
   current_revision: Revision;
   revisions: {
     id: string;
@@ -65,15 +78,20 @@ const API = "/api/v1";
 
 export const proposalKeys = {
   all: ["proposals"] as const,
-  list: () => [...proposalKeys.all, "list"] as const,
+  list: (statuses: readonly ProposalStatus[] = []) =>
+    [...proposalKeys.all, "list", ...statuses] as const,
   detail: (id: string) => [...proposalKeys.all, "detail", id] as const,
   revision: (id: string) => [...proposalKeys.all, "revision", id] as const,
 };
 
-export function listProposals(signal?: AbortSignal): Promise<ProposalPage> {
-  return requestJson<ProposalPage>(`${API}/proposals?page_size=100`, {
-    signal,
-  });
+/** Coordinators get the review queue by default; `statuses` picks other states. */
+export function listProposals(
+  signal?: AbortSignal,
+  statuses: readonly ProposalStatus[] = [],
+): Promise<ProposalPage> {
+  const query = new URLSearchParams([["page_size", "100"]]);
+  for (const status of statuses) query.append("status", status);
+  return requestJson<ProposalPage>(`${API}/proposals?${query}`, { signal });
 }
 
 export function getProposal(
@@ -127,4 +145,58 @@ export function submitProposal(
     headers: { "X-CSRF-Token": csrfToken },
     body: { base_version_number: baseVersionNumber },
   });
+}
+
+export type DecisionOutcome = "approve" | "request_revision" | "reject";
+
+/** A Department Coordinator's decision on one exact submitted revision. */
+export interface ProposalDecision {
+  id: string;
+  proposal_id: string;
+  version_id: string;
+  version_number: number;
+  decision: DecisionOutcome;
+  rationale: string | null;
+  decided_by: { id: string; display_name: string };
+  decided_by_role: string;
+  previous_status: string;
+  next_status: string;
+  policy_version: string;
+  decided_at: string;
+  research_work: ResearchWorkSummary | null;
+}
+
+export const decisionKeys = {
+  all: ["decisions"] as const,
+  proposal: (id: string) => [...decisionKeys.all, id] as const,
+};
+
+/** Every decision on a proposal, newest first. */
+export async function getDecisions(
+  proposalId: string,
+  signal?: AbortSignal,
+): Promise<ProposalDecision[]> {
+  const page = await requestJson<{ items: ProposalDecision[] }>(
+    `${API}/proposals/${proposalId}/decisions`,
+    { signal },
+  );
+  return page.items;
+}
+
+/** Record a decision; an identical retry returns the recorded one. */
+export function recordDecision(
+  csrfToken: string,
+  versionId: string,
+  decision: DecisionOutcome,
+  rationale: string,
+): Promise<ProposalDecision> {
+  return requestJson<ProposalDecision>(
+    `${API}/proposal-versions/${versionId}/reviews`,
+    {
+      method: "POST",
+      headers: { "X-CSRF-Token": csrfToken },
+      body: { decision, rationale: rationale.trim() === "" ? null : rationale },
+      acceptedStatuses: [200, 201],
+    },
+  );
 }

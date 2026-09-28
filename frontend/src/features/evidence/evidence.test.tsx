@@ -26,10 +26,12 @@ const summary: ProposalSummary = {
   updated_at: "2026-09-21T10:00:00Z",
   submitted_at: null,
   submitted_version_number: null,
+  decided_at: null,
 };
 
 const detail: ProposalDetail = {
   ...summary,
+  research_work: null,
   current_revision: {
     id: "v2",
     proposal_id: "p1",
@@ -80,6 +82,7 @@ const submittedDetail: ProposalDetail = {
   status: "submitted",
   submitted_at: "2026-09-25T09:40:00Z",
   submitted_version_number: 2,
+  decided_at: null,
   owner: { id: "u9", display_name: "Tomás Reyes" },
 };
 

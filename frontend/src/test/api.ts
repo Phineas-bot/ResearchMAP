@@ -9,8 +9,10 @@ import { type Institution, NO_INSTITUTION } from "../design/institution";
 import { InstitutionProvider } from "../design/InstitutionProvider";
 import type { Me, RoleAssignment } from "../features/identity/api";
 
+/** Handlers may read the URL, for example to answer by query string. */
 export type Handler = (
   init: RequestInit | undefined,
+  url: URL,
 ) => Response | Promise<Response>;
 
 export function json(status: number, body?: unknown): Response {
@@ -81,7 +83,7 @@ export function mockApi(routes: Record<string, Handler | Handler[]>) {
           : route[0]
         : route;
       if (!handler) throw new Error(`Unexpected request: ${key}`);
-      return handler(init);
+      return handler(init, url);
     },
   );
   vi.stubGlobal("fetch", fetchMock);

@@ -37,9 +37,21 @@ def postgres_engine() -> Iterator[Engine]:
         pytest.skip("TEST_DATABASE_URL is not set")
     config = Config(str(BACKEND_ROOT / "alembic.ini"))
     config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
+    engine = create_database_engine(database_url)
+    # Earlier runs leave rows behind. Downgrades refuse to discard submitted or decided
+    # proposals, so empty the tables before the downgrade and upgrade round trip.
+    with engine.begin() as connection:
+        leftover = connection.execute(
+            text(
+                "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
+                " AND tablename <> 'alembic_version'"
+            )
+        ).scalars()
+        names = ", ".join(f'"{name}"' for name in leftover)
+        if names:
+            connection.execute(text(f"TRUNCATE {names} CASCADE"))
     command.downgrade(config, "base")
     command.upgrade(config, "head")
-    engine = create_database_engine(database_url)
     yield engine
     engine.dispose()
 
@@ -50,7 +62,8 @@ def database(postgres_engine: Engine) -> Engine:
         # Roles are reference data seeded by migration and are kept.
         connection.execute(
             text(
-                "TRUNCATE proposal_overlap_matches, proposal_overlap_analyses, "
+                "TRUNCATE research_works, proposal_decisions, "
+                "proposal_overlap_matches, proposal_overlap_analyses, "
                 "proposal_text_embeddings, knowledge_index_versions, "
                 "proposal_versions, research_proposals, background_jobs, "
                 "outbox_events, stored_objects, audit_records, auth_sessions, "

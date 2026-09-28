@@ -31,10 +31,12 @@ export function visibilityOf(status: string): Visibility {
       };
     case "approved":
     case "rejected":
+      // Wider organizational access arrives with RM-025; until then only the
+      // owner and the department's coordinators read decided proposals.
       return {
-        icon: "building",
-        short: "Your organizational scope",
-        sentence: "People in the authorized organizational scope can see it",
+        icon: "eye",
+        short: "You and your coordinator",
+        sentence: "You and your department coordinator can see it",
       };
     default:
       return {

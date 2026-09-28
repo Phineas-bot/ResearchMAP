@@ -8,6 +8,7 @@ from app.identity import tables as identity_tables
 from app.organization import tables as organization_tables
 from app.research_knowledge import tables as research_knowledge_tables
 from app.research_lifecycle import tables as research_lifecycle_tables
+from app.review_supervision import tables as review_supervision_tables
 from app.system import work as system_work
 from app.system.database import metadata
 
@@ -17,6 +18,7 @@ REGISTERED_TABLE_MODULES = (
     organization_tables,
     research_knowledge_tables,
     research_lifecycle_tables,
+    review_supervision_tables,
     system_work,
 )
 

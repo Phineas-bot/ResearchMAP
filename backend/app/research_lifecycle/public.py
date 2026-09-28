@@ -21,7 +21,20 @@ from uuid import UUID
 from sqlalchemy import Connection, select
 
 from app.identity.public import Principal, display_names
-from app.research_lifecycle.proposals import Proposal, audience, proposals_by_id
+from app.research_lifecycle.proposals import (
+    Audience,
+    Proposal,
+    audience,
+    lock_proposal,
+    proposals_by_id,
+)
+from app.research_lifecycle.research_works import (
+    NEXT_STATUS,
+    Outcome,
+    ResearchWork,
+    apply_decision,
+    research_work_for,
+)
 from app.research_lifecycle.tables import proposal_versions, research_proposals
 
 ScopeKind = Literal["owner", "department"]
@@ -245,8 +258,107 @@ def revision_references(
     }
 
 
+@dataclass(frozen=True, slots=True)
+class DecisionTarget:
+    """A proposal revision a principal is asking to decide, with its proposal locked."""
+
+    proposal_id: UUID
+    version_id: UUID
+    version_number: int
+    audience: Audience
+    status: str
+    submitted_version_id: UUID | None
+    owner_user_id: UUID
+    department_id: UUID
+    research_type: str
+
+
+def decision_target(
+    connection: Connection, principal: Principal, version_id: UUID
+) -> DecisionTarget | None:
+    """Lock the revision's proposal for a decision; None when it is concealed from the caller.
+
+    Coordinators reach only the latest submitted revision, exactly as they read it.
+    """
+    row = connection.execute(
+        select(proposal_versions.c.proposal_id, proposal_versions.c.version_number).where(
+            proposal_versions.c.id == version_id
+        )
+    ).first()
+    if row is None:
+        return None
+    proposal_id, version_number = row
+    proposal = lock_proposal(connection, proposal_id)
+    if proposal is None:
+        return None
+    reader = audience(principal, proposal)
+    if reader is None or (reader == "coordinator" and version_id != proposal.submitted_version_id):
+        return None
+    return DecisionTarget(
+        proposal_id=proposal.id,
+        version_id=version_id,
+        version_number=version_number,
+        audience=reader,
+        status=proposal.status,
+        submitted_version_id=proposal.submitted_version_id,
+        owner_user_id=proposal.owner_user_id,
+        department_id=proposal.department_id,
+        research_type=proposal.research_type,
+    )
+
+
+def apply_proposal_decision(
+    connection: Connection,
+    target: DecisionTarget,
+    *,
+    outcome: Outcome,
+    decision_id: UUID,
+    actor: Principal,
+    policy_version: str,
+    now: datetime,
+) -> ResearchWork | None:
+    """Apply a recorded decision to the submitted revision it was made on.
+
+    The caller obtained ``target`` from ``decision_target`` in the same transaction, so
+    the proposal is still locked, and has checked the actor's authority.
+    """
+    proposal = lock_proposal(connection, target.proposal_id)
+    assert proposal is not None and proposal.submitted_version_id == target.version_id
+    return apply_decision(
+        connection,
+        proposal,
+        outcome=outcome,
+        decision_id=decision_id,
+        actor=actor,
+        policy_version=policy_version,
+        now=now,
+    )
+
+
+def proposal_audience(
+    connection: Connection, principal: Principal, proposal_id: UUID
+) -> Audience | None:
+    """How the principal may read a proposal, or None when it is concealed."""
+    proposal = proposals_by_id(connection, [proposal_id]).get(proposal_id)
+    return None if proposal is None else audience(principal, proposal)
+
+
+def research_work_of(connection: Connection, proposal_id: UUID) -> ResearchWork | None:
+    """The ResearchWork an approved proposal became, if any."""
+    return research_work_for(connection, proposal_id)
+
+
 __all__ = [
+    "NEXT_STATUS",
+    "Audience",
     "CheckScope",
+    "DecisionTarget",
+    "Outcome",
+    "ResearchWork",
+    "apply_proposal_decision",
+    "decision_target",
+    "proposal_audience",
+    "research_work_of",
     "ProposalAccess",
     "RevisionAccess",
     "RevisionReference",

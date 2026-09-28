@@ -43,6 +43,7 @@ const summary: ProposalSummary = {
   owner: { id: "u1", display_name: "Rui Researcher" },
   submitted_at: null,
   submitted_version_number: null,
+  decided_at: null,
   current_version_number: 2,
   created_at: revisionOne.created_at,
   updated_at: revisionTwo.created_at,
@@ -58,6 +59,7 @@ const secondSummary: ProposalSummary = {
 
 const detail: ProposalDetail = {
   ...summary,
+  research_work: null,
   current_revision: revisionTwo,
   revisions: [revisionOne, revisionTwo].map(
     ({ id, version_number, title, created_at }) => ({
