@@ -1,9 +1,11 @@
 from sqlalchemy import (
     JSON,
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
@@ -11,6 +13,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
@@ -114,4 +117,164 @@ research_works = Table(
     UniqueConstraint("decision_id"),
     CheckConstraint(RESEARCH_TYPE_CHECK, name="research_type"),
     CheckConstraint("status IN ('active', 'completed', 'archived')", name="status"),
+)
+
+# Who completes a workflow stage. Supervisors and examiners act only once RM-025 records
+# their assignment. The final stage has no responsible role.
+WORKFLOW_ROLES = (
+    "('owner', 'supervisor', 'examiner', 'department_coordinator', 'faculty_administrator',"
+    " 'research_administrator')"
+)
+
+# Versioned workflow templates (policy section 1.2). Versions arrive through reviewed data
+# migrations, and at most one per research type is active. A PostgreSQL trigger allows
+# only retiring a version; stages and transitions never change once a workflow uses them.
+workflow_templates = Table(
+    "workflow_templates",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("research_type", String(30), nullable=False),
+    Column("version", Integer(), nullable=False),
+    Column("name", String(120), nullable=False),
+    Column("status", String(20), nullable=False),
+    Column("policy_version", String(80), nullable=False),
+    Column("activated_at", _TIMESTAMP, nullable=False),
+    Column("retired_at", _TIMESTAMP),
+    UniqueConstraint("research_type", "version"),
+    CheckConstraint(RESEARCH_TYPE_CHECK, name="research_type"),
+    CheckConstraint("version >= 1", name="version"),
+    CheckConstraint("status IN ('active', 'retired')", name="status"),
+    CheckConstraint("(status = 'retired') = (retired_at IS NOT NULL)", name="retirement"),
+    Index(
+        "uq_workflow_templates_active",
+        "research_type",
+        unique=True,
+        postgresql_where=text("status = 'active'"),
+        sqlite_where=text("status = 'active'"),
+    ),
+)
+
+workflow_stages = Table(
+    "workflow_stages",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("template_id", Uuid(), ForeignKey("workflow_templates.id"), nullable=False),
+    Column("code", String(40), nullable=False),
+    Column("name", String(120), nullable=False),
+    Column("sequence", Integer(), nullable=False),
+    Column("responsible", String(40)),
+    # The ResearchWork's status while its workflow is at this stage.
+    Column("work_status", String(20), nullable=False),
+    UniqueConstraint("template_id", "code"),
+    UniqueConstraint("template_id", "sequence"),
+    UniqueConstraint("template_id", "id"),
+    CheckConstraint(f"responsible IS NULL OR responsible IN {WORKFLOW_ROLES}", name="responsible"),
+    CheckConstraint("work_status IN ('active', 'completed', 'archived')", name="work_status"),
+    CheckConstraint("sequence >= 1", name="sequence"),
+)
+
+# The actions leaving a stage. Whoever is responsible for that stage performs them.
+workflow_transitions = Table(
+    "workflow_transitions",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("template_id", Uuid(), ForeignKey("workflow_templates.id"), nullable=False),
+    Column("code", String(60), nullable=False),
+    Column("label", String(120), nullable=False),
+    Column("from_stage_id", Uuid(), nullable=False),
+    Column("to_stage_id", Uuid(), nullable=False),
+    Column("comment_required", Boolean(), nullable=False),
+    Column("sequence", Integer(), nullable=False),
+    UniqueConstraint("template_id", "code"),
+    UniqueConstraint("template_id", "id"),
+    ForeignKeyConstraint(
+        ["template_id", "from_stage_id"],
+        ["workflow_stages.template_id", "workflow_stages.id"],
+        name="fk_workflow_transitions_from_stage",
+    ),
+    ForeignKeyConstraint(
+        ["template_id", "to_stage_id"],
+        ["workflow_stages.template_id", "workflow_stages.id"],
+        name="fk_workflow_transitions_to_stage",
+    ),
+)
+
+# Exactly one per ResearchWork, pinned to the template version it started on.
+# ``revision`` counts transitions, so a request based on an earlier view is refused even
+# when the workflow has since returned to the same stage.
+workflow_instances = Table(
+    "workflow_instances",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("research_work_id", Uuid(), ForeignKey("research_works.id"), nullable=False),
+    Column("template_id", Uuid(), ForeignKey("workflow_templates.id"), nullable=False),
+    Column("current_stage_id", Uuid(), nullable=False),
+    Column("revision", Integer(), nullable=False),
+    Column("started_at", _TIMESTAMP, nullable=False),
+    Column("updated_at", _TIMESTAMP, nullable=False),
+    UniqueConstraint("research_work_id"),
+    UniqueConstraint("id", "template_id"),
+    CheckConstraint("revision >= 0", name="revision"),
+    ForeignKeyConstraint(
+        ["template_id", "current_stage_id"],
+        ["workflow_stages.template_id", "workflow_stages.id"],
+        name="fk_workflow_instances_current_stage",
+    ),
+)
+
+# Append-only (PostgreSQL trigger). Revision 0 records the start and has no action.
+workflow_history = Table(
+    "workflow_history",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("instance_id", Uuid(), nullable=False),
+    Column("template_id", Uuid(), nullable=False),
+    Column("revision", Integer(), nullable=False),
+    Column("transition_id", Uuid()),
+    Column("from_stage_id", Uuid()),
+    Column("to_stage_id", Uuid(), nullable=False),
+    Column("actor_user_id", Uuid(), ForeignKey("users.id"), nullable=False),
+    Column("actor_role", String(50)),
+    Column("comment", Text()),
+    Column("idempotency_key", String(100)),
+    Column("occurred_at", _TIMESTAMP, nullable=False),
+    UniqueConstraint("instance_id", "revision"),
+    CheckConstraint("revision >= 0", name="revision"),
+    CheckConstraint(
+        "(revision = 0 AND transition_id IS NULL AND from_stage_id IS NULL"
+        " AND idempotency_key IS NULL)"
+        " OR (revision > 0 AND transition_id IS NOT NULL AND from_stage_id IS NOT NULL"
+        " AND idempotency_key IS NOT NULL)",
+        name="entry",
+    ),
+    CheckConstraint("comment IS NULL OR length(comment) BETWEEN 1 AND 2000", name="comment"),
+    ForeignKeyConstraint(
+        ["instance_id", "template_id"],
+        ["workflow_instances.id", "workflow_instances.template_id"],
+        name="fk_workflow_history_instance",
+    ),
+    ForeignKeyConstraint(
+        ["template_id", "transition_id"],
+        ["workflow_transitions.template_id", "workflow_transitions.id"],
+        name="fk_workflow_history_transition",
+    ),
+    ForeignKeyConstraint(
+        ["template_id", "from_stage_id"],
+        ["workflow_stages.template_id", "workflow_stages.id"],
+        name="fk_workflow_history_from_stage",
+    ),
+    ForeignKeyConstraint(
+        ["template_id", "to_stage_id"],
+        ["workflow_stages.template_id", "workflow_stages.id"],
+        name="fk_workflow_history_to_stage",
+    ),
+    # One request per key and actor: a retry finds its recorded transition here.
+    Index(
+        "uq_workflow_history_idempotency",
+        "actor_user_id",
+        "idempotency_key",
+        unique=True,
+        postgresql_where=text("idempotency_key IS NOT NULL"),
+        sqlite_where=text("idempotency_key IS NOT NULL"),
+    ),
 )

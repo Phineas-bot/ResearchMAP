@@ -2,7 +2,9 @@
 
 A proposal decision moves the proposal to its next state here. Approval also creates
 exactly one ResearchWork, built from the exact approved revision rather than from the
-proposal's mutable head, with the proposal, revision and decision it came from.
+proposal's mutable head, with the proposal, revision and decision it came from. In the
+same transaction the ResearchWork starts its one workflow, pinned to the research
+type's active template version.
 """
 
 from dataclasses import dataclass
@@ -17,6 +19,7 @@ from app.identity.public import Principal
 from app.research_lifecycle.events import research_work_created
 from app.research_lifecycle.proposals import FINAL_STATUSES, Proposal, versions_by_id
 from app.research_lifecycle.tables import research_proposals, research_works
+from app.research_lifecycle.workflows import start_workflow
 from app.system.observability import current_correlation_id
 from app.system.work import append_outbox_event
 
@@ -68,6 +71,22 @@ def research_work_for(connection: Connection, proposal_id: UUID) -> ResearchWork
         .first()
     )
     return None if row is None else _research_work(row)
+
+
+def get_research_work(connection: Connection, research_work_id: UUID) -> ResearchWork | None:
+    row = (
+        connection.execute(select(research_works).where(research_works.c.id == research_work_id))
+        .mappings()
+        .first()
+    )
+    return None if row is None else _research_work(row)
+
+
+def set_work_status(connection: Connection, research_work_id: UUID, status: str) -> None:
+    """Follow the workflow into ``completed`` or ``archived``; provenance never changes."""
+    connection.execute(
+        update(research_works).where(research_works.c.id == research_work_id).values(status=status)
+    )
 
 
 def _correlation_id() -> UUID:
@@ -136,13 +155,22 @@ def apply_decision(
             created_at=work.created_at,
         )
     )
+    actor_role = None if actor.active_role is None else actor.active_role.role_code
+    template, _ = start_workflow(
+        connection,
+        research_work_id=work.id,
+        research_type=work.research_type,
+        actor_user_id=actor.user_id,
+        actor_role=actor_role,
+        now=now,
+    )
     record_audit(
         connection,
         action="research_work.created",
         resource_type="research_work",
         resource_id=work.id,
         actor_user_id=actor.user_id,
-        actor_role=None if actor.active_role is None else actor.active_role.role_code,
+        actor_role=actor_role,
         occurred_at=now,
         details={
             "proposal_id": str(work.proposal_id),
@@ -152,6 +180,9 @@ def apply_decision(
             "department_id": str(work.department_id),
             "research_type": work.research_type,
             "policy_version": policy_version,
+            "workflow_template_id": str(template.id),
+            "workflow_template_version": template.version,
+            "workflow_stage": template.stages[0].code,
         },
     )
     append_outbox_event(

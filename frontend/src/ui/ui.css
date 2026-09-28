@@ -1361,3 +1361,196 @@ textarea.input {
     font-size: var(--text-base);
   }
 }
+
+/* Stage tracker: the approved dashboard's progress line. */
+.tracker__steps {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  list-style: none;
+}
+
+.tracker__step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-5) var(--space-3) 0 0;
+  font-size: var(--text-sm);
+}
+
+/* The line from this stage to the next one. */
+.tracker__step::before {
+  position: absolute;
+  top: 5px;
+  right: 0;
+  left: 12px;
+  height: 2px;
+  background: var(--color-border);
+  content: "";
+}
+
+.tracker__step:last-child::before {
+  display: none;
+}
+
+.tracker__step--done::before {
+  background: var(--color-text);
+}
+
+.tracker__dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+}
+
+.tracker__step--done .tracker__dot {
+  border-color: var(--color-text);
+  background: var(--color-text);
+}
+
+.tracker__step--current .tracker__dot {
+  border: 3px solid var(--color-accent);
+}
+
+.tracker__label {
+  color: var(--color-text-muted);
+  line-height: var(--leading-snug);
+}
+
+.tracker__step--done .tracker__label {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.tracker__step--current .tracker__label,
+.tracker__summary-current {
+  color: var(--color-accent);
+  font-weight: var(--weight-semibold);
+}
+
+.tracker__caption {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.tracker__compact {
+  display: none;
+}
+
+.tracker__bars {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 3px;
+}
+
+.tracker__bar {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+
+.tracker__bar--done {
+  background: var(--color-text);
+}
+
+.tracker__bar--current {
+  background: var(--color-accent);
+}
+
+.tracker__summary {
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 640px) {
+  .tracker__steps {
+    display: none;
+  }
+
+  .tracker__compact {
+    display: block;
+  }
+}
+
+/* Timeline: the approved dashboard's "Recent activity", newest first. */
+.timeline {
+  list-style: none;
+}
+
+.timeline__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+
+/* The line down to the next, older event. */
+.timeline__item::before {
+  position: absolute;
+  top: 16px;
+  bottom: 0;
+  left: 5px;
+  width: 1px;
+  background: var(--color-border);
+  content: "";
+}
+
+.timeline__item:last-child {
+  padding-bottom: 0;
+}
+
+.timeline__item:last-child::before {
+  display: none;
+}
+
+.timeline__dot {
+  width: 10px;
+  height: 10px;
+  margin: 5px 1px 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+}
+
+.timeline__dot--neutral {
+  background: var(--color-text);
+}
+
+.timeline__dot--attention {
+  background: var(--status-revision-text);
+}
+
+.timeline__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.timeline__title {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.timeline__meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.timeline__quote {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--color-border);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  white-space: pre-line;
+}

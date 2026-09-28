@@ -1,0 +1,309 @@
+from collections.abc import Generator
+from contextlib import contextmanager
+from datetime import datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, Response, status
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import Connection, Engine
+
+from app.identity.public import (
+    Principal,
+    database_engine,
+    display_names,
+    require_principal,
+    utc_now,
+)
+from app.research_lifecycle.proposals import versions_by_id
+from app.research_lifecycle.workflow_service import (
+    Audience,
+    Workflow,
+    WorkflowRuleError,
+    perform_transition,
+    read_workflow,
+)
+from app.research_lifecycle.workflows import ASSIGNED_ROLES, Stage
+from app.system.problems import ApplicationProblem
+
+router = APIRouter()
+
+EngineDependency = Annotated[Engine, Depends(database_engine)]
+# Any signed-in principal may call; the service conceals work the caller may not see.
+Viewer = Annotated[Principal, Depends(require_principal)]
+IdempotencyKey = Annotated[
+    str, Header(alias="Idempotency-Key", min_length=8, max_length=100, pattern=r"^[!-~]+$")
+]
+_RULE_STATUS = {"not_found": 404, "forbidden": 403, "conflict": 409, "invalid": 422}
+StageState = Literal["done", "current", "upcoming", "skipped"]
+
+
+class TransitionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: str = Field(min_length=1, max_length=60)
+    # The workflow revision the request was based on.
+    workflow_revision: int = Field(ge=0)
+    # The 2,000-character rule is checked after trimming, with a field error.
+    comment: str | None = Field(default=None, max_length=10000)
+
+
+class PersonView(BaseModel):
+    id: UUID
+    display_name: str
+
+
+class DepartmentView(BaseModel):
+    id: UUID
+    code: str
+    name: str
+
+
+class ResearchWorkDetail(BaseModel):
+    id: UUID
+    title: str
+    research_type: str
+    status: str
+    department: DepartmentView
+    owner: PersonView
+    proposal_id: UUID
+    proposal_version_id: UUID
+    proposal_version_number: int
+    created_at: datetime
+    audience: Audience
+
+
+class TemplateView(BaseModel):
+    id: UUID
+    name: str
+    research_type: str
+    version: int
+    status: str
+    policy_version: str
+
+
+class StageRef(BaseModel):
+    code: str
+    name: str
+
+
+class StageView(StageRef):
+    sequence: int
+    responsible: str | None
+    state: StageState
+    # When the workflow last entered this stage, for done and current stages.
+    entered_at: datetime | None
+
+
+class WaitingView(BaseModel):
+    responsible: str | None
+    # True until RM-025 can assign the supervisor or examiner this stage needs.
+    awaiting_assignment: bool
+
+
+class ActionView(BaseModel):
+    code: str
+    label: str
+    to_stage: StageRef
+    comment_required: bool
+
+
+class ActionRef(BaseModel):
+    code: str
+    label: str
+
+
+class HistoryView(BaseModel):
+    id: UUID
+    revision: int
+    action: ActionRef | None
+    from_stage: StageRef | None
+    to_stage: StageRef
+    actor: PersonView
+    actor_role: str | None
+    comment: str | None
+    occurred_at: datetime
+
+
+class WorkflowView(BaseModel):
+    research_work_id: UUID
+    work_status: str
+    template: TemplateView
+    revision: int
+    current_stage: StageView
+    waiting_for: WaitingView
+    stages: list[StageView]
+    actions: list[ActionView]
+    # Newest first.
+    history: list[HistoryView]
+
+
+@contextmanager
+def _transaction(engine: Engine, *, write: bool) -> Generator[Connection]:
+    try:
+        with engine.begin() if write else engine.connect() as connection:
+            yield connection
+    except WorkflowRuleError as error:
+        raise ApplicationProblem(
+            _RULE_STATUS[error.kind], error.code, error.message, error.details
+        ) from error
+
+
+def _ref(stage: Stage) -> StageRef:
+    return StageRef(code=stage.code, name=stage.name)
+
+
+def _stages(workflow: Workflow) -> list[StageView]:
+    current = workflow.current_stage
+    entered: dict[UUID, datetime] = {}
+    for entry in workflow.history:
+        entered[entry.to_stage_id] = entry.occurred_at
+    views: list[StageView] = []
+    for stage in workflow.template.stages:
+        state: StageState
+        if stage.id == current.id:
+            state = "current"
+        elif stage.sequence < current.sequence:
+            state = "done" if stage.id in entered else "skipped"
+        else:
+            state = "upcoming"
+        views.append(
+            StageView(
+                code=stage.code,
+                name=stage.name,
+                sequence=stage.sequence,
+                responsible=stage.responsible,
+                state=state,
+                entered_at=entered.get(stage.id) if state in ("done", "current") else None,
+            )
+        )
+    return views
+
+
+def _workflow_view(connection: Connection, workflow: Workflow) -> WorkflowView:
+    template = workflow.template
+    names = display_names(connection, {entry.actor_user_id for entry in workflow.history})
+    stages = _stages(workflow)
+    current = next(stage for stage in stages if stage.state == "current")
+    history: list[HistoryView] = []
+    for entry in reversed(workflow.history):
+        transition = (
+            None if entry.transition_id is None else template.transition_by_id(entry.transition_id)
+        )
+        history.append(
+            HistoryView(
+                id=entry.id,
+                revision=entry.revision,
+                action=None
+                if transition is None
+                else ActionRef(code=transition.code, label=transition.label),
+                from_stage=None
+                if entry.from_stage_id is None
+                else _ref(template.stage(entry.from_stage_id)),
+                to_stage=_ref(template.stage(entry.to_stage_id)),
+                actor=PersonView(
+                    id=entry.actor_user_id, display_name=names.get(entry.actor_user_id, "")
+                ),
+                actor_role=entry.actor_role,
+                comment=entry.comment,
+                occurred_at=entry.occurred_at,
+            )
+        )
+    return WorkflowView(
+        research_work_id=workflow.work.id,
+        work_status=workflow.work.status,
+        template=TemplateView(
+            id=template.id,
+            name=template.name,
+            research_type=template.research_type,
+            version=template.version,
+            status=template.status,
+            policy_version=template.policy_version,
+        ),
+        revision=workflow.instance.revision,
+        current_stage=current,
+        waiting_for=WaitingView(
+            responsible=current.responsible,
+            awaiting_assignment=current.responsible in ASSIGNED_ROLES,
+        ),
+        stages=stages,
+        actions=[
+            ActionView(
+                code=action.code,
+                label=action.label,
+                to_stage=_ref(template.stage(action.to_stage_id)),
+                comment_required=action.comment_required,
+            )
+            for action in workflow.actions
+        ],
+        history=history,
+    )
+
+
+@router.get("/research-works/{research_work_id}", response_model=ResearchWorkDetail)
+def research_work_route(
+    research_work_id: UUID, principal: Viewer, engine: EngineDependency
+) -> ResearchWorkDetail:
+    """The ResearchWork, where it came from and how the caller may see it."""
+    with _transaction(engine, write=False) as connection:
+        workflow = read_workflow(connection, principal, research_work_id)
+        work = workflow.work
+        owner_name = display_names(connection, [work.owner_user_id]).get(work.owner_user_id, "")
+        version = versions_by_id(connection, [work.proposal_version_id])[work.proposal_version_id]
+        return ResearchWorkDetail(
+            id=work.id,
+            title=work.title,
+            research_type=work.research_type,
+            status=work.status,
+            department=DepartmentView(
+                id=workflow.department.id,
+                code=workflow.department.code,
+                name=workflow.department.name,
+            ),
+            owner=PersonView(id=work.owner_user_id, display_name=owner_name),
+            proposal_id=work.proposal_id,
+            proposal_version_id=work.proposal_version_id,
+            proposal_version_number=version.version_number,
+            created_at=work.created_at,
+            audience=workflow.audience,
+        )
+
+
+@router.get("/research-works/{research_work_id}/workflow", response_model=WorkflowView)
+def workflow_route(
+    research_work_id: UUID, principal: Viewer, engine: EngineDependency
+) -> WorkflowView:
+    """The current stage, the caller's available actions and the full history."""
+    with _transaction(engine, write=False) as connection:
+        return _workflow_view(connection, read_workflow(connection, principal, research_work_id))
+
+
+@router.post(
+    "/research-works/{research_work_id}/transitions",
+    response_model=WorkflowView,
+    status_code=status.HTTP_201_CREATED,
+)
+def transition_route(
+    research_work_id: UUID,
+    body: TransitionRequest,
+    principal: Viewer,
+    engine: EngineDependency,
+    idempotency_key: IdempotencyKey,
+    response: Response,
+) -> WorkflowView:
+    """Perform one workflow action; a retry with the same key returns the recorded result."""
+    with _transaction(engine, write=True) as connection:
+        workflow, created = perform_transition(
+            connection,
+            principal,
+            research_work_id,
+            action=body.action,
+            workflow_revision=body.workflow_revision,
+            comment=body.comment,
+            idempotency_key=idempotency_key,
+            now=utc_now(),
+        )
+        view = _workflow_view(connection, workflow)
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return view

@@ -1,0 +1,23 @@
+/* ResearchWork page: layout only. Shared styles live in ui.css. */
+.work-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.work-step__stage {
+  font-size: var(--text-md);
+}
+
+.work-step__form .segmented {
+  flex-wrap: wrap;
+}
+
+.work-step__moves {
+  font-size: var(--text-sm);
+}
+
+.work-history__note {
+  font-size: var(--text-sm);
+}

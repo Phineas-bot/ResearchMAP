@@ -8,6 +8,10 @@ const WORKFLOW: Record<string, { label: string; tone: BadgeTone }> = {
   revision_requested: { label: "Revision requested", tone: "attention" },
   approved: { label: "Approved", tone: "success" },
   rejected: { label: "Rejected", tone: "danger" },
+  // ResearchWork status.
+  active: { label: "Active", tone: "info" },
+  completed: { label: "Completed", tone: "success" },
+  archived: { label: "Archived", tone: "neutral" },
 };
 
 export function statusLabel(status: string): string {

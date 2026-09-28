@@ -124,8 +124,8 @@ These images are the approved Ledger mockups, rendered from the design canvas. T
 Shown in the images but not built yet:
 
 - **Header:** the search box arrives with Discover (RM-050, #29), and the notifications bell with RM-072 (#37). The Submissions, Discover and Collaboration navigation items, and counts such as "Proposals 3", arrive with their screens.
-- **Dashboard:** the deadline banner, recent activity and research works panels have no API yet.
-- **Proposal workflow:** the progress tracker, changes since the reviewed revision and collapsed unchanged fields are not built yet. Statuses, the coordinator's feedback and "Resubmit for review" are built (RM-021, RM-023).
+- **Dashboard:** the deadline banner, recent activity and research works panels have no API yet. Their stage tracker and activity timeline are built as `StageTracker` and `Timeline`, and used on the ResearchWork page (RM-024).
+- **Proposal workflow:** the proposal's progress tracker, changes since the reviewed revision and collapsed unchanged fields are not built yet. Statuses, the coordinator's feedback and "Resubmit for review" are built (RM-021, RM-023).
 - **Evidence:** the editor's Edit, History and Evidence tabs are built as a detail page (Current revision, Full history and Evidence tabs) with a separate edit page. The related-work check panel sits beside the revision trail (RM-022).
 - **Keywords:** the images show keyword chips; the built form uses one comma-separated field.
 - **Review queue:** the reviewer column, the preview panel beside the list and the summary pills come with reviewer assignment (RM-025). The Decided tab lists all decided proposals rather than "this term". Each queued proposal opens on its own read-only page instead of the preview panel. The Related work column shows the check's state; "Ready" replaces the image's "4 related" until an evaluated threshold exists.
@@ -154,6 +154,9 @@ Shown in the images but not built yet:
 | Facts list | `.facts` in `ui.css` | Label and value pairs in a solid panel, such as "About this check". |
 | Related-work check and report | `features/evidence/` | `CheckPanel` shows a check's state and next action; the report lists match cards (dashed, ranked, with topic, method, technology and context evidence and an excerpt) beside "About this check", "How to read it" and "Earlier runs". |
 | `RevisionTrail` | `ui/RevisionTrail.tsx` | Saved revisions, newest first, with visibility and links; can show unsaved edits. |
+| `StageTracker` | `ui/StageTracker.tsx` | Ordered stages with the current one marked, as in the approved dashboard: dots and labels on wide screens, one bar per stage and "Stage n of m" on phones. States are done, current, upcoming and skipped; skipped stages read "Not needed". |
+| `Timeline` | `ui/Timeline.tsx` | Dated events joined by a line, newest first, as in the dashboard's "Recent activity": a title, a muted line naming who and when, and an optional quote. Dot tones are accent, neutral (the start) and attention. |
+| Next step panel | `features/research_works/NextStepPanel.tsx` | A ResearchWork's current stage, who acts next and the viewer's actions, laid out like the Decision panel: a `SegmentedControl` when there is more than one action, a comment `Field` with a character count, and `ErrorSummary`. |
 | `PageHeader` | `ui/PageHeader.tsx` | Breadcrumb, title, description, status line and actions. |
 | Checklist | `.checklist` in `ui.css` | Recorded or required items, each with a check or missing mark and a word saying which, for example the completeness check before submitting. |
 | List toolbar | `.list-toolbar` and `.search-input` in `ui.css` | A filter or count on the left and a labelled search box on the right, above a row list. |
