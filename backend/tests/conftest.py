@@ -8,13 +8,18 @@ from alembic import command
 from alembic.config import Config
 from api_support import PASSWORD
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, select, text
+from sqlalchemy import Engine, RowMapping, Table, select, text
 
 from app.identity.cli import seed_demo
 from app.identity.public import utc_now
 from app.identity.tables import users
 from app.intelligence.embeddings import HashingEmbedder
 from app.main import create_app
+from app.research_lifecycle.tables import (
+    workflow_stages,
+    workflow_templates,
+    workflow_transitions,
+)
 from app.system.database import create_database_engine
 from app.system.readiness import ReadinessService
 
@@ -52,17 +57,29 @@ def postgres_engine() -> Iterator[Engine]:
             connection.execute(text(f"TRUNCATE {names} CASCADE"))
     command.downgrade(config, "base")
     command.upgrade(config, "head")
+    with engine.connect() as connection:
+        for table in SEEDED_WORKFLOWS:
+            SEEDED_ROWS[table.name] = list(connection.execute(select(table)).mappings())
     yield engine
     engine.dispose()
+
+
+# Workflow templates are reference data seeded by migration. Tests may add versions, and a
+# used version can never be changed or deleted, so each test starts from the seeded rows.
+SEEDED_WORKFLOWS: tuple[Table, ...] = (workflow_templates, workflow_stages, workflow_transitions)
+SEEDED_ROWS: dict[str, list[RowMapping]] = {}
 
 
 @pytest.fixture
 def database(postgres_engine: Engine) -> Engine:
     with postgres_engine.begin() as connection:
-        # Roles are reference data seeded by migration and are kept.
+        # Roles are reference data seeded by migration and are kept. TRUNCATE skips the
+        # row triggers that keep workflow history and template versions immutable.
         connection.execute(
             text(
-                "TRUNCATE research_works, proposal_decisions, "
+                "TRUNCATE workflow_history, workflow_instances, workflow_transitions, "
+                "workflow_stages, workflow_templates, "
+                "research_works, proposal_decisions, "
                 "proposal_overlap_matches, proposal_overlap_analyses, "
                 "proposal_text_embeddings, knowledge_index_versions, "
                 "proposal_versions, research_proposals, background_jobs, "
@@ -71,6 +88,8 @@ def database(postgres_engine: Engine) -> Engine:
                 "departments, faculties"
             )
         )
+        for table in SEEDED_WORKFLOWS:
+            connection.execute(table.insert(), [dict(row) for row in SEEDED_ROWS[table.name]])
     return postgres_engine
 
 

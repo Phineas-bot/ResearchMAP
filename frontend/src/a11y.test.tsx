@@ -21,6 +21,7 @@ import {
   signedOut,
 } from "./test/api";
 import { check, latest, noChecks, report } from "./test/evidence";
+import { researchWork, workflowAt } from "./test/workflows";
 
 const revision = {
   id: "v1",
@@ -480,6 +481,61 @@ describe("accessibility of the restyled screens", () => {
 
     renderAt("/proposals/p1");
     await screen.findByText(/Changes requested on/);
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("research work page: actions, errors, assignment wait and finished workflow", async () => {
+    const corrections = {
+      code: "REQUEST_FACULTY_CORRECTIONS",
+      label: "Request corrections",
+      to_stage: { code: "CORRECTIONS", name: "Corrections" },
+      comment_required: true,
+    };
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/research-works/w1": [
+        () => json(200, researchWork({ audience: "faculty_administrator" })),
+        () => json(200, researchWork()),
+        () => json(200, researchWork({ status: "archived" })),
+      ],
+      "GET /api/v1/research-works/w1/workflow": [
+        () =>
+          json(
+            200,
+            workflowAt("FACULTY_REVIEW", {
+              template: "FACULTY_RESEARCH",
+              actions: [corrections],
+            }),
+          ),
+        () => json(200, workflowAt("SUPERVISOR_REVIEW")),
+        () =>
+          json(
+            200,
+            workflowAt("ARCHIVED", {
+              template: "FACULTY_RESEARCH",
+              work_status: "archived",
+            }),
+          ),
+      ],
+    });
+    renderAt("/research-works/w1");
+    const panel = await screen.findByRole("region", { name: "Next step" });
+    fireEvent.click(
+      within(panel).getByRole("button", { name: "Request corrections" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Explain this step in at least 10 characters.",
+    );
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/research-works/w1");
+    await screen.findByText("Awaiting assignment of a supervisor.");
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/research-works/w1");
+    await screen.findByText(/This workflow is complete/);
     expect(await seriousViolations()).toEqual([]);
   });
 });

@@ -16,7 +16,7 @@ A Department Coordinator approves, rejects or requests revision of one exact sub
   - It is built from the exact approved revision: its title comes from that revision, and its type, department and owner from the proposal, which never change after creation.
   - It starts `active`.
   - It records the proposal, the revision and the decision it came from. A PostgreSQL trigger rejects any change to that provenance and any delete.
-  - Workflow templates come with RM-024.
+  - In the same transaction it starts its workflow at `ACTIVE_RESEARCH`, pinned to the research type's active template version. See [research-works.md](research-works.md).
 - **Immutability:** decisions are append-only; a PostgreSQL trigger rejects updates and deletes.
 
 ## Endpoints
@@ -51,7 +51,7 @@ Every decision needs the `X-CSRF-Token` header.
 The decision, the proposal transition, any ResearchWork, the audit records and the events commit in one transaction.
 
 - **Audit `proposal.decided`:** the actor and their role, the decision ID, the decision, the revision ID and number, the previous and next status, the department and faculty, the policy version (`v1-implementation-policies@2026-09-21`), whether a rationale was recorded, and the ResearchWork ID.
-- **Audit `research_work.created`:** records the ResearchWork's provenance and the policy version. It is written on approval only.
+- **Audit `research_work.created`:** records the ResearchWork's provenance, the policy version, and the workflow template, version and first stage. It is written on approval only.
 - **Event `review_supervision.proposal_decided`**, version 1: the decision, proposal and revision, the outcome, the next status, the department, the owner and any ResearchWork. It carries no rationale or research text.
 - **Event `research_lifecycle.research_work_created`**, version 1: the ResearchWork, proposal, revision and decision, the department, the research type and the owner.
 
@@ -71,5 +71,5 @@ Notification delivery (RM-072) will consume the events.
 - **Review queue:** To review, Awaiting resubmission and Decided tabs.
 - **Researcher proposal page:**
   - a revision request shows who asked, when and why, with "Resubmit for review" and "Edit draft";
-  - an approval shows the ResearchWork it created;
+  - an approval shows the ResearchWork it created, linked to its page;
   - a rejection shows its reason and a link to start a new proposal.

@@ -79,3 +79,46 @@ def research_work_created(
             "created_at": created_at.isoformat(),
         },
     )
+
+
+WORKFLOW_TRANSITIONED = "research_lifecycle.workflow_transitioned"
+
+
+def workflow_transitioned(
+    *,
+    research_work_id: UUID,
+    instance_id: UUID,
+    template_id: UUID,
+    template_version: int,
+    action: str,
+    from_stage: str,
+    to_stage: str,
+    revision: int,
+    department_id: UUID,
+    owner_user_id: UUID,
+    actor_user_id: UUID,
+    occurred_at: datetime,
+    correlation_id: UUID,
+) -> OutboxMessage:
+    """A ResearchWork's workflow moved to another stage. Comments stay out of events."""
+    return OutboxMessage(
+        event_type=WORKFLOW_TRANSITIONED,
+        event_version=1,
+        aggregate_type="research_work",
+        aggregate_id=research_work_id,
+        actor=f"user:{actor_user_id}",
+        correlation_id=correlation_id,
+        payload={
+            "research_work_id": str(research_work_id),
+            "workflow_instance_id": str(instance_id),
+            "template_id": str(template_id),
+            "template_version": template_version,
+            "action": action,
+            "from_stage": from_stage,
+            "to_stage": to_stage,
+            "revision": revision,
+            "department_id": str(department_id),
+            "owner_user_id": str(owner_user_id),
+            "occurred_at": occurred_at.isoformat(),
+        },
+    )

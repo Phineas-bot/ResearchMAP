@@ -67,7 +67,10 @@ export function DecisionOutcome({ proposal }: { proposal: ProposalDetail }) {
           {proposal.research_work ? (
             <>
               {" "}
-              It is now an active research work, “{proposal.research_work.title}
+              It is now an active research work, “
+              <Link to={`/research-works/${proposal.research_work.id}`}>
+                {proposal.research_work.title}
+              </Link>
               ”.
             </>
           ) : null}
@@ -77,9 +80,15 @@ export function DecisionOutcome({ proposal }: { proposal: ProposalDetail }) {
             {latest.rationale}
           </blockquote>
         ) : null}
-        <p>
-          Next: your department sets up the research workflow and supervision.
-        </p>
+        {proposal.research_work ? (
+          <p>
+            Next: follow its workflow on the{" "}
+            <Link to={`/research-works/${proposal.research_work.id}`}>
+              research work page
+            </Link>
+            .
+          </p>
+        ) : null}
       </Notice>
     );
   }

@@ -227,9 +227,34 @@ approved_proposal="$(curl --fail --silent --show-error --cookie "${cookie_jar}" 
 grep --quiet '"status":"approved"' <<<"${approved_proposal}"
 grep --quiet '"research_work":{"id":"' <<<"${approved_proposal}"
 grep --quiet '"title":"Smoke draft, anonymised","status":"active"' <<<"${approved_proposal}"
+
+# The ResearchWork starts its pinned BSc workflow. The coordinator has no authority over
+# the researcher's step and changes nothing; the researcher takes it, and a retry with the
+# same idempotency key returns the recorded step.
+research_work_id="$(sed -E 's/.*"research_work":\{"id":"([^"]+)".*/\1/' <<<"${approved_proposal}")"
+workflow_url="${frontend_api}/research-works/${research_work_id}/workflow"
+curl --fail --silent --show-error --cookie "${cookie_jar}" "${workflow_url}" \
+  | grep --quiet '"revision":0,"current_stage":{"code":"ACTIVE_RESEARCH"'
+first_step() {
+  curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+    --header 'Content-Type: application/json' --header "X-CSRF-Token: $1" \
+    --header "Idempotency-Key: $2" \
+    --data '{"action":"START_DRAFT_SUBMISSION","workflow_revision":0}' \
+    "${frontend_api}/research-works/${research_work_id}/transitions"
+}
+coordinator_csrf="$(csrf_of "$(sign_in_as coordinator)")"
+test "$(first_step "${coordinator_csrf}" smoke-coordinator-step)" = "403"
+researcher_csrf="$(csrf_of "$(sign_in_as researcher)")"
+test "$(first_step "${researcher_csrf}" smoke-researcher-step)" = "201"
+test "$(first_step "${researcher_csrf}" smoke-researcher-step)" = "200"
+curl --fail --silent --show-error --cookie "${cookie_jar}" "${workflow_url}" \
+  | grep --quiet '"revision":1,"current_stage":{"code":"DRAFT_SUBMISSION"'
 rm -f "${cookie_jar}"
 test "$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" -d "${POSTGRES_DB:-researchmap}" \
   -tAc "SELECT count(*) FROM research_works WHERE proposal_id = '${proposal_id}'")" = "1"
+test "$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" -d "${POSTGRES_DB:-researchmap}" \
+  -tAc "SELECT count(*) FROM workflow_history h JOIN workflow_instances i ON i.id = h.instance_id
+        WHERE i.research_work_id = '${research_work_id}'")" = "2"
 
 curl --fail --silent --show-error http://localhost:${FRONTEND_PORT:-3000}/ \
   | grep --quiet "ResearchMAP"

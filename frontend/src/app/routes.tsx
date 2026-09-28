@@ -16,6 +16,7 @@ import {
 } from "../features/proposals/ProposalEditorPages";
 import { ProposalListPage } from "../features/proposals/ProposalListPage";
 import { SubmitProposalPage } from "../features/proposals/SubmitProposalPage";
+import { ResearchWorkPage } from "../features/research_works/ResearchWorkPage";
 import { ReviewProposalPage } from "../features/reviews/ReviewProposalPage";
 import { ReviewQueuePage } from "../features/reviews/ReviewQueuePage";
 import { Brand } from "../ui/Brand";
@@ -72,6 +73,10 @@ function AuthenticatedApp({ me }: { me: Me }) {
         <Route
           path="proposals/:proposalId/revisions/:revisionId"
           element={<RevisionPage />}
+        />
+        <Route
+          path="research-works/:researchWorkId"
+          element={<ResearchWorkPage me={me} />}
         />
         {NAVIGATION.filter(
           (item) =>

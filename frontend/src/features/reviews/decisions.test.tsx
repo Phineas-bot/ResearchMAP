@@ -346,6 +346,9 @@ describe("the researcher's view of a decision", () => {
     expect(notice).toHaveTextContent(
       `It is now an active research work, “${summary.title}”.`,
     );
+    expect(
+      within(notice).getByRole("link", { name: summary.title }),
+    ).toHaveAttribute("href", "/research-works/w1");
     expect(screen.queryByRole("link", { name: "Edit draft" })).toBeNull();
     // Only the owner and the department's coordinators can read it until RM-025.
     expect(

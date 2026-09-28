@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { isApiProblemError } from "../../api/client";
 import { StatusBadge } from "../../ui/Badge";
@@ -81,7 +82,13 @@ function RecordedDecision({ decision }: { decision: ProposalDecision }) {
         </blockquote>
       ) : null}
       {decision.research_work ? (
-        <p>Research work created: “{decision.research_work.title}”.</p>
+        <p>
+          Research work created: “
+          <Link to={`/research-works/${decision.research_work.id}`}>
+            {decision.research_work.title}
+          </Link>
+          ”.
+        </p>
       ) : null}
       {decision.decision === "request_revision" ? (
         <p className="muted">

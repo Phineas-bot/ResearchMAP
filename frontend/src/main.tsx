@@ -8,6 +8,7 @@ import "./features/identity/identity.css";
 import "./features/proposals/proposals.css";
 import "./features/reviews/reviews.css";
 import "./features/evidence/evidence.css";
+import "./features/research_works/research_works.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
