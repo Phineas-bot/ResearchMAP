@@ -18,6 +18,15 @@
   font-size: var(--text-sm);
 }
 
+/* The exact file a submission step submits, or why it can't be submitted yet. */
+.work-step__file {
+  overflow-wrap: anywhere;
+}
+
+.work-step__file--missing {
+  color: var(--color-error-text);
+}
+
 .work-history__note {
   font-size: var(--text-sm);
 }

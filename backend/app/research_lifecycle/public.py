@@ -24,6 +24,7 @@ from app.identity.public import Principal, display_names
 from app.organization.public import get_department
 from app.research_lifecycle.access import Audience as WorkAudience
 from app.research_lifecycle.access import work_audience
+from app.research_lifecycle.contracts import SubmissionEvidence
 from app.research_lifecycle.proposals import (
     Audience,
     Proposal,
@@ -41,7 +42,8 @@ from app.research_lifecycle.research_works import (
 )
 from app.research_lifecycle.tables import proposal_versions, research_proposals
 from app.research_lifecycle.team import load_team
-from app.research_lifecycle.workflows import history_of, instance_of, load_template
+from app.research_lifecycle.workflow_service import WorkflowRuleError, perform_transition
+from app.research_lifecycle.workflows import history_of, instance_of, keyed_entry, load_template
 
 ScopeKind = Literal["owner", "department"]
 
@@ -441,8 +443,54 @@ def workflow_progress(connection: Connection, research_work_id: UUID) -> Workflo
     )
 
 
+@dataclass(frozen=True, slots=True)
+class SubmittedStep:
+    # The workflow revision the submission step created.
+    revision: int
+    # False when an idempotent retry returned the step recorded earlier.
+    created: bool
+
+
+def submit_workflow_step(
+    connection: Connection,
+    principal: Principal,
+    research_work_id: UUID,
+    *,
+    action: str,
+    workflow_revision: int,
+    comment: str | None,
+    idempotency_key: str,
+    now: datetime,
+    evidence: SubmissionEvidence,
+) -> SubmittedStep:
+    """Perform a submission transition with its evidence binder (RM-031).
+
+    The workflow's own rules apply unchanged, in their order; a refusal raises
+    ``WorkflowRuleError`` and writes nothing.
+    """
+    workflow, created = perform_transition(
+        connection,
+        principal,
+        research_work_id,
+        action=action,
+        workflow_revision=workflow_revision,
+        comment=comment,
+        idempotency_key=idempotency_key,
+        now=now,
+        evidence=evidence,
+    )
+    if created:
+        return SubmittedStep(revision=workflow.instance.revision, created=True)
+    keyed = keyed_entry(connection, principal.user_id, idempotency_key)
+    assert keyed is not None
+    return SubmittedStep(revision=keyed[1].revision, created=False)
+
+
 __all__ = [
     "NEXT_STATUS",
+    "SubmittedStep",
+    "WorkflowRuleError",
+    "submit_workflow_step",
     "ProgressStep",
     "WorkAccess",
     "WorkAudience",

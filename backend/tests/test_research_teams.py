@@ -15,7 +15,9 @@ from fastapi.testclient import TestClient
 from research_support import Actor, approved_work, grant, moved, person, science
 from sqlalchemy import Engine, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
+from submission_support import submitted
 
+from app.documents_submissions.storage import SubmissionFileStore
 from app.governance_audit.public import audit_trail
 from app.identity.public import utc_now
 from app.organization.public import create_faculty, find_department_id
@@ -120,10 +122,12 @@ def rows(database: Engine, work_id: str) -> tuple[int, int, int, int, int]:
         )
 
 
-def to_supervisor_review(app_factory: AppFactory, work_id: str) -> None:
+def to_supervisor_review(
+    app_factory: AppFactory, database: Engine, store: SubmissionFileStore, work_id: str
+) -> None:
     owner = Actor(app_factory(), "researcher")
     moved(owner, work_id, "START_DRAFT_SUBMISSION", 0)
-    moved(owner, work_id, "SUBMIT_DRAFT", 1)
+    submitted(owner, database, store, work_id, "SUBMIT_DRAFT", 1)
 
 
 def test_the_lead_researcher_is_recorded_and_system_managed(
@@ -156,7 +160,11 @@ def test_the_lead_researcher_is_recorded_and_system_managed(
 
 
 def test_an_assigned_supervisor_sees_the_work_and_performs_its_stage(
-    app_factory: AppFactory, database: Engine, people: dict[str, UUID], cast: Cast
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    cast: Cast,
+    submission_store: SubmissionFileStore,
 ) -> None:
     work_id = approved_work(app_factory)
     coordinator = Actor(app_factory(), "coordinator")
@@ -164,7 +172,7 @@ def test_an_assigned_supervisor_sees_the_work_and_performs_its_stage(
     assert supervisor.workflow(work_id).status_code == 404
 
     change = assigned(coordinator, work_id, "supervisor", cast.sam, 0)
-    to_supervisor_review(app_factory, work_id)
+    to_supervisor_review(app_factory, database, submission_store, work_id)
     workflow = body(supervisor.workflow(work_id))
 
     assert change["team_revision"] == 1
@@ -507,12 +515,16 @@ def test_ending_an_assignment_needs_a_reason_and_ends_access(
 
 
 def test_a_revoked_role_ends_authority_and_marks_the_assignment_ineligible(
-    app_factory: AppFactory, database: Engine, people: dict[str, UUID], cast: Cast
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    cast: Cast,
+    submission_store: SubmissionFileStore,
 ) -> None:
     work_id = approved_work(app_factory)
     coordinator = Actor(app_factory(), "coordinator")
     assigned(coordinator, work_id, "supervisor", cast.sam, 0)
-    to_supervisor_review(app_factory, work_id)
+    to_supervisor_review(app_factory, database, submission_store, work_id)
     supervisor = Actor(app_factory(), "sam")
     assert body(supervisor.workflow(work_id))["actions"]
 
@@ -653,7 +665,11 @@ def listed(actor: Actor, view: str) -> tuple[int, set[str]]:
 
 
 def test_counts_reconcile_with_lists_and_respect_boundaries(
-    app_factory: AppFactory, database: Engine, people: dict[str, UUID], cast: Cast
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    cast: Cast,
+    submission_store: SubmissionFileStore,
 ) -> None:
     faculty = science(database)
     grant(app_factory, people["coordinator"], "department_coordinator", department_id=cast.math)
@@ -674,10 +690,10 @@ def test_counts_reconcile_with_lists_and_respect_boundaries(
     coordinator = Actor(app_factory(), "coordinator").act_as("department_coordinator", "CS")
     moved(owner, thesis, "REQUEST_PROGRESS_REVIEW", 0)
     assigned(coordinator, bsc, "supervisor", cast.sam, 0)
-    to_supervisor_review(app_factory, bsc)
+    to_supervisor_review(app_factory, database, submission_store, bsc)
     dean = Actor(app_factory(), "mathematician").act_as("faculty_administrator")
     moved(owner, faculty_work, "START_OUTPUT_SUBMISSION", 0)
-    moved(owner, faculty_work, "SUBMIT_OUTPUT", 1)
+    submitted(owner, database, submission_store, faculty_work, "SUBMIT_OUTPUT", 1)
     moved(dean, faculty_work, "APPROVE", 2)
 
     expected: dict[str, tuple[Actor, dict[str, set[str]]]] = {

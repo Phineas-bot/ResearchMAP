@@ -21,7 +21,10 @@ from research_support import (
 )
 from sqlalchemy import Engine, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
+from submission_support import open_submission, scan, submit, submitted, uploaded
 
+from app.documents_submissions.jobs import submission_outbox_handlers
+from app.documents_submissions.storage import SubmissionFileStore
 from app.governance_audit.public import audit_trail
 from app.identity.public import utc_now
 from app.organization.public import create_faculty, find_department_id
@@ -30,7 +33,7 @@ from app.research_lifecycle.tables import (
     workflow_templates,
     workflow_transitions,
 )
-from app.system.work import outbox_events
+from app.system.work import outbox_events, relay_outbox
 
 pytestmark = pytest.mark.postgres
 
@@ -228,12 +231,15 @@ def test_invalid_role_or_state_transitions_write_nothing(
 
 
 def test_supervisor_stages_wait_for_an_assignment_nobody_can_bypass(
-    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
 ) -> None:
     work_id = approved_work(app_factory)
     owner = Actor(app_factory(), "researcher")
     moved(owner, work_id, "START_DRAFT_SUBMISSION", 0)
-    workflow = moved(owner, work_id, "SUBMIT_DRAFT", 1)
+    workflow = submitted(owner, database, submission_store, work_id, "SUBMIT_DRAFT", 1)
     coordinator = Actor(app_factory(), "coordinator")
     before = counts(database, work_id)
 
@@ -322,7 +328,10 @@ def test_idempotent_retry_returns_the_recorded_transition_and_reuse_conflicts(
 
 
 def test_concurrent_requests_record_exactly_one_transition(
-    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
 ) -> None:
     work_id = approved_work(app_factory)
     owners = [Actor(app_factory(), "researcher") for _ in range(4)]
@@ -331,11 +340,16 @@ def test_concurrent_requests_record_exactly_one_transition(
     def same_key(actor: Actor) -> int:
         return actor.move(work_id, "START_DRAFT_SUBMISSION", 0, key=key).status_code
 
-    def fresh_key(actor: Actor) -> int:
-        return actor.move(work_id, "SUBMIT_DRAFT", 1).status_code
-
     with ThreadPoolExecutor(max_workers=2) as pool:
         retried = sorted(pool.map(same_key, owners[:2]))
+    relay_outbox(database, submission_outbox_handlers(), batch_size=200)
+    draft = open_submission(owners[0], work_id)
+    version = uploaded(owners[0], draft)["id"]
+    scan(database, submission_store)
+
+    def fresh_key(actor: Actor) -> int:
+        return submit(actor, draft, version, "SUBMIT_DRAFT", 1).status_code
+
     with ThreadPoolExecutor(max_workers=2) as pool:
         raced = sorted(pool.map(fresh_key, owners[2:]))
 
@@ -530,7 +544,10 @@ def test_workflow_history_and_pinning_are_enforced_by_the_database(
 
 
 def test_faculty_research_completes_and_is_archived_by_the_right_people(
-    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
 ) -> None:
     grant(
         app_factory, people["mathematician"], "faculty_administrator", faculty_id=science(database)
@@ -543,7 +560,7 @@ def test_faculty_research_completes_and_is_archived_by_the_right_people(
 
     assert archivist.workflow(work_id).status_code == 404
     moved(owner, work_id, "START_OUTPUT_SUBMISSION", 0)
-    review = moved(owner, work_id, "SUBMIT_OUTPUT", 1)
+    review = submitted(owner, database, submission_store, work_id, "SUBMIT_OUTPUT", 1)
     assert review["waiting_for"] == {
         "responsible": "faculty_administrator",
         "awaiting_assignment": False,
@@ -554,7 +571,7 @@ def test_faculty_research_completes_and_is_archived_by_the_right_people(
     ]
     assert dean.move(work_id, "REQUEST_FACULTY_CORRECTIONS", 2).status_code == 422
     moved(dean, work_id, "REQUEST_FACULTY_CORRECTIONS", 2, REASON)
-    moved(owner, work_id, "SUBMIT_CORRECTIONS", 3)
+    submitted(owner, database, submission_store, work_id, "SUBMIT_CORRECTIONS", 3)
     completed = moved(dean, work_id, "APPROVE", 4)
     assert completed["work_status"] == "completed"
     assert owner.client.get(f"{API}/research-works/{work_id}").json()["status"] == "completed"
@@ -585,7 +602,10 @@ def test_faculty_research_completes_and_is_archived_by_the_right_people(
 
 
 def test_skipped_stages_are_marked_and_status_follows_the_workflow(
-    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
 ) -> None:
     grant(
         app_factory, people["mathematician"], "faculty_administrator", faculty_id=science(database)
@@ -594,7 +614,7 @@ def test_skipped_stages_are_marked_and_status_follows_the_workflow(
     owner = Actor(app_factory(), "researcher")
     dean = Actor(app_factory(), "mathematician").act_as("faculty_administrator")
     moved(owner, work_id, "START_OUTPUT_SUBMISSION", 0)
-    moved(owner, work_id, "SUBMIT_OUTPUT", 1)
+    submitted(owner, database, submission_store, work_id, "SUBMIT_OUTPUT", 1)
 
     completed = moved(dean, work_id, "APPROVE", 2)
 
@@ -609,7 +629,10 @@ def test_skipped_stages_are_marked_and_status_follows_the_workflow(
 
 
 def test_staff_act_as_owners_of_their_own_work_but_never_review_it(
-    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
 ) -> None:
     faculty = science(database)
     with database.connect() as connection:
@@ -624,7 +647,7 @@ def test_staff_act_as_owners_of_their_own_work_but_never_review_it(
     )
     owner = Actor(app_factory(), "mathematician")
     moved(owner, dean_work, "START_OUTPUT_SUBMISSION", 0)
-    moved(owner, dean_work, "SUBMIT_OUTPUT", 1)
+    submitted(owner, database, submission_store, dean_work, "SUBMIT_OUTPUT", 1)
     thesis = approved_work(app_factory, "MASTERS_THESIS")
     moved(Actor(app_factory(), "researcher"), thesis, "REQUEST_PROGRESS_REVIEW", 0)
     before = [counts(database, dean_work), counts(database, thesis)]

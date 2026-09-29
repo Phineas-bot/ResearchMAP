@@ -1,4 +1,10 @@
-"""Public read boundary for modules which attach behavior to ResearchOutputs."""
+"""What other parts of ResearchMAP may use from documents and submissions.
+
+- Modules that attach behavior to ResearchOutputs read them here (RM-062).
+- The submission orchestrator binds the exact version a submission transition submits,
+  and reads the binding back for an idempotent retry (RM-031). Nothing here widens who
+  may see a version: that stays in ``versions``.
+"""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -7,6 +13,13 @@ from uuid import UUID
 from sqlalchemy import Connection
 
 from app.documents_submissions.outputs import OutputRuleError, get_output
+from app.documents_submissions.versions import (
+    Binding,
+    SubmissionRuleError,
+    bind_version,
+    binding_at,
+    submission_access,
+)
 from app.identity.public import Principal
 
 
@@ -40,4 +53,12 @@ def repository_output_target(
     )
 
 
-__all__ = ["RepositoryOutputTarget", "repository_output_target"]
+__all__ = [
+    "Binding",
+    "RepositoryOutputTarget",
+    "SubmissionRuleError",
+    "bind_version",
+    "binding_at",
+    "repository_output_target",
+    "submission_access",
+]

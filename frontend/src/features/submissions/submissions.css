@@ -17,8 +17,49 @@
   gap: var(--space-2);
 }
 
+/* Versions and the upload form sit under their requirement's line. */
+.deliverables__detail {
+  display: flex;
+  flex-basis: 100%;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--color-text);
+  font-weight: var(--weight-regular);
+}
+
 .deliverables__note,
 .output-note {
+  font-size: var(--text-sm);
+}
+
+.version-list {
+  list-style: none;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-md);
+}
+
+.version-list__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.version-list__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.version-list__checksum {
+  white-space: nowrap;
+}
+
+.upload-form__title {
+  font-size: var(--text-md);
+}
+
+.upload-form__status {
   font-size: var(--text-sm);
 }
 

@@ -287,7 +287,88 @@ step() {
     "${frontend_api}/research-works/${research_work_id}/transitions"
 }
 researcher_csrf="$(csrf_of "$(sign_in_as researcher)")"
-test "$(step "${researcher_csrf}" smoke-submit-draft SUBMIT_DRAFT 1)" = "201"
+
+# Submitting needs a clean file: the generic transition refuses it. The worker created
+# the work's submission requirements from its pinned template.
+test "$(step "${researcher_csrf}" smoke-generic-submit SUBMIT_DRAFT 1)" = "409"
+deliverables=""
+for _attempt in $(seq 1 30); do
+  deliverables="$(curl --fail --silent --show-error --cookie "${cookie_jar}" \
+    "${frontend_api}/research-works/${research_work_id}/submissions")"
+  if grep --quiet '"prepared":true' <<<"${deliverables}"; then
+    break
+  fi
+  sleep 2
+done
+draft_submission_id="$(sed -E 's/.*"items":\[\{"id":"([^"]+)".*/\1/' <<<"${deliverables}")"
+
+# The researcher uploads a PDF through the proxy; a retry with the same key returns it.
+# The proxy refuses a body over its limit before the API reads it.
+upload_dir="$(mktemp -d)"
+"${compose[@]}" exec -T api python - >"${upload_dir}/draft.pdf" <<'PYTHON'
+import sys
+content = b"BT /F1 12 Tf 72 720 Td (Smoke draft report) Tj ET"
+objects = [
+    b"<< /Type /Catalog /Pages 2 0 R >>",
+    b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>",
+    b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+]
+out = bytearray(b"%PDF-1.7\n")
+offsets = []
+for number, item in enumerate(objects, start=1):
+    offsets.append(len(out))
+    out += b"%d 0 obj\n" % number + item + b"\nendobj\n"
+xref = len(out)
+out += b"xref\n0 5\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % o for o in offsets)
+out += b"trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % xref
+sys.stdout.buffer.write(bytes(out))
+PYTHON
+upload() {
+  # A relative name inside --form, so curl builds on Windows can open the file too.
+  (cd "${upload_dir}" && curl --silent --output response.json --write-out '%{http_code}' \
+    --cookie "${cookie_jar}" --header "X-CSRF-Token: ${researcher_csrf}" \
+    --header "Idempotency-Key: $1" \
+    --form "file=@$2;type=application/pdf;filename=Smoke draft.pdf" \
+    "${frontend_api}/submissions/${draft_submission_id}/versions")
+}
+test "$(upload smoke-upload-draft draft.pdf)" = "201"
+version_id="$(sed -E 's/^\{"id":"([^"]+)".*/\1/' "${upload_dir}/response.json")"
+grep --quiet '"scan_status":"PENDING_SCAN"' "${upload_dir}/response.json"
+test "$(upload smoke-upload-draft draft.pdf)" = "200"
+head -c 54000000 /dev/zero >"${upload_dir}/too-large.pdf"
+test "$(upload smoke-upload-too-large too-large.pdf)" = "413"
+
+# The Compose worker scans it with ClamAV; only then can it be downloaded, byte for byte.
+version_url="${frontend_api}/submission-versions/${version_id}"
+scanned=""
+for _attempt in $(seq 1 90); do
+  scanned="$(curl --fail --silent --show-error --cookie "${cookie_jar}" "${version_url}")"
+  if grep --quiet '"scan_status":"CLEAN"' <<<"${scanned}"; then
+    break
+  fi
+  sleep 2
+done
+grep --quiet '"scan_status":"CLEAN"' <<<"${scanned}"
+curl --fail --silent --show-error --cookie "${cookie_jar}" --dump-header "${upload_dir}/headers" \
+  --output "${upload_dir}/downloaded.pdf" "${version_url}/file"
+grep --quiet -i '^content-disposition: attachment' "${upload_dir}/headers"
+grep --quiet -i '^x-content-type-options: nosniff' "${upload_dir}/headers"
+cmp --silent "${upload_dir}/draft.pdf" "${upload_dir}/downloaded.pdf"
+grep --quiet "\"sha256\":\"$(sha256sum "${upload_dir}/draft.pdf" | cut -d' ' -f1)\"" <<<"${scanned}"
+
+# Submitting binds that exact version to the workflow step, once even when retried.
+submit_draft() {
+  curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+    --header 'Content-Type: application/json' --header "X-CSRF-Token: ${researcher_csrf}" \
+    --header 'Idempotency-Key: smoke-submit-draft' \
+    --data "{\"submission_version_id\":\"${version_id}\",\"action\":\"SUBMIT_DRAFT\",\"workflow_revision\":1}" \
+    "${frontend_api}/submissions/${draft_submission_id}/submit"
+}
+test "$(submit_draft)" = "201"
+test "$(submit_draft)" = "200"
+rm -rf "${upload_dir}"
+
 supervisor_me="$(sign_in_as mathematician)"
 supervisor_csrf="$(csrf_of "${supervisor_me}")"
 supervisor_role="$(sed -E 's/.*"assignment_id":"([^"]+)","role_code":"supervisor".*/\1/' <<<"${supervisor_me}")"
@@ -301,19 +382,13 @@ rm -f "${cookie_jar}"
 test "$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" -d "${POSTGRES_DB:-researchmap}" \
   -tAc "SELECT count(*) FROM work_assignments WHERE research_work_id = '${research_work_id}'")" = "1"
 
-# The worker created the work's submission requirements from its pinned template; their
-# states follow the workflow. The researcher records an output, once even when retried.
+# The requirements' states follow the workflow, with the exact version submitted. The
+# researcher records an output, once even when retried.
 researcher_csrf="$(csrf_of "$(sign_in_as researcher)")"
-deliverables=""
-for _attempt in $(seq 1 30); do
-  deliverables="$(curl --fail --silent --show-error --cookie "${cookie_jar}" \
-    "${frontend_api}/research-works/${research_work_id}/submissions")"
-  if grep --quiet '"prepared":true' <<<"${deliverables}"; then
-    break
-  fi
-  sleep 2
-done
+deliverables="$(curl --fail --silent --show-error --cookie "${cookie_jar}" \
+  "${frontend_api}/research-works/${research_work_id}/submissions")"
 grep --quiet '"code":"DRAFT_REPORT","label":"Draft report"},"stage":{"code":"DRAFT_SUBMISSION","name":"Draft submission"},"state":"SUBMITTED"' <<<"${deliverables}"
+grep --quiet "\"submitted_version_id\":\"${version_id}\"" <<<"${deliverables}"
 grep --quiet '"code":"FINAL_REPORT","label":"Final report"},"stage":{"code":"FINAL_SUBMISSION","name":"Final submission"},"state":"MISSING"' <<<"${deliverables}"
 add_output() {
   curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
@@ -327,6 +402,86 @@ test "$(add_output)" = "200"
 rm -f "${cookie_jar}"
 test "$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" -d "${POSTGRES_DB:-researchmap}" \
   -tAc "SELECT count(*) FROM research_outputs WHERE research_work_id = '${research_work_id}'")" = "1"
+
+# ClamAV finds the EICAR test file inside a Word package: the version stays quarantined and
+# can't be downloaded. The test file is built and sent inside the Compose network, so the
+# host's own antivirus never sees it.
+"${compose[@]}" exec -T -e WORK_ID="${research_work_id}" api python - <<'PYTHON'
+import http.cookiejar, io, json, os, time, urllib.error, urllib.request, uuid, zipfile
+
+from app.integrations.public import EICAR
+
+base = "http://frontend:8080/api/v1"
+opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+
+def call(method, path, body=None, headers=None):
+    request = urllib.request.Request(base + path, data=body, method=method, headers=headers or {})
+    try:
+        with opener.open(request) as response:
+            return response.status, response.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.read()
+
+
+credentials = {"email": "researcher@researchmap.test", "password": "researchmap-demo-only"}
+status, me = call("POST", "/auth/sign-in", json.dumps(credentials).encode(),
+                  {"Content-Type": "application/json"})
+assert status == 200, status
+csrf = json.loads(me)["csrf_token"]
+status, listing = call("GET", f"/research-works/{os.environ['WORK_ID']}/submissions")
+final = next(item for item in json.loads(listing)["items"]
+             if item["requirement"]["code"] == "FINAL_REPORT")
+package = io.BytesIO()
+with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as docx:
+    docx.writestr("[Content_Types].xml",
+        '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/'
+        'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-'
+        'package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-'
+        'officedocument.wordprocessingml.document.main+xml"/></Types>')
+    docx.writestr("_rels/.rels",
+        '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/'
+        '2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/'
+        'officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+        '</Relationships>')
+    docx.writestr("word/document.xml",
+        '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/'
+        'wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Smoke</w:t></w:r></w:p>'
+        '</w:body></w:document>')
+    docx.writestr("word/media/eicar.com", EICAR, compress_type=zipfile.ZIP_STORED)
+boundary = uuid.uuid4().hex
+body = (
+    f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="final.docx"\r\n'
+    "Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    "\r\n\r\n"
+).encode() + package.getvalue() + f"\r\n--{boundary}--\r\n".encode()
+status, created = call("POST", f"/submissions/{final['id']}/versions", body, {
+    "Content-Type": f"multipart/form-data; boundary={boundary}",
+    "X-CSRF-Token": csrf,
+    "Idempotency-Key": "smoke-upload-eicar",
+})
+assert status == 201, (status, created)
+version_id = json.loads(created)["id"]
+for _ in range(90):
+    status, version = call("GET", f"/submission-versions/{version_id}")
+    if json.loads(version)["scan_status"] != "PENDING_SCAN":
+        break
+    time.sleep(2)
+assert json.loads(version)["scan_status"] == "INFECTED", version
+status, _ = call("GET", f"/submission-versions/{version_id}/file")
+assert status == 409, status
+PYTHON
+test "$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" -d "${POSTGRES_DB:-researchmap}" \
+  -tAc "SELECT string_agg(s.status, ',' ORDER BY v.uploaded_at) FROM submission_versions v
+        JOIN submission_version_scans s ON s.submission_version_id = v.id
+        JOIN submissions u ON u.id = v.submission_id
+        WHERE u.research_work_id = '${research_work_id}'")" = "CLEAN,INFECTED"
+test "$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" -d "${POSTGRES_DB:-researchmap}" \
+  -tAc "SELECT count(*) FROM submission_bindings WHERE research_work_id = '${research_work_id}'")" = "1"
+# Reconciliation finds nothing to remove: every stored file has its record.
+"${compose[@]}" exec -T api python -m app.documents_submissions.reconcile \
+  | grep --quiet '"removed_paths": \[\]'
 
 curl --fail --silent --show-error http://localhost:${FRONTEND_PORT:-3000}/ \
   | grep --quiet "ResearchMAP"

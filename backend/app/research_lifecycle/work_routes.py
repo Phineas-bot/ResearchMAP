@@ -115,6 +115,9 @@ class ActionView(BaseModel):
     label: str
     to_stage: StageRef
     comment_required: bool
+    # It submits a deliverable, so it is performed through the submission's own submit
+    # endpoint with a clean file; this endpoint refuses it (RM-031).
+    requires_submission: bool
 
 
 class ActionRef(BaseModel):
@@ -242,6 +245,7 @@ def _workflow_view(connection: Connection, workflow: Workflow) -> WorkflowView:
                 label=action.label,
                 to_stage=_ref(template.stage(action.to_stage_id)),
                 comment_required=action.comment_required,
+                requires_submission=action.requires_submission,
             )
             for action in workflow.actions
         ],

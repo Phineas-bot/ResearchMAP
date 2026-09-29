@@ -6,6 +6,9 @@ services:
       context: ./frontend
     restart: unless-stopped
     init: true
+    environment:
+      # The proxy's upload body limit: SUBMISSION_MAX_BYTES plus room for the envelope.
+      SUBMISSION_PROXY_MAX_BODY: ${SUBMISSION_PROXY_MAX_BODY:-51m}
     ports:
       - "${FRONTEND_PORT:-3000}:8080"
     depends_on:
@@ -36,6 +39,14 @@ services:
       DOCUMENT_STORAGE_PATH: /var/lib/researchmap/documents
       DEPENDENCY_TIMEOUT_SECONDS: ${DEPENDENCY_TIMEOUT_SECONDS:-2}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      SUBMISSION_MAX_BYTES: ${SUBMISSION_MAX_BYTES:-52428800}
+      SUBMISSION_ALLOWED_TYPES: ${SUBMISSION_ALLOWED_TYPES:-pdf,docx}
+      SUBMISSION_UPLOADS_PER_HOUR: ${SUBMISSION_UPLOADS_PER_HOUR:-20}
+      SUBMISSION_WORK_QUOTA_BYTES: ${SUBMISSION_WORK_QUOTA_BYTES:-1073741824}
+      SUBMISSION_ORPHAN_RETENTION_HOURS: ${SUBMISSION_ORPHAN_RETENTION_HOURS:-24}
+      MALWARE_SCANNER: clamav
+      CLAMD_HOST: scanner
+      CLAMD_PORT: "3310"
     ports:
       - "${API_PORT:-8000}:8000"
     volumes:
@@ -81,6 +92,16 @@ services:
       DEPENDENCY_TIMEOUT_SECONDS: ${DEPENDENCY_TIMEOUT_SECONDS:-2}
       WORKER_HEARTBEAT_PATH: /tmp/worker/heartbeat
       WORKER_HEARTBEAT_SECONDS: ${WORKER_HEARTBEAT_SECONDS:-10}
+      SUBMISSION_MAX_BYTES: ${SUBMISSION_MAX_BYTES:-52428800}
+      SUBMISSION_ALLOWED_TYPES: ${SUBMISSION_ALLOWED_TYPES:-pdf,docx}
+      SUBMISSION_UPLOADS_PER_HOUR: ${SUBMISSION_UPLOADS_PER_HOUR:-20}
+      SUBMISSION_WORK_QUOTA_BYTES: ${SUBMISSION_WORK_QUOTA_BYTES:-1073741824}
+      SUBMISSION_ORPHAN_RETENTION_HOURS: ${SUBMISSION_ORPHAN_RETENTION_HOURS:-24}
+      # Every uploaded version is scanned here. Without the scanner, versions stay
+      # pending and unavailable: the system fails closed.
+      MALWARE_SCANNER: clamav
+      CLAMD_HOST: scanner
+      CLAMD_PORT: "3310"
     volumes:
       - researchmap_document_storage:/var/lib/researchmap/documents
     depends_on:
@@ -88,6 +109,9 @@ services:
         condition: service_healthy
       neo4j:
         condition: service_healthy
+      # Started, not healthy: scans simply retry while ClamAV loads its signatures.
+      scanner:
+        condition: service_started
     healthcheck:
       test:
         - CMD
@@ -104,6 +128,27 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
+    networks: [researchmap]
+
+  scanner:
+    # ClamAV scans every uploaded submission version (RM-031). The pinned image carries a
+    # signature snapshot; freshclam updates it while running when the network allows.
+    # Only the worker talks to it, on the internal network: no port is published.
+    image: ${CLAMAV_IMAGE:-clamav/clamav:1.4.3}
+    restart: unless-stopped
+    environment:
+      CLAMAV_NO_MILTERD: "true"
+    volumes:
+      - ./infrastructure/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      # Loading the signatures takes a minute or two.
+      start_period: 180s
+    security_opt:
+      - no-new-privileges:true
     networks: [researchmap]
 
   postgres:

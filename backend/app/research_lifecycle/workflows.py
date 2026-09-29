@@ -21,6 +21,7 @@ from app.research_lifecycle.tables import (
     workflow_instances,
     workflow_stages,
     workflow_templates,
+    workflow_transition_evidence,
     workflow_transitions,
 )
 
@@ -55,6 +56,9 @@ class Transition:
     to_stage_id: UUID
     comment_required: bool
     sequence: int
+    # It submits a deliverable: only the submission orchestrator performs it, binding a
+    # clean version in the same transaction (RM-031).
+    requires_submission: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,7 +125,7 @@ def _stage(row: RowMapping) -> Stage:
     )
 
 
-def _transition(row: RowMapping) -> Transition:
+def _transition(row: RowMapping, requires_submission: bool) -> Transition:
     return Transition(
         id=row["id"],
         code=row["code"],
@@ -130,6 +134,7 @@ def _transition(row: RowMapping) -> Transition:
         to_stage_id=row["to_stage_id"],
         comment_required=row["comment_required"],
         sequence=row["sequence"],
+        requires_submission=requires_submission,
     )
 
 
@@ -176,6 +181,13 @@ def load_template(connection: Connection, template_id: UUID) -> Template:
         .where(workflow_transitions.c.template_id == template_id)
         .order_by(workflow_transitions.c.sequence)
     ).mappings()
+    evidence = set(
+        connection.execute(
+            select(workflow_transition_evidence.c.transition_id).where(
+                workflow_transition_evidence.c.template_id == template_id
+            )
+        ).scalars()
+    )
     return Template(
         id=row["id"],
         research_type=row["research_type"],
@@ -184,7 +196,7 @@ def load_template(connection: Connection, template_id: UUID) -> Template:
         status=row["status"],
         policy_version=row["policy_version"],
         stages=tuple(_stage(item) for item in stages),
-        transitions=tuple(_transition(item) for item in transitions),
+        transitions=tuple(_transition(item, item["id"] in evidence) for item in transitions),
     )
 
 

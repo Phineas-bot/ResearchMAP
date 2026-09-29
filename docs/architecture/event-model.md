@@ -22,7 +22,13 @@ Implemented events, by canonical name. The event type stored in the outbox is `m
 | `PARTICIPANT_ADDED` | `research_lifecycle.participant_added` | A coordinator adds a co-researcher | ResearchWork, participation, contribution role, person, department, owner, time |
 | `PARTICIPANT_ENDED` | `research_lifecycle.participant_ended` | A co-researcher's participation ends | As `PARTICIPANT_ADDED` |
 | `RESEARCH_OUTPUT_CREATED` | `documents_submissions.research_output_created` | A participant records an output of a ResearchWork | Output, ResearchWork, output type, department, owner, time; no title or description |
+| `SUBMISSION_VERSION_UPLOADED` | `documents_submissions.submission_version_uploaded` | A participant's upload is accepted into quarantine as the next version | Version, submission, ResearchWork, version number, time |
+| `SUBMISSION_VERSION_CLEARED` | `documents_submissions.submission_version_cleared` | A version's malware scan is clean. Only cleared versions may be processed (RM-032). | Version, submission, ResearchWork, version number, scan time |
+| `SUBMISSION_VERSION_QUARANTINED` | `documents_submissions.submission_version_quarantined` | A version's malware scan found a threat; it stays unavailable | As `SUBMISSION_VERSION_CLEARED` |
+| `SUBMISSION_VERSION_SUBMITTED` | `documents_submissions.submission_version_submitted` | A submission transition binds this exact version | Version, submission, ResearchWork, version number, action, workflow revision, time |
 
 `documents_submissions` also consumes `RESEARCH_WORK_CREATED`: the worker creates the new work's submissions from its pinned template. The handler is idempotent, and a failure is retried with backoff and recorded on the outbox row.
+
+It consumes its own `SUBMISSION_VERSION_UPLOADED` to queue one malware-scan job per version. Version events never carry filenames or file content.
 
 The reasons for ending an assignment or a participation are kept in the authoritative records and noted in the audit trail, which readers reach only through authorized endpoints.

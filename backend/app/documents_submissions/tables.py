@@ -1,4 +1,5 @@
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     Column,
     DateTime,
@@ -105,4 +106,74 @@ research_outputs = Table(
         postgresql_where=text("output_type = 'THESIS'"),
         sqlite_where=text("output_type = 'THESIS'"),
     ),
+)
+
+# RM-031: immutable versions of a submission's file, as approved on issue #23.
+SCAN_STATUSES = ("PENDING_SCAN", "CLEAN", "INFECTED")
+
+# One accepted upload. Every column is evidence: a trigger forbids updates and deletes.
+# The file itself lives in storage under ``storage_id``, never under its original name.
+submission_versions = Table(
+    "submission_versions",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("submission_id", Uuid(), ForeignKey("submissions.id"), nullable=False),
+    Column("version_number", Integer(), nullable=False),
+    Column("storage_id", String(32), nullable=False, unique=True),
+    Column("original_filename", String(255), nullable=False),
+    Column("media_type", String(100), nullable=False),
+    Column("size_bytes", BigInteger(), nullable=False),
+    Column("sha256", String(64), nullable=False),
+    Column("uploaded_by", Uuid(), ForeignKey("users.id"), nullable=False),
+    Column("uploaded_at", _TIMESTAMP, nullable=False),
+    Column("idempotency_key", String(100), nullable=False),
+    UniqueConstraint("submission_id", "version_number"),
+    # The same content is never accepted twice for one requirement.
+    UniqueConstraint("submission_id", "sha256"),
+    UniqueConstraint("uploaded_by", "idempotency_key"),
+    CheckConstraint("version_number >= 1", name="version_number"),
+    CheckConstraint("size_bytes > 0", name="size_bytes"),
+    CheckConstraint("length(sha256) = 64", name="sha256"),
+    CheckConstraint("length(storage_id) = 32", name="storage_id"),
+    Index("ix_submission_versions_uploader_time", "uploaded_by", "uploaded_at"),
+)
+
+# A version's malware scan. It starts ``PENDING_SCAN`` and a trigger lets it change once,
+# to ``CLEAN`` or ``INFECTED``; only a clean version is served, submitted or processed.
+submission_version_scans = Table(
+    "submission_version_scans",
+    metadata,
+    Column(
+        "submission_version_id",
+        Uuid(),
+        ForeignKey("submission_versions.id"),
+        primary_key=True,
+    ),
+    Column("status", String(20), nullable=False),
+    Column("scanner", String(40)),
+    Column("scanner_version", String(200)),
+    Column("finding", String(200)),
+    Column("scanned_at", _TIMESTAMP),
+    CheckConstraint(f"status IN {SCAN_STATUSES!r}", name="status"),
+    CheckConstraint(
+        "(status = 'PENDING_SCAN' AND scanned_at IS NULL)"
+        " OR (status <> 'PENDING_SCAN' AND scanned_at IS NOT NULL AND scanner IS NOT NULL)",
+        name="result",
+    ),
+)
+
+# The exact version a submission transition submitted, bound in the same transaction as
+# the transition. One per workflow revision; immutable.
+submission_bindings = Table(
+    "submission_bindings",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("research_work_id", Uuid(), ForeignKey("research_works.id"), nullable=False),
+    Column("submission_id", Uuid(), ForeignKey("submissions.id"), nullable=False),
+    Column("submission_version_id", Uuid(), ForeignKey("submission_versions.id"), nullable=False),
+    Column("workflow_revision", Integer(), nullable=False),
+    Column("action", String(60), nullable=False),
+    Column("bound_by", Uuid(), ForeignKey("users.id"), nullable=False),
+    Column("bound_at", _TIMESTAMP, nullable=False),
+    UniqueConstraint("research_work_id", "workflow_revision"),
 )

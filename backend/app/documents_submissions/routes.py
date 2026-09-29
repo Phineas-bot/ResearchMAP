@@ -1,7 +1,7 @@
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Response, status
@@ -18,12 +18,6 @@ from app.documents_submissions.outputs import (
     get_output,
     list_outputs,
     visible_work,
-)
-from app.documents_submissions.requirements import (
-    RequirementState,
-    SubmissionStatus,
-    deliverables,
-    submission_work,
 )
 from app.identity.public import (
     Principal,
@@ -77,38 +71,6 @@ class OutputList(BaseModel):
     can_create: bool
 
 
-class RequirementView(BaseModel):
-    code: str
-    label: str
-
-
-class StageView(BaseModel):
-    code: str
-    name: str
-
-
-class SubmissionView(BaseModel):
-    id: UUID
-    research_work_id: UUID
-    requirement: RequirementView
-    stage: StageView
-    state: RequirementState
-    # When the workflow last left the stage through its submit transition. No file is
-    # attached before uploads exist (RM-031).
-    submitted_at: datetime | None
-    # The review stage whose correction request reopened it.
-    corrections_from: str | None
-    # The deliverable the researcher should work on next.
-    is_next: bool
-    file_attached: Literal[False]
-
-
-class SubmissionList(BaseModel):
-    # False until the worker has created the work's submissions.
-    prepared: bool
-    items: list[SubmissionView]
-
-
 @contextmanager
 def _transaction(engine: Engine, *, write: bool) -> Generator[Connection]:
     try:
@@ -134,20 +96,6 @@ def _outputs(connection: Connection, items: list[ResearchOutput]) -> list[Output
         )
         for item in items
     ]
-
-
-def _submission(item: SubmissionStatus) -> SubmissionView:
-    return SubmissionView(
-        id=item.id,
-        research_work_id=item.research_work_id,
-        requirement=RequirementView(code=item.requirement.code, label=item.requirement.label),
-        stage=StageView(code=item.requirement.stage_code, name=item.stage_name),
-        state=item.state,
-        submitted_at=item.submitted_at,
-        corrections_from=item.corrections_from,
-        is_next=item.is_next,
-        file_attached=False,
-    )
 
 
 @router.get("/research-works/{research_work_id}/outputs", response_model=OutputList)
@@ -202,30 +150,3 @@ def output_route(output_id: UUID, principal: Viewer, engine: EngineDependency) -
         output, _ = get_output(connection, principal, output_id, now=utc_now())
         [view] = _outputs(connection, [output])
         return view
-
-
-@router.get("/research-works/{research_work_id}/submissions", response_model=SubmissionList)
-def submissions_route(
-    research_work_id: UUID, principal: Viewer, engine: EngineDependency
-) -> SubmissionList:
-    """The submissions the work's pinned workflow requires, with their states."""
-    with _transaction(engine, write=False) as connection:
-        visible_work(connection, principal, research_work_id, now=utc_now())
-        found = deliverables(connection, research_work_id)
-        return SubmissionList(
-            prepared=found.prepared, items=[_submission(item) for item in found.items]
-        )
-
-
-@router.get("/submissions/{submission_id}", response_model=SubmissionView)
-def submission_route(
-    submission_id: UUID, principal: Viewer, engine: EngineDependency
-) -> SubmissionView:
-    """One submission and its state, for anyone who can see its ResearchWork."""
-    with _transaction(engine, write=False) as connection:
-        research_work_id = submission_work(connection, submission_id)
-        if research_work_id is None:
-            raise OutputRuleError("not_found", "not_found", "Resource not found.")
-        visible_work(connection, principal, research_work_id, now=utc_now())
-        found = deliverables(connection, research_work_id)
-        return _submission(next(item for item in found.items if item.id == submission_id))

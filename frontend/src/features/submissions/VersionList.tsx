@@ -1,0 +1,93 @@
+import { Badge } from "../../ui/Badge";
+import { cx } from "../../ui/cx";
+import { When } from "../../ui/When";
+import { type SubmissionVersion, versionFileUrl } from "./api";
+import { fileSize, versionState } from "./versionState";
+
+/** Design rule 3: identifiers in monospace. The full value stays on hover. */
+function Checksum({ value }: { value: string }) {
+  return (
+    <span className="version-list__checksum">
+      SHA-256{" "}
+      <span className="mono" title={value} aria-hidden="true">
+        {value.slice(0, 8)}…{value.slice(-8)}
+      </span>
+      <span className="visually-hidden">
+        starting {value.slice(0, 8)}, ending {value.slice(-8)}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * A submission's immutable versions, newest first, in the style of the revision trail.
+ * Only clean versions have a download link; the server authorizes every download again.
+ */
+export function VersionList({
+  label,
+  versions,
+}: {
+  /** The requirement, such as "Draft report". */
+  label: string;
+  versions: readonly SubmissionVersion[];
+}) {
+  return (
+    <ol
+      className="trail__list version-list"
+      aria-label={`Versions of the ${label.toLowerCase()}`}
+    >
+      {versions.map((version) => {
+        const state = versionState(version);
+        return (
+          <li className="trail__item" key={version.id}>
+            <span
+              className={cx(
+                "rev-chip",
+                version.submitted && "rev-chip--current",
+              )}
+              aria-hidden="true"
+            >
+              v{version.version_number}
+            </span>
+            <div className="trail__text">
+              <span className="trail__line version-list__line">
+                <span className="visually-hidden">
+                  Version {version.version_number}.{" "}
+                </span>
+                <strong className="version-list__name">
+                  {version.original_filename}
+                </strong>
+                <Badge tone={state.tone}>{state.label}</Badge>
+                {version.submitted ? (
+                  <Badge tone="neutral">Submitted</Badge>
+                ) : null}
+              </span>
+              <span className="trail__meta">
+                {fileSize(version.size_bytes)} · Uploaded by{" "}
+                {version.uploaded_by.display_name},{" "}
+                <When value={version.uploaded_at} /> ·{" "}
+                <Checksum value={version.sha256} />
+                {version.can_download ? (
+                  <>
+                    {" · "}
+                    <a
+                      className="link-quiet"
+                      href={versionFileUrl(version.id)}
+                      download
+                      aria-label={`Download version ${version.version_number}`}
+                    >
+                      Download
+                    </a>
+                  </>
+                ) : null}
+              </span>
+              {state.note ? (
+                <span className="trail__meta">{state.note}</span>
+              ) : null}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

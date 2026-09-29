@@ -497,6 +497,7 @@ describe("accessibility of the restyled screens", () => {
       label: "Request corrections",
       to_stage: { code: "CORRECTIONS", name: "Corrections" },
       comment_required: true,
+      requires_submission: false,
     };
     mockApi({
       "GET /api/v1/me": researcher,
@@ -668,9 +669,47 @@ describe("accessibility of the restyled screens", () => {
               submitted_at: null,
               corrections_from: null,
               is_next: true,
-              file_attached: false,
+              can_upload: true,
+              submitted_version_id: null,
+              submittable_version_id: null,
+              versions: [
+                {
+                  id: "v2",
+                  submission_id: "s1",
+                  version_number: 2,
+                  original_filename: "Draft report.pdf",
+                  media_type: "application/pdf",
+                  size_bytes: 4096,
+                  sha256: "b".repeat(64),
+                  uploaded_by: { id: "u1", display_name: "Rui Researcher" },
+                  uploaded_at: "2026-09-28T10:00:00Z",
+                  scan_status: "PENDING_SCAN",
+                  scan_unavailable: true,
+                  submitted: false,
+                  can_download: false,
+                },
+                {
+                  id: "v1",
+                  submission_id: "s1",
+                  version_number: 1,
+                  original_filename: "Draft report (old).pdf",
+                  media_type: "application/pdf",
+                  size_bytes: 2048,
+                  sha256: "a".repeat(64),
+                  uploaded_by: { id: "u1", display_name: "Rui Researcher" },
+                  uploaded_at: "2026-09-27T10:00:00Z",
+                  scan_status: "CLEAN",
+                  scan_unavailable: false,
+                  submitted: false,
+                  can_download: true,
+                },
+              ],
             },
           ],
+          upload_policy: {
+            max_bytes: 52428800,
+            allowed_types: ["pdf", "docx"],
+          },
         }),
       "GET /api/v1/research-works/w1/outputs": () =>
         json(200, {
@@ -739,6 +778,69 @@ describe("accessibility of the restyled screens", () => {
       "Enter a title.",
     );
     await screen.findByRole("link", { name: "researchmap/sensor-firmware" });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("the upload form after a failed submit, beside the version list", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/research-works/w1": () => json(200, researchWork()),
+      "GET /api/v1/research-works/w1/workflow": () =>
+        json(200, workflowAt("DRAFT_SUBMISSION")),
+      "GET /api/v1/research-works/w1/submissions": () =>
+        json(200, {
+          prepared: true,
+          items: [
+            {
+              id: "s1",
+              research_work_id: "w1",
+              requirement: { code: "DRAFT_REPORT", label: "Draft report" },
+              stage: { code: "DRAFT_SUBMISSION", name: "Draft submission" },
+              state: "READY",
+              submitted_at: null,
+              corrections_from: null,
+              is_next: true,
+              can_upload: true,
+              submitted_version_id: null,
+              submittable_version_id: "v1",
+              versions: [
+                {
+                  id: "v1",
+                  submission_id: "s1",
+                  version_number: 1,
+                  original_filename: "Draft report.pdf",
+                  media_type: "application/pdf",
+                  size_bytes: 2048,
+                  sha256: "a".repeat(64),
+                  uploaded_by: { id: "u1", display_name: "Rui Researcher" },
+                  uploaded_at: "2026-09-27T10:00:00Z",
+                  scan_status: "CLEAN",
+                  scan_unavailable: false,
+                  submitted: false,
+                  can_download: true,
+                },
+              ],
+            },
+          ],
+          upload_policy: {
+            max_bytes: 52428800,
+            allowed_types: ["pdf", "docx"],
+          },
+        }),
+    });
+    renderAt("/research-works/w1");
+    const deliverables = await screen.findByRole("region", {
+      name: "Deliverables",
+    });
+    fireEvent.click(
+      await within(deliverables).findByRole("button", { name: "Upload file" }),
+    );
+    fireEvent.click(
+      within(deliverables).getByRole("button", { name: "Upload version" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Choose a file to upload.",
+    );
     expect(await seriousViolations()).toEqual([]);
   });
 });

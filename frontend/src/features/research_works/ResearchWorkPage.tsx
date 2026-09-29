@@ -205,7 +205,13 @@ export function ResearchWorkPage({ me }: { me: Me }) {
           </section>
           <div className="split">
             <div className="split__main">
-              <DeliverablesSection workId={data.id} />
+              <DeliverablesSection
+                me={me}
+                workId={data.id}
+                participant={
+                  data.audience === "owner" || data.audience === "co_researcher"
+                }
+              />
               <OutputsSection me={me} workId={data.id} />
               <TeamPanel me={me} workId={data.id} />
               <section className="section" aria-labelledby={historyId}>

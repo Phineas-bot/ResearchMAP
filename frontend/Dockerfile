@@ -12,6 +12,9 @@ ARG VITE_INSTITUTION_ACCENT=""
 RUN pnpm build
 
 FROM nginxinc/nginx-unprivileged:1.28-alpine AS runtime
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# The upload body limit at the proxy: SUBMISSION_MAX_BYTES plus 1 MB for the multipart
+# envelope. The entrypoint writes the configuration from this template at start.
+ENV SUBMISSION_PROXY_MAX_BODY=51m
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080

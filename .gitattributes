@@ -1,0 +1,3 @@
+# Configuration mounted into Linux containers must keep LF line endings on every
+# checkout: ClamAV rejects a value followed by a carriage return.
+infrastructure/clamav/*.conf text eol=lf

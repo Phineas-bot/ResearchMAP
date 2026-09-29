@@ -25,7 +25,8 @@ permissions:
 jobs:
   compose:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The stack includes ClamAV (RM-031), which loads its signatures before it is ready.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - name: Validate Compose configuration
