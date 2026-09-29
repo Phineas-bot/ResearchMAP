@@ -68,7 +68,9 @@ Faculty Administrators / Deans act only within the faculty that owns the work.
 | --- | --- |
 | `GET /api/v1/research-works/{id}` | The ResearchWork: title, type, status, department, owner, the proposal and approved revision it came from, and the caller's `audience` |
 | `GET /api/v1/research-works/{id}/workflow` | The template version, the stages with their state, the current stage and `revision`, who it is waiting for, the caller's available `actions`, and the full `history`, newest first |
-| `POST /api/v1/research-works/{id}/transitions` | Perform one action: `{"action": "SUBMIT_DRAFT", "workflow_revision": 1, "comment": string \| null}`. Needs the `Idempotency-Key` and `X-CSRF-Token` headers. Returns the updated workflow with `201`, or `200` for a retry. |
+| `POST /api/v1/research-works/{id}/transitions` | Perform one action: `{"action": "START_DRAFT_SUBMISSION", "workflow_revision": 0, "comment": string \| null}`. Needs the `Idempotency-Key` and `X-CSRF-Token` headers. Returns the updated workflow with `201`, or `200` for a retry. |
+
+Actions that submit a deliverable are marked `requires_submission: true`. They need a clean file bound to the step, so this endpoint refuses them with `409 submission_file_required`; they are performed through `POST /api/v1/submissions/{id}/submit` ([outputs-and-submissions.md](outputs-and-submissions.md#submitting)), which applies the same workflow rules. The step's `research_work.transitioned` audit record then names the bound version.
 
 Each stage has a `state`:
 - `done`: already passed;
@@ -88,6 +90,7 @@ Each history entry records the action, the stages it moved between, the actor an
 | `409 idempotency_key_reused` | The key was already used for a different request |
 | `409 workflow_revision_changed` | The workflow moved on since the caller loaded it. `details` gives the current revision and stage. |
 | `409 workflow_transition_not_allowed` | The action does not leave the current stage |
+| `409 submission_file_required` | The action submits a deliverable; use the submission's submit endpoint |
 | `422 transition_invalid` | The action is not in this workflow, or the comment breaks the rules. `details.field_errors` names the field. |
 | `422 validation_failed` | The request or the `Idempotency-Key` header is malformed |
 

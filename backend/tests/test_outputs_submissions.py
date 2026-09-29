@@ -14,9 +14,11 @@ from fastapi.testclient import TestClient
 from research_support import Actor, approved_work, grant, moved, person, science
 from sqlalchemy import Engine, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
+from submission_support import submitted
 
 from app.documents_submissions.jobs import submission_outbox_handlers
 from app.documents_submissions.requirements import materialize
+from app.documents_submissions.storage import SubmissionFileStore
 from app.governance_audit.public import audit_trail
 from app.identity.public import utc_now
 from app.organization.public import find_department_id
@@ -118,7 +120,8 @@ def test_the_worker_creates_each_works_requirements_once(
     with database.begin() as connection:
         again = materialize(connection, UUID(work_id), now=utc_now())
 
-    assert before == {"prepared": False, "items": []}
+    assert (before["prepared"], before["items"]) == (False, [])
+    assert before["upload_policy"] == {"max_bytes": 256 * 1024, "allowed_types": ["pdf", "docx"]}
     assert after["prepared"] is True
     assert [
         (item["requirement"], item["stage"]["name"], item["state"]) for item in after["items"]
@@ -126,7 +129,8 @@ def test_the_worker_creates_each_works_requirements_once(
         ({"code": "DRAFT_REPORT", "label": "Draft report"}, "Draft submission", "UPCOMING"),
         ({"code": "FINAL_REPORT", "label": "Final report"}, "Final submission", "UPCOMING"),
     ]
-    assert all(item["file_attached"] is False for item in after["items"])
+    assert all(item["versions"] == [] for item in after["items"])
+    assert all(item["submitted_version_id"] is None for item in after["items"])
     assert again == 0
     assert count(database, "submissions", work_id) == 2
     with pytest.raises(IntegrityError), database.begin() as connection:
@@ -173,7 +177,11 @@ def test_worker_failures_are_retried_and_recorded(
 
 
 def test_bsc_requirement_states_follow_the_workflow(
-    app_factory: AppFactory, database: Engine, people: dict[str, UUID], supervisor: UUID
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    supervisor: UUID,
+    submission_store: SubmissionFileStore,
 ) -> None:
     grant(
         app_factory, people["mathematician"], "faculty_administrator", faculty_id=science(database)
@@ -188,10 +196,11 @@ def test_bsc_requirement_states_follow_the_workflow(
     moved(owner, work_id, "START_DRAFT_SUBMISSION", 0)
     assert states(owner, work_id) == {"DRAFT_REPORT": "MISSING", "FINAL_REPORT": "UPCOMING"}
     assert next_up(owner, work_id) == ["DRAFT_REPORT"]
-    moved(owner, work_id, "SUBMIT_DRAFT", 1)
-    submitted = deliverables(owner, work_id)["items"][0]
-    assert submitted["state"] == "SUBMITTED"
-    assert submitted["submitted_at"] is not None
+    submitted(owner, database, submission_store, work_id, "SUBMIT_DRAFT", 1)
+    draft = deliverables(owner, work_id)["items"][0]
+    assert draft["state"] == "SUBMITTED"
+    assert draft["submitted_at"] is not None
+    assert draft["submitted_version_id"] == draft["versions"][0]["id"]
     assert next_up(owner, work_id) == []
 
     moved(sam, work_id, "REQUEST_SUPERVISOR_CORRECTIONS", 2, REASON)
@@ -202,12 +211,12 @@ def test_bsc_requirement_states_follow_the_workflow(
     }
     assert reopened["corrections_from"] == "Supervisor review"
     assert next_up(owner, work_id) == ["DRAFT_REPORT"]
-    moved(owner, work_id, "SUBMIT_CORRECTIONS", 3)
+    submitted(owner, database, submission_store, work_id, "SUBMIT_CORRECTIONS", 3)
     assert states(owner, work_id)["DRAFT_REPORT"] == "SUBMITTED"
 
     moved(sam, work_id, "RECOMMEND_FINAL_SUBMISSION", 4)
     assert states(owner, work_id) == {"DRAFT_REPORT": "SUBMITTED", "FINAL_REPORT": "MISSING"}
-    moved(owner, work_id, "SUBMIT_FINAL_VERSION", 5)
+    submitted(owner, database, submission_store, work_id, "SUBMIT_FINAL_VERSION", 5)
     # A correction from the final review reopens the final report, not the latest draft.
     moved(dean, work_id, "REQUEST_FINAL_CORRECTIONS", 6, REASON)
     assert states(owner, work_id) == {
@@ -219,7 +228,10 @@ def test_bsc_requirement_states_follow_the_workflow(
 
 
 def test_master_thesis_corrections_map_from_either_review_stage(
-    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
 ) -> None:
     with database.connect() as connection:
         cs = find_department_id(connection, science(database), "CS")
@@ -240,10 +252,10 @@ def test_master_thesis_corrections_map_from_either_review_stage(
     moved(owner, work_id, "REQUEST_PROGRESS_REVIEW", 0)
     moved(coordinator, work_id, "APPROVE_PROGRESSION", 1)
     assert states(owner, work_id) == {"MASTER_THESIS": "MISSING"}
-    moved(owner, work_id, "SUBMIT_DISSERTATION", 2)
+    submitted(owner, database, submission_store, work_id, "SUBMIT_DISSERTATION", 2)
     moved(eve, work_id, "REQUEST_EXAMINER_CORRECTIONS", 3, REASON)
     assert deliverables(owner, work_id)["items"][0]["corrections_from"] == "Examiner review"
-    moved(owner, work_id, "SUBMIT_CORRECTIONS", 4)
+    submitted(owner, database, submission_store, work_id, "SUBMIT_CORRECTIONS", 4)
     moved(eve, work_id, "RECOMMEND_APPROVAL", 5)
     assert states(owner, work_id) == {"MASTER_THESIS": "SUBMITTED"}
     moved(dean, work_id, "REQUEST_FINAL_CORRECTIONS", 6, REASON)
@@ -368,7 +380,10 @@ def test_only_participants_acting_as_researchers_create_outputs(
 
 
 def test_archived_work_takes_no_new_outputs_but_completed_work_does(
-    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
 ) -> None:
     grant(
         app_factory, people["mathematician"], "faculty_administrator", faculty_id=science(database)
@@ -379,7 +394,7 @@ def test_archived_work_takes_no_new_outputs_but_completed_work_does(
     dean = Actor(app_factory(), "mathematician").act_as("faculty_administrator")
     moved(owner, work_id, "START_OUTPUT_SUBMISSION", 0)
     assert states(owner, work_id) == {"RESEARCH_OUTPUT": "MISSING"}
-    moved(owner, work_id, "SUBMIT_OUTPUT", 1)
+    submitted(owner, database, submission_store, work_id, "SUBMIT_OUTPUT", 1)
     moved(dean, work_id, "APPROVE", 2)
 
     assert add_output(owner, work_id, "ARTICLE", "Follow-up article").status_code == 201

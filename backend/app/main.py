@@ -1,8 +1,13 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 from sqlalchemy import Engine
 
 from app.collaboration_recognition.routes import router as collaboration_recognition_router
 from app.documents_submissions.routes import router as documents_submissions_router
+from app.documents_submissions.settings import SubmissionSettings
+from app.documents_submissions.storage import SubmissionFileStore
+from app.documents_submissions.submission_routes import router as submission_versions_router
 from app.identity.admin_routes import router as identity_admin_router
 from app.identity.routes import router as identity_router
 from app.integrations.public import GitHubRepositoryProvider, RepositoryProvider
@@ -13,6 +18,7 @@ from app.research_lifecycle.routes import router as research_lifecycle_router
 from app.research_lifecycle.team_routes import router as research_teams_router
 from app.research_lifecycle.work_routes import router as research_works_router
 from app.review_supervision.routes import router as review_supervision_router
+from app.submission_flow.routes import router as submission_flow_router
 from app.system.database import create_database_engine
 from app.system.problems import ProblemResponse, install_problem_handling
 from app.system.readiness import ReadinessService, build_readiness_service
@@ -28,6 +34,8 @@ def create_app(
     settings: RuntimeSettings | None = None,
     overlap_model: ModelSpec | None = None,
     repository_provider: RepositoryProvider | None = None,
+    submission_settings: SubmissionSettings | None = None,
+    submission_store: SubmissionFileStore | None = None,
 ) -> FastAPI:
     runtime = settings or RuntimeSettings.from_environment()
     app = FastAPI(
@@ -56,6 +64,11 @@ def create_app(
         token=runtime.github_token,
         timeout_seconds=runtime.dependency_timeout_seconds,
     )
+    # Upload limits, and where submitted files are kept (RM-031).
+    app.state.submission_settings = submission_settings or SubmissionSettings.from_environment()
+    app.state.submission_store = submission_store or SubmissionFileStore(
+        Path(runtime.document_storage_path)
+    )
     app.include_router(system_router, prefix="/api/v1/system", tags=["system"])
     app.include_router(identity_router, prefix="/api/v1", tags=["identity"])
     app.include_router(identity_admin_router, prefix="/api/v1", tags=["identity administration"])
@@ -68,6 +81,10 @@ def create_app(
     app.include_router(
         documents_submissions_router, prefix="/api/v1", tags=["outputs and submissions"]
     )
+    app.include_router(
+        submission_versions_router, prefix="/api/v1", tags=["outputs and submissions"]
+    )
+    app.include_router(submission_flow_router, prefix="/api/v1", tags=["outputs and submissions"])
     app.include_router(
         collaboration_recognition_router,
         prefix="/api/v1",

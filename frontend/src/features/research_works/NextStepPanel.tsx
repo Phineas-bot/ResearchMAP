@@ -10,6 +10,8 @@ import { SegmentedControl } from "../../ui/SegmentedControl";
 import { Notice, ProblemNotice } from "../../ui/States";
 import { When } from "../../ui/When";
 import type { Me } from "../identity/api";
+import { submitVersion, type Submission } from "../submissions/api";
+import { useSubmissions } from "../submissions/queries";
 import {
   performTransition,
   type ResearchWork,
@@ -20,12 +22,33 @@ import { nextStep } from "./labels";
 
 const COMMENT_MIN = 10;
 const COMMENT_MAX = 2000;
-// These answers mean the page is out of date: reload the workflow.
+// These answers mean the page is out of date: reload the workflow and deliverables.
 const STALE = new Set([
   "workflow_revision_changed",
   "workflow_transition_not_allowed",
   "workflow_action_not_permitted",
+  "submission_file_required",
+  "submission_not_open",
+  "version_not_clean",
+  "version_from_earlier_round",
 ]);
+const OPEN: readonly Submission["state"][] = [
+  "MISSING",
+  "READY",
+  "CORRECTIONS_REQUESTED",
+];
+
+/** The deliverable a submission action submits, and the exact version it would bind. */
+function useSubmitting(workId: string) {
+  const submissions = useSubmissions(workId);
+  const open = submissions.data?.items.find((item) =>
+    OPEN.includes(item.state),
+  );
+  const version = open?.versions.find(
+    (item) => item.id === open.submittable_version_id,
+  );
+  return { open, version, loading: submissions.isPending };
+}
 
 function commentProblem(required: boolean, comment: string): string | null {
   const length = comment.trim().length;
@@ -40,6 +63,35 @@ function commentProblem(required: boolean, comment: string): string | null {
 
 function newKey(): string {
   return crypto.randomUUID();
+}
+
+/** Which exact file a submission action submits, or why it can't be submitted yet. */
+function SubmittedFile({
+  open,
+  version,
+  loading,
+}: {
+  open: Submission | undefined;
+  version: Submission["versions"][number] | undefined;
+  loading: boolean;
+}) {
+  if (loading) return null;
+  if (!open || !version) {
+    return (
+      <p className="work-step__file work-step__file--missing">
+        Upload the {open ? open.requirement.label.toLowerCase() : "file"} under
+        Deliverables. You can submit it once the file passes its malware scan.
+      </p>
+    );
+  }
+  return (
+    <p className="work-step__file">
+      Submits version {version.version_number} of the{" "}
+      {open.requirement.label.toLowerCase()}:{" "}
+      <strong>{version.original_filename}</strong>. It can't be changed once
+      submitted.
+    </p>
+  );
 }
 
 /** The actions the viewer may take at the current stage, with a comment. */
@@ -62,20 +114,40 @@ function ActionForm({
   const attempt = useRef<string | null>(null);
   const action =
     workflow.actions.find((item) => item.code === code) ?? workflow.actions[0];
+  const submitting = useSubmitting(work.id);
   const mutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       attempt.current ??= newKey();
-      return performTransition(me.csrf_token, work.id, {
+      if (!action.requires_submission) {
+        return performTransition(me.csrf_token, work.id, {
+          action: action.code,
+          workflowRevision: workflow.revision,
+          comment,
+          idempotencyKey: attempt.current,
+        });
+      }
+      // The workflow moves on with this exact clean version bound to the step.
+      const { open, version } = submitting;
+      if (!open || !version) throw new Error("No clean version to submit.");
+      await submitVersion(me.csrf_token, open.id, {
+        versionId: version.id,
         action: action.code,
         workflowRevision: workflow.revision,
         comment,
         idempotencyKey: attempt.current,
       });
+      return null;
     },
     onSuccess: (next) => {
       attempt.current = null;
       setComment("");
-      queryClient.setQueryData(researchWorkKeys.workflow(work.id), next);
+      if (next) {
+        queryClient.setQueryData(researchWorkKeys.workflow(work.id), next);
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: researchWorkKeys.workflow(work.id),
+        });
+      }
       // The status may follow the workflow; the workflow itself is already current.
       void queryClient.invalidateQueries({
         queryKey: researchWorkKeys.detail(work.id),
@@ -97,9 +169,14 @@ function ActionForm({
         void queryClient.invalidateQueries({
           queryKey: researchWorkKeys.workflow(work.id),
         });
+        void queryClient.invalidateQueries({
+          queryKey: [...researchWorkKeys.detail(work.id), "submissions"],
+        });
       }
     },
   });
+  const blocked =
+    action.requires_submission && (!submitting.open || !submitting.version);
 
   const serverProblem = serverFieldErrors(mutation.error).find(
     (item) => item.field === "comment",
@@ -175,11 +252,22 @@ function ActionForm({
           }}
         />
       </Field>
+      {action.requires_submission ? (
+        <SubmittedFile
+          open={submitting.open}
+          version={submitting.version}
+          loading={submitting.loading}
+        />
+      ) : null}
       <p className="muted work-step__moves">
         Moves the work to {action.to_stage.name}.
       </p>
       <div className="form-actions">
-        <Button type="submit" variant="primary" disabled={mutation.isPending}>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={mutation.isPending || blocked}
+        >
           {mutation.isPending ? "Saving…" : action.label}
         </Button>
       </div>

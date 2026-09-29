@@ -10,9 +10,20 @@ import {
   renderAt,
 } from "../../test/api";
 import { researchWork, workflowAt } from "../../test/workflows";
-import type { OutputList, ResearchOutput, Submission } from "./api";
+import type {
+  OutputList,
+  ResearchOutput,
+  Submission,
+  SubmissionList,
+  SubmissionVersion,
+} from "./api";
 
 const researcher = () => json(200, me());
+const POLICY: SubmissionList["upload_policy"] = {
+  max_bytes: 50 * 1024 * 1024,
+  allowed_types: ["pdf", "docx"],
+};
+const SHA = "3f9a1c2e".padEnd(56, "0") + "7d41b09e";
 
 afterEach(() => {
   cleanup();
@@ -29,9 +40,37 @@ function submission(overrides: Partial<Submission> = {}): Submission {
     submitted_at: null,
     corrections_from: null,
     is_next: false,
-    file_attached: false,
+    can_upload: false,
+    submitted_version_id: null,
+    submittable_version_id: null,
+    versions: [],
     ...overrides,
   };
+}
+
+function version(
+  overrides: Partial<SubmissionVersion> = {},
+): SubmissionVersion {
+  return {
+    id: "v1",
+    submission_id: "s1",
+    version_number: 1,
+    original_filename: "Draft report.pdf",
+    media_type: "application/pdf",
+    size_bytes: 1_258_291,
+    sha256: SHA,
+    uploaded_by: { id: "u1", display_name: "Rui Researcher" },
+    uploaded_at: "2026-09-28T10:00:00Z",
+    scan_status: "CLEAN",
+    scan_unavailable: false,
+    submitted: false,
+    can_download: true,
+    ...overrides,
+  };
+}
+
+function listOf(...items: Submission[]): SubmissionList {
+  return { prepared: true, items, upload_policy: POLICY };
 }
 
 const dataset: ResearchOutput = {
@@ -66,9 +105,9 @@ describe("Deliverables", () => {
   it("shows each requirement's state and marks the next deliverable", async () => {
     page({
       "GET /api/v1/research-works/w1/submissions": () =>
-        json(200, {
-          prepared: true,
-          items: [
+        json(
+          200,
+          listOf(
             submission({
               state: "CORRECTIONS_REQUESTED",
               submitted_at: "2026-09-27T10:00:00Z",
@@ -80,8 +119,8 @@ describe("Deliverables", () => {
               requirement: { code: "FINAL_REPORT", label: "Final report" },
               stage: { code: "FINAL_SUBMISSION", name: "Final submission" },
             }),
-          ],
-        }),
+          ),
+        ),
     });
     renderAt("/research-works/w1");
 
@@ -98,31 +137,270 @@ describe("Deliverables", () => {
     expect(final).not.toHaveTextContent("Next deliverable");
   });
 
-  it("never implies a file exists for a submitted requirement", async () => {
+  it("names the submitted version, and says when work submitted before files has none", async () => {
     page({
       "GET /api/v1/research-works/w1/submissions": () =>
-        json(200, {
-          prepared: true,
-          items: [
+        json(
+          200,
+          listOf(
             submission({
               state: "SUBMITTED",
               submitted_at: "2026-09-27T10:00:00Z",
+              submitted_version_id: "v2",
+              versions: [
+                version({ id: "v2", version_number: 2, submitted: true }),
+                version(),
+              ],
             }),
-          ],
-        }),
+            submission({
+              id: "s2",
+              requirement: { code: "FINAL_REPORT", label: "Final report" },
+              state: "SUBMITTED",
+              submitted_at: "2026-09-27T10:00:00Z",
+            }),
+          ),
+        ),
     });
     renderAt("/research-works/w1");
 
     const list = await screen.findByRole("list", {
       name: "Required submissions",
     });
-    expect(list).toHaveTextContent("Submitted — no file attached");
+    const [draft, final] = within(list).getAllByRole("listitem", {
+      name: (_, element) => element.classList.contains("deliverables__item"),
+    });
+    expect(draft).toHaveTextContent("Submitted — version 2");
+    expect(final).toHaveTextContent("Submitted — no file attached");
+  });
+
+  it("shows each version's scan state and links only clean versions for download", async () => {
+    page({
+      "GET /api/v1/research-works/w1/submissions": () =>
+        json(
+          200,
+          listOf(
+            submission({
+              state: "MISSING",
+              is_next: true,
+              can_upload: true,
+              versions: [
+                version({
+                  id: "v4",
+                  version_number: 4,
+                  scan_status: "PENDING_SCAN",
+                  can_download: false,
+                }),
+                version({
+                  id: "v3",
+                  version_number: 3,
+                  scan_status: "PENDING_SCAN",
+                  scan_unavailable: true,
+                  can_download: false,
+                }),
+                version({
+                  id: "v2",
+                  version_number: 2,
+                  scan_status: "INFECTED",
+                  can_download: false,
+                }),
+                version(),
+              ],
+            }),
+          ),
+        ),
+    });
+    renderAt("/research-works/w1");
+
+    const versions = await screen.findByRole("list", {
+      name: "Versions of the draft report",
+    });
+    const [scanning, unavailable, rejected, ready] =
+      within(versions).getAllByRole("listitem");
+    expect(scanning).toHaveTextContent("Version 4.");
+    expect(scanning).toHaveTextContent("Scanning");
+    expect(unavailable).toHaveTextContent("Scan unavailable");
+    expect(unavailable).toHaveTextContent("retried automatically");
+    expect(rejected).toHaveTextContent("Rejected");
+    expect(rejected).toHaveTextContent("found a threat");
+    expect(ready).toHaveTextContent("Ready");
+    expect(ready).toHaveTextContent("1.2 MB");
+    expect(ready).toHaveTextContent("SHA-256 3f9a1c2e…7d41b09e");
+    expect(within(ready).getByText("3f9a1c2e…7d41b09e")).toHaveAttribute(
+      "title",
+      SHA,
+    );
+    const links = within(versions).getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAccessibleName("Download version 1");
+    expect(links[0]).toHaveAttribute(
+      "href",
+      "/api/v1/submission-versions/v1/file",
+    );
+  });
+
+  it("uploads a file as the next version with an idempotency key", async () => {
+    const scanning = version({
+      id: "v1",
+      scan_status: "PENDING_SCAN",
+      can_download: false,
+    });
+    const calls = page({
+      "GET /api/v1/research-works/w1/submissions": [
+        () =>
+          json(200, listOf(submission({ state: "MISSING", can_upload: true }))),
+        () =>
+          json(
+            200,
+            listOf(
+              submission({
+                state: "MISSING",
+                can_upload: true,
+                versions: [scanning],
+              }),
+            ),
+          ),
+      ],
+      "POST /api/v1/submissions/s1/versions": () => json(201, scanning),
+    });
+    renderAt("/research-works/w1");
+
+    const section = await screen.findByRole("region", { name: "Deliverables" });
+    fireEvent.click(
+      await within(section).findByRole("button", { name: "Upload file" }),
+    );
+    const input = within(section).getByLabelText("File");
+    expect(input).toHaveAccessibleDescription(
+      "PDF or Word (.docx), up to 50 MB. Each upload becomes a new version; earlier versions stay unchanged.",
+    );
+    const file = new File(["%PDF-1.7"], "Draft report.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.change(input, { target: { files: [file] } });
+    fireEvent.click(
+      within(section).getByRole("button", { name: "Upload version" }),
+    );
+
+    expect(
+      await within(section).findByRole("list", {
+        name: "Versions of the draft report",
+      }),
+    ).toHaveTextContent("Scanning");
+    const post = calls.find((call) => call.key.startsWith("POST"));
+    expect(header(post?.init, "Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/);
+    const body = post?.init?.body;
+    expect(body).toBeInstanceOf(FormData);
+    expect(((body as FormData).get("file") as File).name).toBe(
+      "Draft report.pdf",
+    );
+  });
+
+  it("shows a scanned version as Ready without a reload", async () => {
+    page({
+      "GET /api/v1/research-works/w1/submissions": [
+        () =>
+          json(
+            200,
+            listOf(
+              submission({
+                state: "MISSING",
+                can_upload: true,
+                versions: [
+                  version({ scan_status: "PENDING_SCAN", can_download: false }),
+                ],
+              }),
+            ),
+          ),
+        () =>
+          json(
+            200,
+            listOf(
+              submission({
+                state: "READY",
+                can_upload: true,
+                submittable_version_id: "v1",
+                versions: [version()],
+              }),
+            ),
+          ),
+      ],
+    });
+    renderAt("/research-works/w1");
+
+    const versions = await screen.findByRole("list", {
+      name: "Versions of the draft report",
+    });
+    expect(versions).toHaveTextContent("Scanning");
+    expect(
+      await within(versions).findByRole(
+        "link",
+        { name: "Download version 1" },
+        { timeout: 8000 },
+      ),
+    ).toBeVisible();
+  }, 10000);
+
+  it("checks the file type and size before sending anything", async () => {
+    const calls = page({
+      "GET /api/v1/research-works/w1/submissions": () =>
+        json(200, listOf(submission({ state: "MISSING", can_upload: true }))),
+    });
+    renderAt("/research-works/w1");
+
+    const section = await screen.findByRole("region", { name: "Deliverables" });
+    fireEvent.click(
+      await within(section).findByRole("button", { name: "Upload file" }),
+    );
+    const input = within(section).getByLabelText("File");
+    const upload = within(section).getByRole("button", {
+      name: "Upload version",
+    });
+
+    fireEvent.click(upload);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Choose a file to upload.",
+    );
+    fireEvent.change(input, {
+      target: { files: [new File(["notes"], "notes.txt")] },
+    });
+    fireEvent.click(upload);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Choose a PDF or Word (.docx) file.",
+    );
+    const big = new File(["x"], "big.pdf");
+    Object.defineProperty(big, "size", { value: 60 * 1024 * 1024 });
+    fireEvent.change(input, { target: { files: [big] } });
+    fireEvent.click(upload);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This file is larger than 50 MB.",
+    );
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(calls.some((call) => call.key.startsWith("POST"))).toBe(false);
+  });
+
+  it("shows staff the requirement status without upload controls", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/research-works/w1": () =>
+        json(200, researchWork({ audience: "department_coordinator" })),
+      "GET /api/v1/research-works/w1/workflow": () =>
+        json(200, workflowAt("DRAFT_SUBMISSION")),
+      "GET /api/v1/research-works/w1/submissions": () =>
+        json(200, listOf(submission({ state: "READY", is_next: true }))),
+    });
+    renderAt("/research-works/w1");
+
+    const section = await screen.findByRole("region", { name: "Deliverables" });
+    expect(await within(section).findByText("Ready to submit")).toBeVisible();
+    expect(within(section).queryByRole("button")).toBeNull();
+    expect(section).toHaveTextContent(
+      "You see a version once it has been submitted.",
+    );
   });
 
   it("says requirements are being prepared until the worker has created them", async () => {
     page({
       "GET /api/v1/research-works/w1/submissions": () =>
-        json(200, { prepared: false, items: [] }),
+        json(200, { prepared: false, items: [], upload_policy: POLICY }),
     });
     renderAt("/research-works/w1");
 

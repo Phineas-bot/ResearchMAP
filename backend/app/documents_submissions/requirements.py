@@ -9,11 +9,16 @@ A requirement's state is derived from the workflow when read, never stored:
 
 - ``UPCOMING``: the workflow has not reached the requirement's stage.
 - ``MISSING``: the workflow is at that stage.
-- ``READY``: a version is uploaded but not submitted. Unreachable until uploads (RM-031).
-- ``SUBMITTED``: the workflow left the stage through its submit transition. No file is
-  attached before RM-031.
+- ``READY``: the requirement is open (missing or corrections requested) and a version
+  uploaded since the stage was entered has passed its malware scan (RM-031).
+- ``SUBMITTED``: the workflow left the stage through its submit transition, which binds
+  the exact version submitted (RM-031). Works submitted before RM-031 have no file.
 - ``CORRECTIONS_REQUESTED``: the workflow is at the stage a correction led to, and that
   correction came from a review stage mapped to this requirement.
+
+A requirement is *open* while it is missing, ready or has corrections requested: only
+then can versions be uploaded, and the round started when the workflow entered its
+current stage.
 """
 
 from dataclasses import dataclass
@@ -21,17 +26,21 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
-from sqlalchemy import Connection, RowMapping, select
+from sqlalchemy import Connection, RowMapping, func, select
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 
 from app.documents_submissions.tables import (
     requirement_corrections,
+    submission_bindings,
     submission_requirements,
+    submission_version_scans,
+    submission_versions,
     submissions,
 )
 from app.research_lifecycle.public import WorkflowProgress, workflow_progress
 
 RequirementState = Literal["UPCOMING", "MISSING", "READY", "SUBMITTED", "CORRECTIONS_REQUESTED"]
+OPEN_STATES: tuple[RequirementState, ...] = ("MISSING", "READY", "CORRECTIONS_REQUESTED")
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,11 +62,21 @@ class SubmissionStatus:
     requirement: Requirement
     stage_name: str
     state: RequirementState
-    # When the workflow last left the requirement's stage through its submit transition.
+    # When it was last submitted: the binding's time, or for works submitted before
+    # RM-031, when the workflow left the requirement's stage.
     submitted_at: datetime | None
     # The review stage whose correction request reopened it.
     corrections_from: str | None
     is_next: bool
+    # While open: when the current round started. Versions from earlier rounds can't be
+    # submitted in it.
+    opened_at: datetime | None = None
+    # The version the latest submission transition bound, if any.
+    submitted_version_id: UUID | None = None
+
+    @property
+    def is_open(self) -> bool:
+        return self.state in OPEN_STATES
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,11 +165,52 @@ def deliverables(connection: Connection, research_work_id: UUID) -> Deliverables
     progress = workflow_progress(connection, research_work_id)
     if progress is None:
         return Deliverables(prepared=False, items=())
+    return _deliverables(connection, research_work_id, progress)
+
+
+def deliverables_at(
+    connection: Connection, research_work_id: UUID, progress: WorkflowProgress
+) -> Deliverables:
+    """The states as they were at an earlier point of the workflow's progress."""
+    return _deliverables(connection, research_work_id, progress)
+
+
+def _deliverables(
+    connection: Connection, research_work_id: UUID, progress: WorkflowProgress
+) -> Deliverables:
     requirements = {item.id: item for item in requirements_for(connection, progress.template_id)}
     rows = connection.execute(
         select(submissions).where(submissions.c.research_work_id == research_work_id)
     ).mappings()
     stored = {row["requirement_definition_id"]: row for row in rows}
+    ids = [row["id"] for row in stored.values()]
+    latest_clean: dict[UUID, datetime] = {
+        submission_id: uploaded_at
+        for submission_id, uploaded_at in connection.execute(
+            select(submission_versions.c.submission_id, func.max(submission_versions.c.uploaded_at))
+            .join(
+                submission_version_scans,
+                submission_version_scans.c.submission_version_id == submission_versions.c.id,
+            )
+            .where(
+                submission_versions.c.submission_id.in_(ids),
+                submission_version_scans.c.status == "CLEAN",
+            )
+            .group_by(submission_versions.c.submission_id)
+        )
+    }
+    bound: dict[UUID, tuple[UUID, datetime]] = {}
+    for submission_id, version_id, bound_at in connection.execute(
+        select(
+            submission_bindings.c.submission_id,
+            submission_bindings.c.submission_version_id,
+            submission_bindings.c.bound_at,
+        )
+        .where(submission_bindings.c.submission_id.in_(ids))
+        .order_by(submission_bindings.c.workflow_revision)
+    ):
+        bound[submission_id] = (version_id, bound_at)
+    round_start = progress.steps[-1].occurred_at
     items: list[SubmissionStatus] = []
     next_found = False
     for requirement in sorted(requirements.values(), key=lambda item: item.sequence):
@@ -158,7 +218,14 @@ def deliverables(connection: Connection, research_work_id: UUID) -> Deliverables
         if row is None:
             continue
         state, submitted_at, source = state_of(requirement, progress)
-        is_next = not next_found and state in ("MISSING", "CORRECTIONS_REQUESTED")
+        is_open = state in OPEN_STATES
+        clean_at = latest_clean.get(row["id"])
+        if is_open and clean_at is not None and clean_at >= round_start:
+            state = "READY"
+        binding = bound.get(row["id"])
+        if binding is not None and state == "SUBMITTED":
+            submitted_at = binding[1]
+        is_next = not next_found and is_open
         next_found = next_found or is_next
         items.append(
             SubmissionStatus(
@@ -172,6 +239,8 @@ def deliverables(connection: Connection, research_work_id: UUID) -> Deliverables
                 if source is None
                 else progress.stage_names.get(source, source),
                 is_next=is_next,
+                opened_at=round_start if is_open else None,
+                submitted_version_id=None if binding is None else binding[0],
             )
         )
     return Deliverables(prepared=len(stored) >= len(requirements), items=tuple(items))

@@ -54,6 +54,8 @@ export interface WorkflowAction {
   label: string;
   to_stage: StageRef;
   comment_required: boolean;
+  /** It submits a deliverable: performed with a clean file through the submission. */
+  requires_submission: boolean;
 }
 
 export interface WorkflowEntry {

@@ -8,7 +8,14 @@ from uuid import uuid4
 
 from sqlalchemy import Engine
 
-from app.documents_submissions.jobs import submission_outbox_handlers
+from app.documents_submissions.jobs import (
+    scanner_for,
+    submission_job_handlers,
+    submission_outbox_handlers,
+)
+from app.documents_submissions.settings import SubmissionSettings
+from app.documents_submissions.storage import SubmissionFileStore
+from app.integrations.public import MalwareScanner
 from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
 from app.research_knowledge.jobs import knowledge_job_handlers, knowledge_outbox_handlers
 from app.system.database import create_database_engine
@@ -36,13 +43,19 @@ def process_available_work(
     worker_id: str,
     lease_seconds: float,
     embedders: EmbedderProvider,
+    submission_store: SubmissionFileStore,
+    scanner: MalwareScanner,
 ) -> int:
     """Relay committed outbox events, then run eligible jobs from PostgreSQL."""
     processed = relay_outbox(
         engine,
         outbox_handlers() | knowledge_outbox_handlers() | submission_outbox_handlers(),
     )
-    handlers = job_handlers(storage) | knowledge_job_handlers(embedders)
+    handlers = (
+        job_handlers(storage)
+        | knowledge_job_handlers(embedders)
+        | submission_job_handlers(submission_store, scanner)
+    )
     for _ in range(MAX_JOBS_PER_CYCLE):
         if not running:
             break
@@ -63,6 +76,10 @@ def main() -> None:
     readiness = build_readiness_service(settings)
     engine = create_database_engine(settings.database_url)
     storage = LocalObjectStorage(Path(settings.document_storage_path))
+    # Uploaded versions are scanned here; settings refuse the fake scanner outside tests.
+    submission_settings = SubmissionSettings.from_environment()
+    submission_store = SubmissionFileStore(Path(settings.document_storage_path))
+    scanner = scanner_for(submission_settings)
     worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid4().hex[:8]}"
     # The model loads on the first related-work check, not at startup, so the
     # worker reports healthy while it is still reading the weights.
@@ -92,6 +109,8 @@ def main() -> None:
                 worker_id=worker_id,
                 lease_seconds=settings.job_lease_seconds,
                 embedders=embedders,
+                submission_store=submission_store,
+                scanner=scanner,
             )
         except Exception as error:
             logger.warning(

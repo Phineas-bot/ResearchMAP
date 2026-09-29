@@ -273,6 +273,44 @@ textarea.input {
   resize: vertical;
 }
 
+/* File field: the native file input, so every platform keeps its own picker and its
+   own announcement of the chosen file. Only its box and button follow the tokens. */
+.file-input {
+  width: 100%;
+  max-width: 100%;
+  padding: var(--space-2);
+  border: 1px dashed var(--color-input-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.file-input::file-selector-button {
+  margin-right: var(--space-3);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.file-input:focus-visible {
+  border-color: var(--color-accent);
+  outline: 2px solid transparent;
+  box-shadow:
+    0 0 0 1px var(--color-accent),
+    0 0 0 4px var(--color-accent-soft);
+}
+
+.field--invalid .file-input {
+  border-color: var(--color-error-text);
+}
+
 /* Design rule 4: writing fields are set for long-form reading. */
 .input--writing {
   min-height: 9.5rem;

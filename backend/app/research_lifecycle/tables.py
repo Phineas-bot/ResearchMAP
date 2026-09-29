@@ -307,6 +307,22 @@ workflow_transitions = Table(
     ),
 )
 
+# Transitions that submit a deliverable (RM-031, issue #23). They need a clean submitted
+# file, bound by the submission orchestrator in the same transaction; the generic
+# transition endpoint refuses them. Kept apart from the immutable transition rows and
+# immutable itself.
+workflow_transition_evidence = Table(
+    "workflow_transition_evidence",
+    metadata,
+    Column("transition_id", Uuid(), primary_key=True),
+    Column("template_id", Uuid(), nullable=False),
+    ForeignKeyConstraint(
+        ["template_id", "transition_id"],
+        ["workflow_transitions.template_id", "workflow_transitions.id"],
+        name="fk_workflow_transition_evidence_transition",
+    ),
+)
+
 # Exactly one per ResearchWork, pinned to the template version it started on.
 # ``revision`` counts transitions, so a request based on an earlier view is refused even
 # when the workflow has since returned to the same stage.

@@ -14,6 +14,11 @@ is any staff action on the viewer's own work: staff may act as owners of their o
 but never review, recommend or approve it. A request based on an earlier workflow
 revision conflicts, as does a reused idempotency key with different input. A refused
 request writes nothing.
+
+A transition that submits a deliverable needs a clean file (RM-031, issue #23). Only a
+caller that supplies a ``SubmissionEvidence`` binder performs it; the binder runs in the
+same transaction after the step is recorded, so the step and its bound version commit or
+roll back together. Without a binder such a transition conflicts, whoever asks.
 """
 
 from collections.abc import Mapping
@@ -28,6 +33,7 @@ from app.governance_audit.public import record_audit
 from app.identity.public import Principal
 from app.organization.public import DepartmentRef, get_department
 from app.research_lifecycle.access import Audience, work_audience
+from app.research_lifecycle.contracts import SubmissionEvidence, SubmissionStep
 from app.research_lifecycle.events import workflow_transitioned
 from app.research_lifecycle.research_works import (
     ResearchWork,
@@ -218,10 +224,12 @@ def perform_transition(
     comment: str | None,
     idempotency_key: str,
     now: datetime,
+    evidence: SubmissionEvidence | None = None,
 ) -> tuple[Workflow, bool]:
     """Apply one authorized transition, or return the one this key already recorded.
 
-    Returns the workflow and whether this call performed the transition.
+    Returns the workflow and whether this call performed the transition. ``evidence``
+    binds the file a submission transition submits; see the module notes.
     """
     comment = normalize_comment(comment)
     workflow = read_workflow(connection, principal, research_work_id, now=now, lock=True)
@@ -259,6 +267,17 @@ def perform_transition(
     refused = refusal(principal, workflow.audience, work, workflow.team, source)
     if refused is not None:
         raise refused
+    if evidence is not None and not transition.requires_submission:
+        raise WorkflowRuleError(
+            "invalid",
+            "transition_invalid",
+            "This action doesn't submit a file.",
+            details={
+                "field_errors": [
+                    {"field": "action", "message": "This action doesn't submit a file."}
+                ]
+            },
+        )
     problems = comment_problems(transition, comment)
     if problems:
         raise WorkflowRuleError(
@@ -282,6 +301,13 @@ def perform_transition(
             "This action is not available at the current stage.",
             details={"current_revision": instance.revision, "current_stage": current.code},
         )
+    if transition.requires_submission and evidence is None:
+        raise WorkflowRuleError(
+            "conflict",
+            "submission_file_required",
+            "Submit this step from its deliverable, with a file that passed its malware scan.",
+            details={"current_revision": instance.revision, "current_stage": current.code},
+        )
 
     actor_role = None if principal.active_role is None else principal.active_role.role_code
     entry = record_transition(
@@ -297,6 +323,24 @@ def perform_transition(
     target = template.stage(transition.to_stage_id)
     if target.work_status != work.status:
         set_work_status(connection, work.id, target.work_status)
+    bound = (
+        None
+        if evidence is None
+        else evidence(
+            connection,
+            SubmissionStep(
+                research_work_id=work.id,
+                template_id=template.id,
+                action=transition.code,
+                from_stage=current.code,
+                to_stage=target.code,
+                revision=entry.revision,
+                actor_user_id=principal.user_id,
+                actor_role=actor_role,
+                occurred_at=now,
+            ),
+        )
+    )
     record_audit(
         connection,
         action="research_work.transitioned",
@@ -321,7 +365,8 @@ def perform_transition(
             "faculty_id": str(workflow.department.faculty_id),
             "policy_version": template.policy_version,
             "comment_recorded": comment is not None,
-        },
+        }
+        | ({} if bound is None else {"submission_version_id": str(bound)}),
     )
     append_outbox_event(
         connection,

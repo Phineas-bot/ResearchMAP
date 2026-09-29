@@ -10,6 +10,8 @@ from api_support import PASSWORD
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, RowMapping, Table, select, text
 
+from app.documents_submissions.settings import SubmissionSettings
+from app.documents_submissions.storage import SubmissionFileStore
 from app.documents_submissions.tables import requirement_corrections, submission_requirements
 from app.identity.cli import seed_demo
 from app.identity.public import utc_now
@@ -19,6 +21,7 @@ from app.main import create_app
 from app.research_lifecycle.tables import (
     workflow_stages,
     workflow_templates,
+    workflow_transition_evidence,
     workflow_transitions,
 )
 from app.system.database import create_database_engine
@@ -71,6 +74,7 @@ SEEDED_WORKFLOWS: tuple[Table, ...] = (
     workflow_templates,
     workflow_stages,
     workflow_transitions,
+    workflow_transition_evidence,
     submission_requirements,
     requirement_corrections,
 )
@@ -84,8 +88,9 @@ def database(postgres_engine: Engine) -> Engine:
         # row triggers that keep workflow history and template versions immutable.
         connection.execute(
             text(
-                "TRUNCATE repository_metadata, repository_links, research_outputs, "
-                "submissions, requirement_corrections, "
+                "TRUNCATE submission_bindings, submission_version_scans, submission_versions, "
+                "workflow_transition_evidence, repository_metadata, repository_links, "
+                "research_outputs, submissions, requirement_corrections, "
                 "submission_requirements, "
                 "team_commands, work_assignments, research_participants, "
                 "workflow_history, workflow_instances, workflow_transitions, "
@@ -115,10 +120,23 @@ def people(database: Engine) -> dict[str, UUID]:
 
 
 AppFactory = Callable[[], TestClient]
+# Small limits so size, rate and quota rules are quick to reach in tests.
+TEST_SUBMISSION_SETTINGS = SubmissionSettings(
+    max_bytes=256 * 1024,
+    uploads_per_hour=8,
+    work_quota_bytes=1024 * 1024,
+    scanner="fake",
+)
 
 
 @pytest.fixture
-def app_factory(database: Engine) -> Iterator[AppFactory]:
+def submission_store(tmp_path: Path) -> SubmissionFileStore:
+    """Each test's own document storage for submitted files."""
+    return SubmissionFileStore(tmp_path / "documents")
+
+
+@pytest.fixture
+def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iterator[AppFactory]:
     """Independent clients (separate cookie jars) against one migrated database."""
     clients: list[TestClient] = []
 
@@ -128,6 +146,8 @@ def app_factory(database: Engine) -> Iterator[AppFactory]:
                 readiness_service=ReadinessService(checkers=[]),
                 database_engine=database,
                 overlap_model=TEST_EMBEDDER.spec,
+                submission_settings=TEST_SUBMISSION_SETTINGS,
+                submission_store=submission_store,
             )
         )
         clients.append(client)

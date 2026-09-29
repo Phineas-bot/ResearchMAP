@@ -1,6 +1,6 @@
 # Infrastructure
 
-The Compose environment starts the browser client, FastAPI service, worker, PostgreSQL with pgvector, Neo4j Community, and a shared local document-storage volume.
+The Compose environment starts the browser client, FastAPI service, worker, PostgreSQL with pgvector, Neo4j Community, a ClamAV malware scanner, and a shared local document-storage volume.
 
 ## Start services
 
@@ -14,6 +14,16 @@ The Compose environment starts the browser client, FastAPI service, worker, Post
 
 The API is available at `http://localhost:8000`; its OpenAPI documentation is at `/api/docs` and dependency readiness is at `/api/v1/system/readiness`. Override host ports with `FRONTEND_PORT`, `API_PORT`, `POSTGRES_PORT`, `NEO4J_HTTP_PORT`, or `NEO4J_BOLT_PORT` in the untracked `.env` file.
 
+## Submitted files and malware scanning
+
+Researchers upload submission versions (RM-031). Each accepted file is stored under a random identifier in the document-storage volume, in `submissions/quarantine/`, until the worker has scanned it with the `scanner` service. Only a clean file moves to `submissions/clean/` and can be downloaded, submitted or processed; an infected one stays in quarantine. See [outputs-and-submissions.md](../docs/api/outputs-and-submissions.md).
+
+- **Scanner:** the pinned `clamav/clamav` image (`CLAMAV_IMAGE`), configured by [`clamav/clamd.conf`](clamav/clamd.conf) and reachable only on the internal network. It needs about 1.5 GB of memory and a minute or two to load its signatures; `freshclam` updates them while it runs when the network allows. Until it is ready, uploads wait as "Scanning" and are retried, never passed.
+- **Limits:** `SUBMISSION_MAX_BYTES` (50 MiB by default, at most 200 MiB), `SUBMISSION_UPLOADS_PER_HOUR`, `SUBMISSION_WORK_QUOTA_BYTES` and `SUBMISSION_ALLOWED_TYPES` in `.env`. Keep `SUBMISSION_PROXY_MAX_BODY`, the proxy's body limit, about 1 MB above `SUBMISSION_MAX_BYTES`. The proxy applies it and a per-address request limit only to the upload path; every other request keeps nginx's 1 MB limit.
+- **Reconciliation:** `docker compose exec -T api python -m app.documents_submissions.reconcile` reports files without a record older than `SUBMISSION_ORPHAN_RETENTION_HOURS` (24 by default), and pending scans whose retries ran out; add `--apply` to remove those files and queue the scans again. It never removes a file a version references. Run it daily in any long-lived environment.
+- **Backup and recovery:** submitted versions are evidence. Back up the document-storage volume together with PostgreSQL, and restore them together: a version's record and its file must both come back. After a restore, run the reconciliation report; each download also re-checks the file against its recorded checksum.
+- **Rollback:** migration `20261003_0012` refuses to downgrade while any version exists. Rolling the application back means keeping the schema and redeploying; the extra tables are ignored by the previous release, but that release lets submission steps through without a file.
+
 ## Smoke test
 
 From the repository root, run:
@@ -22,7 +32,7 @@ From the repository root, run:
 bash tests/smoke/walking_skeleton.sh
 ```
 
-The script builds the complete stack and round-trips migrations. It runs the PostgreSQL-backed backend tests against a disposable `researchmap_test` database. It then queues diagnostic work while the worker is stopped and confirms the job completes after the restart with one correlation path in status and logs. It also checks that development reset is refused in production. Finally it verifies the browser shell and ready API response, then stops Neo4j and verifies the API reports a degraded state. It removes only the Compose resources it created.
+The script builds the complete stack and round-trips migrations. It runs the PostgreSQL-backed backend tests against a disposable `researchmap_test` database. It then queues diagnostic work while the worker is stopped and confirms the job completes after the restart with one correlation path in status and logs. It uploads a PDF through the proxy, waits for ClamAV to clear it, downloads the identical bytes and submits it, and confirms that an EICAR test file is quarantined and unavailable. It also checks that development reset is refused in production. Finally it verifies the browser shell and ready API response, then stops Neo4j and verifies the API reports a degraded state. It removes only the Compose resources it created.
 
 Named volumes preserve local data. Removing volumes is destructive and requires an explicit, verified target and user approval.
 
