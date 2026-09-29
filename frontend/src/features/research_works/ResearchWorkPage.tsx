@@ -17,6 +17,7 @@ import type { ResearchWork, Workflow } from "./api";
 import { RESPONSIBLE_CAPTION, visibilityOf } from "./labels";
 import { NextStepPanel } from "./NextStepPanel";
 import { useResearchWork, useWorkflow } from "./queries";
+import { MetadataSection } from "../metadata_validation/MetadataSection";
 import { DeliverablesSection } from "../submissions/DeliverablesSection";
 import { OutputsSection } from "../submissions/OutputsSection";
 import { TeamPanel } from "./TeamPanel";
@@ -212,6 +213,7 @@ export function ResearchWorkPage({ me }: { me: Me }) {
                   data.audience === "owner" || data.audience === "co_researcher"
                 }
               />
+              <MetadataSection me={me} workId={data.id} />
               <OutputsSection me={me} workId={data.id} />
               <TeamPanel me={me} workId={data.id} />
               <section className="section" aria-labelledby={historyId}>

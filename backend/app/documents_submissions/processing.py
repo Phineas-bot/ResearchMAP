@@ -26,6 +26,7 @@ from app.governance_audit.public import record_audit
 from app.identity.public import Principal
 from app.integrations.public import DocumentParser, ExtractedDocument
 from app.research_knowledge.public import DocumentChunk, project_document_chunks
+from app.system.observability import current_correlation_id
 from app.system.work import append_outbox_event, background_jobs, enqueue_job
 
 PROCESS_DOCUMENT_JOB = "documents_submissions.process_document"
@@ -398,17 +399,6 @@ def persist_artifacts(
             normalized_text=artifacts.normalized_text,
         )
     )
-    if terminal_status == "COMPLETE":
-        append_outbox_event(
-            connection,
-            document_processing_completed(
-                version_id=version_id,
-                processing_run_id=run_id,
-                completed_at=now,
-                correlation_id=run_id,
-            ),
-            now=now,
-        )
     record_audit(
         connection,
         action="document_processing.completed",
@@ -495,6 +485,18 @@ def persist_artifacts(
             completed_at=now,
         )
     )
+    if active:
+        # Committed with the run, so candidates follow every COMPLETE run exactly (RM-033).
+        current = current_correlation_id()
+        append_outbox_event(
+            connection,
+            document_processing_completed(
+                run_id=run_id,
+                version_id=version_id,
+                correlation_id=UUID(current) if current is not None else run_id,
+            ),
+            now=now,
+        )
 
 
 def fail_run(

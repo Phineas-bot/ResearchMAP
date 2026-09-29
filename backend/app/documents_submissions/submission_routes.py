@@ -21,6 +21,7 @@ from pydantic import BaseModel
 from sqlalchemy import Connection, Engine
 from starlette.concurrency import run_in_threadpool
 
+from app.documents_submissions.metadata_routes import router as metadata_router
 from app.documents_submissions.requirements import RequirementState, SubmissionStatus, deliverables
 from app.documents_submissions.routes import EngineDependency, IdempotencyKey, PersonView, Viewer
 from app.documents_submissions.settings import FileKind, SubmissionSettings
@@ -500,3 +501,7 @@ def version_file_route(
             "Repr-Digest": f"sha-256=:{digest}:",
         },
     )
+
+
+# RM-033: metadata candidates and validated submission metadata are served alongside.
+router.include_router(metadata_router)

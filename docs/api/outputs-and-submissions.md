@@ -172,3 +172,25 @@ The version list shows queued, processing, retrying, complete, partial and faile
 refreshing active work every five seconds. Partial text is labelled as inspectable but
 excluded from search and analysis. Eligible participants get the explicit retry control;
 staff see the same submitted-version status without mutation controls.
+
+## Metadata validation (RM-033)
+
+`documents_submissions` extracts title, abstract and keyword candidates from each `COMPLETE` processing run, and records the human decisions that turn them into validated submission metadata ([metadata extraction](../intelligence/metadata-extraction.md)). Decisions were approved on issue #25. Reading follows the exact source version's visibility: a draft version's candidates are for the work's participants only.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/v1/research-works/{id}/metadata` | `registered_title` (the ResearchWork's title, which validation never changes), `can_validate`, and per submission: `validated_document_title`, `validated_abstract` and `validated_keywords` (current revisions with validator and time), the full `history`, and the visible `candidates`. Each candidate gives its field, `FOUND`/`NOT_FOUND` outcome, confidence label, extracted text (plain text: clients must never render it as markup), normalized keywords, source version, run, page and offsets, extractor, status (`PENDING`, `ACCEPTED`, `CORRECTED`, `REJECTED` or `SUPERSEDED`), `can_decide`, and any decision or supersession. |
+| `POST /api/v1/metadata-candidates/{id}/decisions` | `{"decision": "ACCEPT" \| "CORRECT" \| "REJECT", "corrected_value", "corrected_keywords", "rationale"}` with `Idempotency-Key` and `X-CSRF-Token`. Returns the decision and any new validated revision with `201`, or `200` for an exact replay. |
+
+| Response | When |
+| --- | --- |
+| `404 not_found` | The work or the candidate's version isn't visible to the caller, or it doesn't exist |
+| `409 idempotency_key_reused` | The key recorded a different decision |
+| `403 metadata_validation_not_permitted` | A supervisor or examiner tried to validate |
+| `403 metadata_self_validation_forbidden` | Staff who take part in the work tried to validate in a staff role |
+| `422 metadata_decision_invalid` | A rejection without a 10–2,000-character rationale, a correction without a valid value, or a value of the wrong shape; `details.field_errors` names the field |
+| `422 metadata_nothing_to_accept` | Accepting a `NOT_FOUND` result |
+| `409 metadata_candidate_decided`, `409 metadata_candidate_superseded` | The candidate is no longer pending |
+| `409 metadata_candidate_not_submitted` | The candidate's version hasn't been submitted |
+
+Decisions record the validator, the role they acted in and the time; the audit records are `metadata_candidate.accepted`, `.corrected` and `.rejected`, without values or rationale.

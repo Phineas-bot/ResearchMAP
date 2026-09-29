@@ -643,6 +643,11 @@ def bind_version(
             bound_at=step.occurred_at,
         )
     )
+    # A processed version's metadata candidates now replace older undecided submitted ones
+    # (RM-033). Imported here: metadata builds on this module.
+    from app.documents_submissions.metadata import supersede_for_submitted_version
+
+    supersede_for_submitted_version(connection, version.id, step.occurred_at)
     record_audit(
         connection,
         action="submission_version.submitted",

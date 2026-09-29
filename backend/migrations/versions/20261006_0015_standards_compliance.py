@@ -1,7 +1,7 @@
 """Versioned faculty standards and deterministic compliance reports.
 
-Revision ID: 20261005_0014
-Revises: 20261004_0013
+Revision ID: 20261006_0015
+Revises: 20261005_0014
 """
 
 import os
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "20261005_0014"
-down_revision = "20261004_0013"
+revision = "20261006_0015"
+down_revision = "20261005_0014"
 branch_labels = None
 depends_on = None
 

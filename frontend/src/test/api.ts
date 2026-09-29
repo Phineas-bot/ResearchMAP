@@ -81,6 +81,13 @@ export function mockApi(given: Record<string, Handler | Handler[]>) {
         items: [],
         upload_policy: { max_bytes: 52428800, allowed_types: ["pdf", "docx"] },
       }),
+    "GET /api/v1/research-works/w1/metadata": () =>
+      json(200, {
+        research_work_id: "w1",
+        registered_title: "Occupancy-aware heating schedules",
+        can_validate: false,
+        submissions: [],
+      }),
     "GET /api/v1/research-works/w1/outputs": () =>
       json(200, { items: [], allowed_types: [], can_create: false }),
     ...given,

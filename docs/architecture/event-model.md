@@ -26,7 +26,8 @@ Implemented events, by canonical name. The event type stored in the outbox is `m
 | `SUBMISSION_VERSION_CLEARED` | `documents_submissions.submission_version_cleared` | A version's malware scan is clean. Only cleared versions may be processed (RM-032). | Version, submission, ResearchWork, version number, scan time |
 | `SUBMISSION_VERSION_QUARANTINED` | `documents_submissions.submission_version_quarantined` | A version's malware scan found a threat; it stays unavailable | As `SUBMISSION_VERSION_CLEARED` |
 | `SUBMISSION_VERSION_SUBMITTED` | `documents_submissions.submission_version_submitted` | A submission transition binds this exact version | Version, submission, ResearchWork, version number, action, workflow revision, time |
-| `DOCUMENT_PROCESSING_COMPLETED` | `documents_submissions.document_processing_completed` | Authoritative extraction and chunk projection complete | Version, processing run, ResearchWork, time |
+| `DOCUMENT_PROCESSING_COMPLETED` | `documents_submissions.document_processing_completed` | A processing run reaches `COMPLETE`, in the same transaction; metadata candidates are generated from it | Processing run, version |
+| `SUBMISSION_METADATA_DECIDED` | `documents_submissions.submission_metadata_decided` | A person accepts, corrects or rejects a metadata candidate | Candidate, decision, submission, ResearchWork, field, decision kind, validated revision (null for a rejection), time; never values or rationale |
 
 `documents_submissions` also consumes `RESEARCH_WORK_CREATED`: the worker creates the new work's submissions from its pinned template. The handler is idempotent, and a failure is retried with backoff and recorded on the outbox row.
 
