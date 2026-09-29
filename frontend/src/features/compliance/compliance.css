@@ -1,21 +1,41 @@
-.compliance-reports {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
-.compliance-report {
-  border-left: 3px solid var(--color-border-strong);
-  padding-left: var(--space-3);
-}
-.compliance-report__heading,
-.compliance-report li {
+/* Compliance evidence under a submission version (RM-040). */
+.version-compliance {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   gap: var(--space-3);
-  align-items: start;
+  margin-top: var(--space-2);
 }
-.compliance-report ol {
-  display: grid;
+
+.version-compliance__line,
+.compliance-report__status,
+.compliance-finding__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
-  padding-left: var(--space-5);
+}
+
+.compliance-report__status {
+  margin: 0;
+}
+
+.compliance-findings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Two classes, so the Deliverables `.checklist li` rule doesn't centre these rows. */
+.compliance-findings > .compliance-finding {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.compliance-finding__facts {
+  margin: 0;
 }

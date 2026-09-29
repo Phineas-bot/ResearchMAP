@@ -10,7 +10,11 @@ from uuid import UUID, uuid4
 from sqlalchemy import Connection, RowMapping, select, update
 from sqlalchemy.exc import IntegrityError
 
-from app.documents_submissions.public import ComplianceSource, compliance_source
+from app.documents_submissions.public import (
+    ComplianceSource,
+    compliance_source,
+    submission_version_access,
+)
 from app.identity.public import Principal
 from app.quality_integrity.tables import (
     compliance_findings,
@@ -281,6 +285,15 @@ def runs_for_version(connection: Connection, version_id: UUID) -> list[Complianc
     return [_to_run(row) for row in rows]
 
 
+def was_retried(connection: Connection, run_id: UUID) -> bool:
+    return (
+        connection.execute(
+            select(compliance_runs.c.id).where(compliance_runs.c.retry_of_run_id == run_id)
+        ).first()
+        is not None
+    )
+
+
 def findings_for_run(connection: Connection, run_id: UUID) -> list[Finding]:
     rows = connection.execute(
         select(compliance_findings)
@@ -335,20 +348,32 @@ def queue_run(
             .first()
         )
         if replay is not None:
-            return _to_run(replay)
-    if retry_of_run_id is None:
-        duplicate = (
-            connection.execute(
-                select(compliance_runs).where(
-                    compliance_runs.c.input_digest == digest,
-                    compliance_runs.c.retry_of_run_id.is_(None),
+            if (
+                replay["submission_version_id"] != version_id
+                or replay["run_kind"] != kind
+                or replay["retry_of_run_id"] != retry_of_run_id
+            ):
+                raise ComplianceRuleError(
+                    409,
+                    "idempotency_key_reused",
+                    "This idempotency key was already used for a different request.",
                 )
+            return _to_run(replay)
+    # A first run is unique per digest; a failed run is retried at most once.
+    duplicate = (
+        connection.execute(
+            select(compliance_runs).where(
+                compliance_runs.c.input_digest == digest,
+                compliance_runs.c.retry_of_run_id.is_(None),
             )
-            .mappings()
-            .first()
+            if retry_of_run_id is None
+            else select(compliance_runs).where(compliance_runs.c.retry_of_run_id == retry_of_run_id)
         )
-        if duplicate is not None:
-            return _to_run(duplicate)
+        .mappings()
+        .first()
+    )
+    if duplicate is not None:
+        return _to_run(duplicate)
     run_id = uuid4()
     terminal = standard is None
     try:
@@ -430,12 +455,10 @@ def queue_retry(
     previous = get_run(connection, run_id, lock=True)
     if previous is None:
         raise ComplianceRuleError(404, "not_found", "The compliance run was not found.")
-    source = compliance_source(connection, previous.submission_version_id)
-    if source is None:
-        raise ComplianceRuleError(409, "source_unavailable", SAFE_FAILURES["source_unavailable"][0])
-    from app.research_lifecycle.public import work_access
-
-    access = work_access(connection, principal, source.research_work_id, now=now)
+    # Reports inherit the exact source version's visibility, so a hidden run is a 404.
+    access = submission_version_access(
+        connection, principal, previous.submission_version_id, now=now
+    )
     if access is None:
         raise ComplianceRuleError(404, "not_found", "The compliance run was not found.")
     if not access.as_participant:
@@ -474,4 +497,5 @@ __all__ = [
     "queue_run",
     "runs_for_version",
     "select_standard",
+    "was_retried",
 ]

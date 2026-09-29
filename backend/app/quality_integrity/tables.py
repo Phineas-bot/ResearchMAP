@@ -142,6 +142,13 @@ compliance_runs = Table(
         sqlite_where=text("retry_of_run_id IS NULL"),
     ),
     Index(
+        "uq_compliance_runs_retry_of",
+        "retry_of_run_id",
+        unique=True,
+        postgresql_where=text("retry_of_run_id IS NOT NULL"),
+        sqlite_where=text("retry_of_run_id IS NOT NULL"),
+    ),
+    Index(
         "uq_compliance_runs_request_key",
         "requested_by",
         "idempotency_key",

@@ -1,29 +1,25 @@
 import { requestJson } from "../../api/client";
+import type { RuleType, Severity } from "../compliance/api";
 
 export type ResearchType =
   "BSC_PROJECT" | "MASTERS_THESIS" | "FACULTY_RESEARCH";
+
+interface RuleBase {
+  id: string;
+  severity: Severity;
+  title: string;
+}
 export type Rule =
-  | {
-      id: string;
-      type: "REQUIRED_SECTION";
-      severity: "INFO" | "WARNING" | "ERROR";
-      title: string;
-      section_title: string;
-    }
-  | {
-      id: string;
-      type: "MIN_REFERENCE_COUNT";
-      severity: "INFO" | "WARNING" | "ERROR";
-      title: string;
-      minimum: number;
-    }
-  | {
-      id: string;
-      type: "MAX_PDF_PAGE_COUNT";
-      severity: "INFO" | "WARNING" | "ERROR";
-      title: string;
-      maximum: number;
-    };
+  | (RuleBase & { type: "REQUIRED_SECTION"; section_title: string })
+  | (RuleBase & { type: "MIN_REFERENCE_COUNT"; minimum: number })
+  | (RuleBase & { type: "MAX_PDF_PAGE_COUNT"; maximum: number });
+
+export interface Activation {
+  id: string;
+  effective_at: string;
+  rationale: string;
+  activated_at: string;
+}
 
 export interface StandardVersion {
   id: string;
@@ -37,8 +33,13 @@ export interface StandardVersion {
   status: "DRAFT" | "VALIDATED";
   rules_schema_version: 1;
   rules: Rule[];
+  created_at: string;
+  updated_at: string;
   validated_at: string | null;
+  activation: Activation | null;
 }
+
+export type { RuleType, Severity };
 
 const API = "/api/v1";
 const headers = (token: string) => ({ "X-CSRF-Token": token });
@@ -46,53 +47,60 @@ const headers = (token: string) => ({ "X-CSRF-Token": token });
 export const standardKeys = {
   list: (facultyId: string) => ["standards", facultyId] as const,
 };
+
 export function getStandards(facultyId: string, signal?: AbortSignal) {
   return requestJson<{ items: StandardVersion[] }>(
-    `${API}/standard-profiles?faculty_id=${facultyId}`,
+    `${API}/standard-profiles?faculty_id=${encodeURIComponent(facultyId)}`,
     { signal },
   );
 }
+
 export function createStandard(
   token: string,
   body: {
     faculty_id: string;
     research_type: ResearchType;
     submission_requirement_code: string;
-    rules_schema_version: 1;
     rules: Rule[];
   },
 ) {
   return requestJson<StandardVersion>(`${API}/standard-profiles`, {
     method: "POST",
     headers: headers(token),
-    body,
+    body: { ...body, rules_schema_version: 1 },
   });
 }
-export function updateStandard(token: string, id: string, rules: Rule[]) {
-  return requestJson<StandardVersion>(`${API}/standard-versions/${id}`, {
+
+export function updateStandard(
+  token: string,
+  versionId: string,
+  rules: Rule[],
+) {
+  return requestJson<StandardVersion>(`${API}/standard-versions/${versionId}`, {
     method: "PATCH",
     headers: headers(token),
     body: { rules_schema_version: 1, rules },
   });
 }
-export function validateStandard(token: string, id: string) {
+
+export function validateStandard(token: string, versionId: string) {
   return requestJson<StandardVersion>(
-    `${API}/standard-versions/${id}/validate`,
+    `${API}/standard-versions/${versionId}/validate`,
     { method: "POST", headers: headers(token) },
   );
 }
+
 export function activateStandard(
   token: string,
-  id: string,
-  effectiveAt: string,
-  rationale: string,
+  versionId: string,
+  body: { effective_at: string; rationale: string },
 ) {
-  return requestJson(`${API}/standard-versions/${id}/activations`, {
-    method: "POST",
-    headers: headers(token),
-    body: { effective_at: effectiveAt, rationale },
-  });
+  return requestJson<Activation>(
+    `${API}/standard-versions/${versionId}/activations`,
+    { method: "POST", headers: headers(token), body },
+  );
 }
+
 export function createNextVersion(token: string, profileId: string) {
   return requestJson<StandardVersion>(
     `${API}/standard-profiles/${profileId}/versions`,

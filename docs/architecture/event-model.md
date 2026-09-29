@@ -26,11 +26,15 @@ Implemented events, by canonical name. The event type stored in the outbox is `m
 | `SUBMISSION_VERSION_CLEARED` | `documents_submissions.submission_version_cleared` | A version's malware scan is clean. Only cleared versions may be processed (RM-032). | Version, submission, ResearchWork, version number, scan time |
 | `SUBMISSION_VERSION_QUARANTINED` | `documents_submissions.submission_version_quarantined` | A version's malware scan found a threat; it stays unavailable | As `SUBMISSION_VERSION_CLEARED` |
 | `SUBMISSION_VERSION_SUBMITTED` | `documents_submissions.submission_version_submitted` | A submission transition binds this exact version | Version, submission, ResearchWork, version number, action, workflow revision, time |
-| `DOCUMENT_PROCESSING_COMPLETED` | `documents_submissions.document_processing_completed` | A processing run reaches `COMPLETE`, in the same transaction; metadata candidates are generated from it | Processing run, version |
+| `DOCUMENT_PROCESSING_COMPLETED` | `documents_submissions.document_processing_completed` | A processing run reaches `COMPLETE`, in the same transaction; metadata candidates are generated from it, and a submitted version's compliance check is queued (RM-040) | Processing run, version |
 | `SUBMISSION_METADATA_DECIDED` | `documents_submissions.submission_metadata_decided` | A person accepts, corrects or rejects a metadata candidate | Candidate, decision, submission, ResearchWork, field, decision kind, validated revision (null for a rejection), time; never values or rationale |
 
 `documents_submissions` also consumes `RESEARCH_WORK_CREATED`: the worker creates the new work's submissions from its pinned template. The handler is idempotent, and a failure is retried with backoff and recorded on the outbox row.
 
 It consumes its own `SUBMISSION_VERSION_UPLOADED` to queue one malware-scan job per version. Version events never carry filenames or file content.
+
+`quality_integrity` consumes `SUBMISSION_VERSION_SUBMITTED` and `DOCUMENT_PROCESSING_COMPLETED`. Whichever arrives second queues one compliance run for the version, once it is both submitted and has a `COMPLETE` extraction.
+
+When several modules consume one event type, the worker delivers each event to every subscriber, in a fixed module order and within one savepoint. A failure retries them all, so every handler is idempotent. A job kind has exactly one handler, and the worker refuses to start with a duplicate.
 
 The reasons for ending an assignment or a participation are kept in the authoritative records and noted in the audit trail, which readers reach only through authorized endpoints.

@@ -1,248 +1,348 @@
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
+import { useId, useState } from "react";
 
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { PageHeader } from "../../ui/PageHeader";
 import { EmptyState, ProblemNotice, Skeleton } from "../../ui/States";
+import type { BadgeTone } from "../../ui/status";
+import { ExactTime, When } from "../../ui/When";
+import { expectedText, RULE_TYPES, SEVERITY } from "../compliance/labels";
 import type { Me } from "../identity/api";
+import { ActivationForm } from "./ActivationForm";
 import {
-  activateStandard,
   createNextVersion,
-  createStandard,
   getStandards,
+  type Rule,
   standardKeys,
-  type ResearchType,
+  type StandardVersion,
   validateStandard,
 } from "./api";
+import { RESEARCH_TYPES } from "./labels";
+import { StandardForm } from "./StandardForm";
 
-const schema = z.object({
-  researchType: z.enum(["BSC_PROJECT", "MASTERS_THESIS", "FACULTY_RESEARCH"]),
-  requirementCode: z
-    .string()
-    .regex(/^[A-Z0-9_]+$/)
-    .max(40),
-  sectionTitle: z.string().min(1).max(200),
-});
-type Values = z.infer<typeof schema>;
+type Standing = { label: string; tone: BadgeTone };
 
-export function StandardsPage({ me }: { me: Me }) {
-  const facultyId = me.active_role?.scope.faculty?.id;
-  const client = useQueryClient();
-  const query = useQuery({
-    queryKey: standardKeys.list(facultyId ?? "none"),
-    queryFn: ({ signal }) => getStandards(facultyId!, signal),
-    enabled: Boolean(facultyId),
-    retry: false,
-  });
-  const form = useForm<Values>({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      researchType: "BSC_PROJECT",
-      requirementCode: "FINAL_REPORT",
-      sectionTitle: "Introduction",
+/** Where each version stands: draft, validated, scheduled, in force or replaced. */
+function standings(
+  versions: readonly StandardVersion[],
+  now: number,
+): Map<string, Standing> {
+  const started = versions.filter(
+    (item) =>
+      item.activation &&
+      new Date(item.activation.effective_at).getTime() <= now,
+  );
+  const current = started.reduce<StandardVersion | null>(
+    (latest, item) =>
+      latest === null ||
+      item.activation!.effective_at > latest.activation!.effective_at
+        ? item
+        : latest,
+    null,
+  );
+  return new Map(
+    versions.map((item) => [
+      item.id,
+      item.status === "DRAFT"
+        ? { label: "Draft", tone: "neutral" }
+        : item.activation === null
+          ? { label: "Validated", tone: "info" }
+          : item.id === current?.id
+            ? { label: "In force", tone: "success" }
+            : new Date(item.activation.effective_at).getTime() > now
+              ? { label: "Scheduled", tone: "attention" }
+              : { label: "Replaced", tone: "neutral" },
+    ]),
+  );
+}
+
+function parameter(rule: Rule): Record<string, unknown> {
+  switch (rule.type) {
+    case "REQUIRED_SECTION":
+      return { section_title: rule.section_title };
+    case "MIN_REFERENCE_COUNT":
+      return { minimum: rule.minimum };
+    case "MAX_PDF_PAGE_COUNT":
+      return { maximum: rule.maximum };
+  }
+}
+
+function RuleList({ rules }: { rules: readonly Rule[] }) {
+  return (
+    <ol className="standard-rule-list">
+      {rules.map((rule) => (
+        <li key={rule.id}>
+          <strong>{rule.title}</strong>
+          <span className="muted">
+            {RULE_TYPES[rule.type]}: {expectedText(rule.type, parameter(rule))}{" "}
+            · {SEVERITY[rule.severity]}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function VersionItem({
+  me,
+  facultyId,
+  item,
+  standing,
+  latest,
+}: {
+  me: Me;
+  facultyId: string;
+  item: StandardVersion;
+  standing: Standing;
+  latest: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState<
+    "edit" | "confirm-validate" | "activate" | null
+  >(null);
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: standardKeys.list(facultyId) });
+  const validate = useMutation({
+    mutationFn: () => validateStandard(me.csrf_token, item.id),
+    onSuccess: () => {
+      setOpen(null);
+      void refresh();
     },
   });
-  const refresh = async () =>
-    client.invalidateQueries({ queryKey: standardKeys.list(facultyId!) });
-  const create = useMutation({
-    mutationFn: (v: Values) =>
-      createStandard(me.csrf_token, {
-        faculty_id: facultyId!,
-        research_type: v.researchType as ResearchType,
-        submission_requirement_code: v.requirementCode,
-        rules_schema_version: 1,
-        rules: [
-          {
-            id: "required-introduction",
-            type: "REQUIRED_SECTION",
-            severity: "WARNING",
-            title: `Includes ${v.sectionTitle}`,
-            section_title: v.sectionTitle,
-          },
-        ],
-      }),
-    onSuccess: refresh,
+  const next = useMutation({
+    mutationFn: () => createNextVersion(me.csrf_token, item.profile_id),
+    onSuccess: () => void refresh(),
   });
-  if (!facultyId)
+
+  return (
+    <li className="standard-version">
+      <span className="standard-version__line">
+        <strong>Version {item.version}</strong>
+        <Badge tone={standing.tone}>{standing.label}</Badge>
+      </span>
+      {item.activation ? (
+        <span className="trail__meta">
+          Applies from <ExactTime value={item.activation.effective_at} /> ·
+          Activated <When value={item.activation.activated_at} /> · “
+          {item.activation.rationale}”
+        </span>
+      ) : item.validated_at ? (
+        <span className="trail__meta">
+          Validated <When value={item.validated_at} />. It can no longer change.
+        </span>
+      ) : (
+        <span className="trail__meta">
+          Last edited <When value={item.updated_at} />
+        </span>
+      )}
+      {open === "edit" ? (
+        <StandardForm
+          me={me}
+          facultyId={facultyId}
+          draft={{ id: item.id, rules: item.rules }}
+          onDone={() => setOpen(null)}
+        />
+      ) : (
+        <RuleList rules={item.rules} />
+      )}
+      {open === "confirm-validate" ? (
+        <div
+          className="standard-version__confirm"
+          role="group"
+          aria-label="Confirm validation"
+        >
+          <p>
+            Validating freezes version {item.version} permanently. You can then
+            activate it, and change it only by starting a new version.
+          </p>
+          <div className="form-actions">
+            <Button variant="secondary" onClick={() => setOpen(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={validate.isPending}
+              onClick={() => validate.mutate()}
+            >
+              {validate.isPending ? "Validating…" : "Validate and freeze"}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {open === "activate" ? (
+        <ActivationForm
+          me={me}
+          facultyId={facultyId}
+          versionId={item.id}
+          onDone={() => setOpen(null)}
+        />
+      ) : null}
+      {open === null ? (
+        <div className="standard-version__actions">
+          {item.status === "DRAFT" ? (
+            <>
+              <Button size="sm" onClick={() => setOpen("edit")}>
+                Edit rules
+              </Button>
+              <Button size="sm" onClick={() => setOpen("confirm-validate")}>
+                Validate
+              </Button>
+            </>
+          ) : null}
+          {item.status === "VALIDATED" && item.activation === null ? (
+            <Button size="sm" onClick={() => setOpen("activate")}>
+              Activate
+            </Button>
+          ) : null}
+          {latest && item.status === "VALIDATED" ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={next.isPending}
+              onClick={() => next.mutate()}
+            >
+              Start version {item.version + 1}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      <ProblemNotice
+        error={validate.error ?? next.error}
+        fallback="That change couldn't be made. Nothing was changed."
+      />
+    </li>
+  );
+}
+
+function ProfileBlock({
+  me,
+  facultyId,
+  versions,
+}: {
+  me: Me;
+  facultyId: string;
+  versions: readonly StandardVersion[];
+}) {
+  const titleId = useId();
+  const [{ scope }] = versions;
+  const [now] = useState(() => Date.now());
+  const standing = standings(versions, now);
+  const latest = Math.max(...versions.map((item) => item.version));
+  return (
+    <section className="panel" aria-labelledby={titleId}>
+      <div className="panel__head">
+        <h2 id={titleId} className="panel__title">
+          {RESEARCH_TYPES[scope.research_type]} ·{" "}
+          <span className="mono">{scope.submission_requirement_code}</span>
+        </h2>
+      </div>
+      <ol className="panel__body standard-versions">
+        {versions.map((item) => (
+          <VersionItem
+            key={item.id}
+            me={me}
+            facultyId={facultyId}
+            item={item}
+            standing={standing.get(item.id)!}
+            latest={item.version === latest}
+          />
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** Versions arrive grouped by scope, newest first; keep that order. */
+function byProfile(items: readonly StandardVersion[]): StandardVersion[][] {
+  const groups = new Map<string, StandardVersion[]>();
+  for (const item of items) {
+    groups.set(item.profile_id, [...(groups.get(item.profile_id) ?? []), item]);
+  }
+  return [...groups.values()];
+}
+
+/**
+ * The faculty's versioned standards. A Faculty Administrator drafts, validates and
+ * activates them; compliance checks select the version in force at the right time.
+ */
+export function StandardsPage({ me }: { me: Me }) {
+  const facultyId = me.active_role?.scope.faculty?.id;
+  const [creating, setCreating] = useState(false);
+  const standards = useQuery({
+    queryKey: standardKeys.list(facultyId ?? ""),
+    queryFn: ({ signal }) => getStandards(facultyId!, signal),
+    enabled: Boolean(facultyId),
+  });
+
+  if (!facultyId) {
     return (
       <div className="page">
         <PageHeader title="Faculty standards" />
-        <EmptyState title="No faculty scope">
-          <p>Switch to a faculty administrator role to manage standards.</p>
+        <EmptyState title="Standards belong to a faculty">
+          <p>Switch to your Faculty Administrator role to manage them.</p>
         </EmptyState>
       </div>
     );
+  }
+
   return (
     <div className="page standards-page">
       <PageHeader
         title="Faculty standards"
-        description="Versioned, evidence-based checks for an exact research type and submission requirement."
+        description="Checks for one research type and submission requirement. Validating a version freezes it, and activating it applies it from a time you choose."
+        actions={
+          creating ? null : (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              New standard
+            </Button>
+          )
+        }
       />
-      <section className="panel panel__body" aria-labelledby="new-standard">
-        <h2 id="new-standard">Create a standard</h2>
-        <form
-          className="form-grid"
-          onSubmit={form.handleSubmit((v) => create.mutate(v))}
-        >
-          <label>
-            Research type
-            <select {...form.register("researchType")}>
-              <option value="BSC_PROJECT">BSc project</option>
-              <option value="MASTERS_THESIS">Master's thesis</option>
-              <option value="FACULTY_RESEARCH">Faculty research</option>
-            </select>
-          </label>
-          <label>
-            Requirement code
-            <input {...form.register("requirementCode")} />
-          </label>
-          <label>
-            Required section
-            <input {...form.register("sectionTitle")} />
-          </label>
-          <Button type="submit" variant="primary" disabled={create.isPending}>
-            Create draft
-          </Button>
-        </form>
-        {create.isError ? (
-          <ProblemNotice
-            error={create.error}
-            fallback="The standard could not be created."
-          />
-        ) : null}
-      </section>
-      {query.isPending ? (
-        <Skeleton label="Loading faculty standards…" />
-      ) : query.isError ? (
-        <ProblemNotice
-          error={query.error}
-          fallback="The standards could not be loaded."
-          onRetry={() => void query.refetch()}
-        />
-      ) : query.data.items.length === 0 ? (
-        <EmptyState title="No standards yet">
-          <p>Create the first exact-scope draft above.</p>
-        </EmptyState>
-      ) : (
-        <section aria-label="Standard versions" className="standards-list">
-          {query.data.items.map((item) => (
-            <StandardCard key={item.id} item={item} me={me} refresh={refresh} />
-          ))}
+      {creating ? (
+        <section className="panel" aria-labelledby="new-standard-title">
+          <div className="panel__head">
+            <h2 id="new-standard-title" className="panel__title">
+              New standard
+            </h2>
+          </div>
+          <div className="panel__body">
+            <StandardForm
+              me={me}
+              facultyId={facultyId}
+              onDone={() => setCreating(false)}
+            />
+          </div>
         </section>
+      ) : null}
+      {standards.isPending ? (
+        <Skeleton label="Loading faculty standards…" rows={3} />
+      ) : standards.isError ? (
+        <ProblemNotice
+          error={standards.error}
+          title="The standards couldn't be loaded"
+          fallback="Nothing was changed. Try again in a moment."
+          onRetry={() => void standards.refetch()}
+        />
+      ) : standards.data.items.length === 0 ? (
+        creating ? null : (
+          <EmptyState title="No standards yet">
+            <p>
+              Create a standard for a research type and submission requirement.
+              Submitted versions are checked against it once it is active.
+            </p>
+          </EmptyState>
+        )
+      ) : (
+        byProfile(standards.data.items).map((versions) => (
+          <ProfileBlock
+            key={versions[0].profile_id}
+            me={me}
+            facultyId={facultyId}
+            versions={versions}
+          />
+        ))
       )}
     </div>
-  );
-}
-
-function StandardCard({
-  item,
-  me,
-  refresh,
-}: {
-  item: Awaited<ReturnType<typeof getStandards>>["items"][number];
-  me: Me;
-  refresh: () => Promise<unknown>;
-}) {
-  const validate = useMutation({
-    mutationFn: () => validateStandard(me.csrf_token, item.id),
-    onSuccess: refresh,
-  });
-  const next = useMutation({
-    mutationFn: () => createNextVersion(me.csrf_token, item.profile_id),
-    onSuccess: refresh,
-  });
-  const activation = useForm<{ effectiveAt: string; rationale: string }>({
-    defaultValues: { effectiveAt: "", rationale: "" },
-  });
-  const activate = useMutation({
-    mutationFn: (v: { effectiveAt: string; rationale: string }) =>
-      activateStandard(
-        me.csrf_token,
-        item.id,
-        new Date(v.effectiveAt).toISOString(),
-        v.rationale,
-      ),
-    onSuccess: refresh,
-  });
-  return (
-    <article className="panel panel__body standard-card">
-      <header>
-        <div>
-          <span className="eyebrow">
-            {item.scope.research_type} ·{" "}
-            <span className="mono">
-              {item.scope.submission_requirement_code}
-            </span>
-          </span>
-          <h2>Version {item.version}</h2>
-        </div>
-        <Badge tone={item.status === "DRAFT" ? "attention" : "success"}>
-          {item.status}
-        </Badge>
-      </header>
-      <ol>
-        {item.rules.map((rule) => (
-          <li key={rule.id}>
-            <strong>{rule.title}</strong>{" "}
-            <span className="muted">
-              {rule.type.replaceAll("_", " ")} · {rule.severity}
-            </span>
-          </li>
-        ))}
-      </ol>
-      {item.status === "DRAFT" ? (
-        <Button
-          variant="primary"
-          onClick={() => validate.mutate()}
-          disabled={validate.isPending}
-        >
-          Validate and freeze
-        </Button>
-      ) : (
-        <>
-          <form
-            className="form-grid"
-            onSubmit={activation.handleSubmit((v) => activate.mutate(v))}
-          >
-            <label>
-              Effective UTC time
-              <input
-                type="datetime-local"
-                required
-                {...activation.register("effectiveAt")}
-              />
-            </label>
-            <label>
-              Rationale
-              <textarea
-                minLength={10}
-                maxLength={2000}
-                required
-                {...activation.register("rationale")}
-              />
-            </label>
-            <Button type="submit" disabled={activate.isPending}>
-              Activate
-            </Button>
-          </form>
-          <Button
-            variant="ghost"
-            onClick={() => next.mutate()}
-            disabled={next.isPending}
-          >
-            Create next draft
-          </Button>
-        </>
-      )}
-      {validate.isError || activate.isError || next.isError ? (
-        <ProblemNotice
-          error={validate.error ?? activate.error ?? next.error}
-          fallback="The standard action could not be completed."
-        />
-      ) : null}
-    </article>
   );
 }

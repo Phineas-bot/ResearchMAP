@@ -25,6 +25,7 @@ from app.quality_integrity.compliance import (
     queue_retry,
     queue_run,
     runs_for_version,
+    was_retried,
 )
 from app.system.observability import current_correlation_id
 from app.system.problems import ApplicationProblem
@@ -155,13 +156,15 @@ def compliance_reports_route(
         if access is None:
             raise ComplianceRuleError(404, "not_found", "The submission version was not found.")
         items = runs_for_version(connection, version_id)
+        retried = {item.retry_of_run_id for item in items if item.retry_of_run_id is not None}
         views = [
             _run_view(
                 item,
                 findings_for_run(connection, item.id),
                 can_retry=access.as_participant
                 and item.status == "FAILED"
-                and item.failure_retryable,
+                and item.failure_retryable
+                and item.id not in retried,
             )
             for item in items
         ]
@@ -227,11 +230,13 @@ def compliance_run_route(
         if access is None:
             raise ComplianceRuleError(404, "not_found", "The compliance run was not found.")
         findings = findings_for_run(connection, run.id)
-    return _run_view(
-        run,
-        findings,
-        can_retry=access.as_participant and run.status == "FAILED" and run.failure_retryable,
-    )
+        can_retry = (
+            access.as_participant
+            and run.status == "FAILED"
+            and run.failure_retryable
+            and not was_retried(connection, run.id)
+        )
+    return _run_view(run, findings, can_retry=can_retry)
 
 
 @router.post(

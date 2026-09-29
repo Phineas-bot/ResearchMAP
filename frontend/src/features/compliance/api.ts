@@ -1,55 +1,92 @@
 import { requestJson } from "../../api/client";
 
+export type RuleType =
+  "REQUIRED_SECTION" | "MIN_REFERENCE_COUNT" | "MAX_PDF_PAGE_COUNT";
+export type Severity = "INFO" | "WARNING" | "ERROR";
+export type RuleOutcome = "PASS" | "FAIL" | "NOT_EVALUATED";
+export type ComplianceStatus =
+  "QUEUED" | "PROCESSING" | "COMPLETE" | "FAILED" | "NO_APPLICABLE_STANDARD";
+
+/** Where RM-032 found the evidence: a page for a PDF, and character offsets. */
+export interface EvidenceSpan {
+  ordinal: number;
+  page_number: number | null;
+  start_offset: number;
+  end_offset: number;
+  validation_state: string;
+}
+
 export interface Finding {
   ordinal: number;
   rule_id: string;
-  rule_type: string;
+  rule_type: RuleType;
   title: string;
-  severity: string;
-  outcome: "PASS" | "FAIL" | "NOT_EVALUATED";
+  severity: Severity;
+  outcome: RuleOutcome;
   expected_value: Record<string, unknown>;
   actual_value: Record<string, unknown>;
-  evidence: Record<string, unknown>;
+  evidence: { spans?: EvidenceSpan[] } & Record<string, unknown>;
   advisory_evidence: boolean;
 }
+
 export interface ComplianceRun {
   id: string;
-  run_kind: "SUBMITTED" | "PRE_SUBMISSION";
-  status:
-    "QUEUED" | "PROCESSING" | "COMPLETE" | "FAILED" | "NO_APPLICABLE_STANDARD";
+  submission_version_id: string;
+  standard_version_id: string | null;
   retry_of_run_id: string | null;
+  run_kind: "SUBMITTED" | "PRE_SUBMISSION";
+  status: ComplianceStatus;
+  /** The time the standard was selected for: submission, or the request. */
+  binding_time: string;
   queued_at: string;
+  completed_at: string | null;
   findings: Finding[];
   can_retry: boolean;
   failure: { code: string; message: string; retryable: boolean } | null;
 }
+
+export interface ComplianceList {
+  submission_version_id: string;
+  items: ComplianceRun[];
+}
+
 const API = "/api/v1";
+
 export const complianceKeys = {
-  list: (id: string) => ["submission-versions", id, "compliance"] as const,
+  list: (versionId: string) =>
+    ["submission-versions", versionId, "compliance"] as const,
 };
-export function getCompliance(id: string, signal?: AbortSignal) {
-  return requestJson<{ submission_version_id: string; items: ComplianceRun[] }>(
-    `${API}/submission-versions/${id}/compliance-reports`,
+
+export function getCompliance(versionId: string, signal?: AbortSignal) {
+  return requestJson<ComplianceList>(
+    `${API}/submission-versions/${versionId}/compliance-reports`,
     { signal },
   );
 }
-export function requestCompliance(token: string, id: string) {
+
+export function requestCompliance(
+  token: string,
+  versionId: string,
+  idempotencyKey: string,
+) {
   return requestJson<ComplianceRun>(
-    `${API}/submission-versions/${id}/compliance-checks`,
+    `${API}/submission-versions/${versionId}/compliance-checks`,
     {
       method: "POST",
-      headers: {
-        "X-CSRF-Token": token,
-        "Idempotency-Key": crypto.randomUUID(),
-      },
+      headers: { "X-CSRF-Token": token, "Idempotency-Key": idempotencyKey },
       acceptedStatuses: [200, 202],
     },
   );
 }
-export function retryCompliance(token: string, id: string) {
-  return requestJson<ComplianceRun>(`${API}/compliance-runs/${id}/retries`, {
+
+export function retryCompliance(
+  token: string,
+  runId: string,
+  idempotencyKey: string,
+) {
+  return requestJson<ComplianceRun>(`${API}/compliance-runs/${runId}/retries`, {
     method: "POST",
-    headers: { "X-CSRF-Token": token, "Idempotency-Key": crypto.randomUUID() },
+    headers: { "X-CSRF-Token": token, "Idempotency-Key": idempotencyKey },
     acceptedStatuses: [200, 202],
   });
 }

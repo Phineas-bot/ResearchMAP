@@ -169,6 +169,41 @@ OutboxHandler = Callable[[Connection, OutboxEvent], None]
 JobHandler = Callable[[Connection, ClaimedJob], None]
 
 
+def combine_outbox_handlers(*groups: Mapping[str, OutboxHandler]) -> dict[str, OutboxHandler]:
+    """One handler per event type that runs every module's subscriber, in the order given.
+
+    Subscribers share the event's savepoint, so a failure in one retries them all; each
+    must be idempotent. A plain dict merge would silently keep only the last subscriber.
+    """
+    subscribers: dict[str, list[OutboxHandler]] = {}
+    for group in groups:
+        for event_type, handler in group.items():
+            subscribers.setdefault(event_type, []).append(handler)
+
+    def fan_out(handlers: list[OutboxHandler]) -> OutboxHandler:
+        def handle(connection: Connection, event: OutboxEvent) -> None:
+            for handler in handlers:
+                handler(connection, event)
+
+        return handle
+
+    return {
+        event_type: handlers[0] if len(handlers) == 1 else fan_out(handlers)
+        for event_type, handlers in subscribers.items()
+    }
+
+
+def combine_job_handlers(*groups: Mapping[str, JobHandler]) -> dict[str, JobHandler]:
+    """Job kinds have exactly one owner; a duplicate kind is a wiring error."""
+    combined: dict[str, JobHandler] = {}
+    for group in groups:
+        for kind, handler in group.items():
+            if kind in combined:
+                raise ValueError(f"job kind {kind!r} has more than one handler")
+            combined[kind] = handler
+    return combined
+
+
 def append_outbox_event(connection: Connection, message: OutboxMessage, *, now: datetime) -> UUID:
     """Record an event in the caller's transaction so it commits with domain state."""
     event_id = uuid4()

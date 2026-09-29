@@ -1,6 +1,6 @@
 """Faculty-scoped, immutable-after-validation StandardProfile versions."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -30,6 +30,14 @@ class StandardRuleError(Exception):
 
 
 @dataclass(frozen=True, slots=True)
+class Activation:
+    id: UUID
+    effective_at: datetime
+    rationale: str
+    activated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
 class StandardVersion:
     id: UUID
     profile_id: UUID
@@ -45,6 +53,7 @@ class StandardVersion:
     updated_at: datetime
     validated_by: UUID | None
     validated_at: datetime | None
+    activation: Activation | None = None
 
 
 def _require_manager(principal: Principal, faculty_id: UUID) -> None:
@@ -229,14 +238,30 @@ def list_versions(
             standard_versions.c.status == "VALIDATED",
             standard_versions.c.id.in_(select(standard_activations.c.standard_version_id)),
         )
-    rows = connection.execute(
-        statement.order_by(
-            standard_profiles.c.research_type,
-            standard_profiles.c.submission_requirement_code,
-            standard_versions.c.version_number.desc(),
+    versions = [
+        _to_version(row)
+        for row in connection.execute(
+            statement.order_by(
+                standard_profiles.c.research_type,
+                standard_profiles.c.submission_requirement_code,
+                standard_versions.c.version_number.desc(),
+            )
+        ).mappings()
+    ]
+    activations = {
+        row["standard_version_id"]: Activation(
+            id=row["id"],
+            effective_at=row["effective_at"],
+            rationale=row["rationale"],
+            activated_at=row["activated_at"],
         )
-    ).mappings()
-    return [_to_version(row) for row in rows]
+        for row in connection.execute(
+            select(standard_activations).where(
+                standard_activations.c.standard_version_id.in_([item.id for item in versions])
+            )
+        ).mappings()
+    }
+    return [replace(item, activation=activations.get(item.id)) for item in versions]
 
 
 def revise_draft(
@@ -436,6 +461,7 @@ def create_next_version(
 
 
 __all__ = [
+    "Activation",
     "StandardRuleError",
     "StandardVersion",
     "activate_version",

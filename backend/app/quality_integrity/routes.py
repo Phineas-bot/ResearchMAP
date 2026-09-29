@@ -98,6 +98,13 @@ class ScopeView(BaseModel):
     submission_requirement_code: str
 
 
+class VersionActivationView(BaseModel):
+    id: UUID
+    effective_at: datetime
+    rationale: str
+    activated_at: datetime
+
+
 class StandardVersionView(BaseModel):
     id: UUID
     profile_id: UUID
@@ -109,6 +116,7 @@ class StandardVersionView(BaseModel):
     created_at: datetime
     updated_at: datetime
     validated_at: datetime | None
+    activation: VersionActivationView | None = None
 
 
 class StandardListView(BaseModel):
@@ -138,6 +146,16 @@ def _view(item: StandardVersion) -> StandardVersionView:
         created_at=item.created_at,
         updated_at=item.updated_at,
         validated_at=item.validated_at,
+        activation=(
+            None
+            if item.activation is None
+            else VersionActivationView(
+                id=item.activation.id,
+                effective_at=item.activation.effective_at,
+                rationale=item.activation.rationale,
+                activated_at=item.activation.activated_at,
+            )
+        ),
     )
 
 

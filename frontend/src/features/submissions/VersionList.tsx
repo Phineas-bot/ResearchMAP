@@ -98,6 +98,7 @@ export function VersionList({
                 <CompliancePanel
                   me={me}
                   versionId={version.id}
+                  versionNumber={version.version_number}
                   submitted={version.submitted}
                   participant={participant}
                 />

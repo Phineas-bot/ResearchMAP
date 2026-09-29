@@ -88,6 +88,8 @@ export function mockApi(given: Record<string, Handler | Handler[]>) {
         can_validate: false,
         submissions: [],
       }),
+    "GET /api/v1/submission-versions/v1/compliance-reports": () =>
+      json(200, { submission_version_id: "v1", items: [] }),
     "GET /api/v1/research-works/w1/outputs": () =>
       json(200, { items: [], allowed_types: [], can_create: false }),
     ...given,

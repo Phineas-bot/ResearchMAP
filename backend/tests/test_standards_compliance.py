@@ -1,5 +1,6 @@
 # pyright: reportMissingParameterType=false, reportUnknownArgumentType=false, reportUnknownParameterType=false
 
+import os
 from collections.abc import Mapping
 from dataclasses import replace
 from datetime import timedelta
@@ -7,7 +8,10 @@ from typing import Any, cast
 from uuid import UUID, uuid4
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from api_support import API, body, csrf
+from conftest import BACKEND_ROOT
 from research_support import Actor, approved_work, grant, moved, science
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError
@@ -22,10 +26,16 @@ from app.documents_submissions.public import AdvisorySpan, ComplianceSource
 from app.documents_submissions.storage import SubmissionFileStore
 from app.identity.public import utc_now
 from app.integrations.documents import ExtractedDocument, ExtractedPage
-from app.quality_integrity.compliance import evaluate_rules
+from app.quality_integrity.compliance import evaluate_rules, queue_automatic
 from app.quality_integrity.jobs import compliance_job_handlers, compliance_outbox_handlers
 from app.quality_integrity.tables import standard_activations
-from app.system.work import relay_outbox, run_next_job
+from app.system.work import (
+    combine_job_handlers,
+    combine_outbox_handlers,
+    relay_outbox,
+    run_next_job,
+)
+from app.worker import worker_outbox_handlers
 
 pytestmark = pytest.mark.postgres
 
@@ -195,6 +205,19 @@ def test_validation_freezes_version_and_activation_is_append_only_and_monotonic(
     )
     assert non_monotonic.status_code == 409
     assert body(non_monotonic)["error"]["code"] == "activation_not_monotonic"
+
+    faculty = str(science(database))
+    listed = body(dean.client.get(f"{API}/standard-profiles", params={"faculty_id": faculty}))
+    by_version = {item["version"]: item for item in listed["items"]}
+    assert by_version[1]["activation"]["id"] == body(activated)["id"]
+    assert by_version[1]["activation"]["rationale"] == "Use this faculty standard."
+    assert by_version[2]["activation"] is None
+    # Other members of the faculty read activated versions only.
+    coordinator = Actor(app_factory(), "coordinator").act_as("department_coordinator", "CS")
+    readable = body(
+        coordinator.client.get(f"{API}/standard-profiles", params={"faculty_id": faculty})
+    )
+    assert [item["version"] for item in readable["items"]] == [1]
 
     with pytest.raises(DBAPIError), database.begin() as connection:
         connection.execute(
@@ -426,6 +449,21 @@ def test_retry_creates_new_run_and_keeps_failed_run_immutable(
     assert retry["input_digest"] == body(queued)["input_digest"]
     original = owner.client.get(f"{API}/compliance-runs/{failed_id}")
     assert body(original)["status"] == "FAILED"
+    assert body(original)["can_retry"] is False
+
+    # A failed run is retried once: another key returns the same retry, never a second one.
+    again = owner.client.post(
+        f"{API}/compliance-runs/{failed_id}/retries",
+        headers=csrf(owner.me) | {"Idempotency-Key": "retry-two"},
+    )
+    assert again.status_code == 202, again.text
+    assert body(again)["id"] == retry["id"]
+    reused = owner.client.post(
+        f"{API}/compliance-runs/{failed_id}/retries",
+        headers=csrf(owner.me) | {"Idempotency-Key": "pre-failure"},
+    )
+    assert reused.status_code == 409
+    assert body(reused)["error"]["code"] == "idempotency_key_reused"
     with pytest.raises(DBAPIError), database.begin() as connection:
         connection.execute(
             text("UPDATE compliance_runs SET status = 'QUEUED' WHERE id = :id"),
@@ -521,3 +559,91 @@ def test_submitted_complete_extraction_queues_one_reproducible_visible_report(
             {"version": version["id"]},
         ).one()
     assert counts == (1, 1)
+
+    # A later activation never rewrites or reruns the historical report.
+    dean = Actor(app_factory(), "mathematician").act_as("faculty_administrator")
+    second = body(
+        dean.client.post(
+            f"{API}/standard-profiles/{standard['profile_id']}/versions", headers=csrf(dean.me)
+        )
+    )
+    assert (
+        dean.client.post(
+            f"{API}/standard-versions/{second['id']}/validate", headers=csrf(dean.me)
+        ).status_code
+        == 200
+    )
+    with database.begin() as connection:
+        connection.execute(
+            standard_activations.insert().values(
+                id=uuid4(),
+                profile_id=UUID(standard["profile_id"]),
+                standard_version_id=UUID(second["id"]),
+                effective_at=utc_now(),
+                rationale="A newer faculty standard.",
+                activated_by=people["mathematician"],
+                activated_at=utc_now(),
+            )
+        )
+        again = queue_automatic(
+            connection, UUID(version["id"]), correlation_id=uuid4(), now=utc_now()
+        )
+    assert again is not None
+    assert str(again.id) == run["id"]
+    assert str(again.standard_version_id) == standard["id"]
+    unchanged = body(owner.client.get(f"{API}/compliance-runs/{run['id']}"))
+    assert unchanged["findings"] == run["findings"]
+
+
+def test_one_event_reaches_every_subscribing_module() -> None:
+    calls: list[str] = []
+    combined = combine_outbox_handlers(
+        {"shared": lambda _c, _e: calls.append("first"), "own": lambda _c, _e: None},
+        {"shared": lambda _c, _e: calls.append("second")},
+    )
+    combined["shared"](cast(Any, None), cast(Any, None))
+    assert calls == ["first", "second"]
+    assert set(combined) == {"shared", "own"}
+    with pytest.raises(ValueError, match="more than one handler"):
+        combine_job_handlers({"kind": lambda _c, _j: None}, {"kind": lambda _c, _j: None})
+
+
+def test_the_worker_delivers_completion_to_metadata_and_compliance(
+    app_factory,
+    database,
+    people,
+    submission_store: SubmissionFileStore,
+) -> None:
+    _active_standard(app_factory, database, people)
+    owner, submission_id, version = _complete_unsubmitted_version(
+        app_factory, database, submission_store
+    )
+    submitted = submit(owner, submission_id, version["id"], "SUBMIT_DRAFT", 1)
+    assert submitted.status_code == 201, submitted.text
+
+    relay_outbox(database, worker_outbox_handlers(), batch_size=200)
+
+    with database.connect() as connection:
+        candidates = connection.execute(
+            text("SELECT count(*) FROM metadata_candidates WHERE submission_version_id = :v"),
+            {"v": version["id"]},
+        ).scalar_one()
+        runs = connection.execute(
+            text("SELECT count(*) FROM compliance_runs WHERE submission_version_id = :v"),
+            {"v": version["id"]},
+        ).scalar_one()
+    assert candidates == 3
+    assert runs == 1
+
+
+def test_the_downgrade_refuses_to_discard_standards(app_factory, database, people) -> None:
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", os.environ["TEST_DATABASE_URL"].replace("%", "%%"))
+    command.downgrade(config, "20261005_0014")
+    command.upgrade(config, "head")
+    create_standard(app_factory, database, people)
+
+    with pytest.raises(RuntimeError, match="requires empty"):
+        command.downgrade(config, "20261005_0014")
+    with database.connect() as connection:
+        assert connection.execute(text("SELECT count(*) FROM standard_versions")).scalar_one() == 1

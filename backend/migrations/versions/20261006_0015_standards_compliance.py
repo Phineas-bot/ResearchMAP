@@ -229,6 +229,13 @@ def upgrade() -> None:
         postgresql_where=sa.text("retry_of_run_id IS NULL"),
     )
     op.create_index(
+        "uq_compliance_runs_retry_of",
+        "compliance_runs",
+        ["retry_of_run_id"],
+        unique=True,
+        postgresql_where=sa.text("retry_of_run_id IS NOT NULL"),
+    )
+    op.create_index(
         "uq_compliance_runs_request_key",
         "compliance_runs",
         ["requested_by", "idempotency_key"],
@@ -401,6 +408,7 @@ def downgrade() -> None:
         op.execute("DROP FUNCTION guard_standard_profile_history")
     op.drop_table("compliance_findings")
     op.drop_index("uq_compliance_runs_request_key", table_name="compliance_runs")
+    op.drop_index("uq_compliance_runs_retry_of", table_name="compliance_runs")
     op.drop_index("uq_compliance_runs_initial_digest", table_name="compliance_runs")
     op.drop_index("ix_compliance_runs_version_time", table_name="compliance_runs")
     op.drop_table("compliance_runs")
