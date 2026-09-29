@@ -18,3 +18,12 @@ or delete of a terminal run and reject insert, update or delete of artifacts onc
 is terminal.
 Migration 20261004_0013 may roll back only these rebuildable tables and triggers; it does
 not touch source versions, scan evidence, stored source bytes or upload audit history.
+
+## RM-033 metadata validation
+
+documents_submissions owns metadata_candidates (one per COMPLETE processing run and
+field: FOUND or NOT_FOUND, extracted text, normalized keywords, page and offsets,
+confidence label, extractor), metadata_candidate_supersessions, metadata_decisions (one
+per candidate) and validated_submission_metadata (append-only revisions per submission
+and field). All four are immutable by trigger. The downgrade refuses while any decision
+exists.

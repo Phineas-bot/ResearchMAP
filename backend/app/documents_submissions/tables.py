@@ -317,3 +317,148 @@ extracted_references = Table(
     CheckConstraint("page_number IS NULL OR page_number >= 1", name="page"),
     CheckConstraint("validation_state = 'UNVERIFIED'", name="validation_state"),
 )
+
+
+# RM-033 (issue #25): metadata candidates extracted from COMPLETE processing runs and the
+# human decisions that turn them into validated submission metadata.
+METADATA_FIELDS = ("TITLE", "ABSTRACT", "KEYWORDS")
+EXTRACTION_OUTCOMES = ("FOUND", "NOT_FOUND")
+CANDIDATE_CONFIDENCES = ("LABELED", "POSITIONAL", "NOT_APPLICABLE")
+METADATA_DECISIONS = ("ACCEPT", "CORRECT", "REJECT")
+# None is stored as SQL NULL, so the checks below can tell "no list" from a list.
+_JSON_OR_NULL = JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")
+
+# One extraction result per processing run and field. Immutable: a candidate is decided
+# or superseded by rows in the tables below, never by changing it.
+metadata_candidates = Table(
+    "metadata_candidates",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column(
+        "processing_run_id",
+        Uuid(),
+        ForeignKey("document_processing_runs.id"),
+        nullable=False,
+    ),
+    Column("submission_version_id", Uuid(), ForeignKey("submission_versions.id"), nullable=False),
+    Column("submission_id", Uuid(), ForeignKey("submissions.id"), nullable=False),
+    Column("research_work_id", Uuid(), ForeignKey("research_works.id"), nullable=False),
+    Column("field", String(20), nullable=False),
+    Column("outcome", String(20), nullable=False),
+    Column("confidence", String(20), nullable=False),
+    # The extracted representation exactly as found in the run's normalized text.
+    Column("extracted_value", Text()),
+    # Keywords only: the extracted list, trimmed and without case-insensitive repeats.
+    Column("normalized_keywords", _JSON_OR_NULL),
+    Column("page_number", Integer()),
+    Column("start_offset", Integer()),
+    Column("end_offset", Integer()),
+    Column("extractor_name", String(100), nullable=False),
+    Column("extractor_version", String(100), nullable=False),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    UniqueConstraint("processing_run_id", "field"),
+    CheckConstraint(f"field IN {METADATA_FIELDS!r}", name="field"),
+    CheckConstraint(f"outcome IN {EXTRACTION_OUTCOMES!r}", name="outcome"),
+    CheckConstraint(f"confidence IN {CANDIDATE_CONFIDENCES!r}", name="confidence"),
+    CheckConstraint(
+        "(outcome = 'FOUND' AND confidence <> 'NOT_APPLICABLE' AND extracted_value IS NOT NULL"
+        " AND start_offset IS NOT NULL AND end_offset IS NOT NULL)"
+        " OR (outcome = 'NOT_FOUND' AND confidence = 'NOT_APPLICABLE'"
+        " AND extracted_value IS NULL AND start_offset IS NULL AND end_offset IS NULL"
+        " AND page_number IS NULL)",
+        name="outcome_evidence",
+    ),
+    CheckConstraint(
+        "start_offset IS NULL OR (start_offset >= 0 AND end_offset > start_offset)",
+        name="span",
+    ),
+    CheckConstraint("page_number IS NULL OR page_number >= 1", name="page"),
+    CheckConstraint(
+        "(field = 'KEYWORDS' AND outcome = 'FOUND') = (normalized_keywords IS NOT NULL)",
+        name="keywords",
+    ),
+    Index("ix_metadata_candidates_submission_field", "submission_id", "field"),
+)
+
+# A pending candidate replaced by a newer extraction. Immutable.
+metadata_candidate_supersessions = Table(
+    "metadata_candidate_supersessions",
+    metadata,
+    Column("candidate_id", Uuid(), ForeignKey("metadata_candidates.id"), primary_key=True),
+    Column(
+        "superseded_by_candidate_id",
+        Uuid(),
+        ForeignKey("metadata_candidates.id"),
+        nullable=False,
+    ),
+    Column("superseded_at", _TIMESTAMP, nullable=False),
+    CheckConstraint("candidate_id <> superseded_by_candidate_id", name="distinct"),
+)
+
+# The one human decision on a candidate. Immutable.
+metadata_decisions = Table(
+    "metadata_decisions",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column(
+        "candidate_id",
+        Uuid(),
+        ForeignKey("metadata_candidates.id"),
+        nullable=False,
+        unique=True,
+    ),
+    Column("decision", String(20), nullable=False),
+    Column("corrected_value", Text()),
+    Column("corrected_keywords", _JSON_OR_NULL),
+    Column("rationale", Text()),
+    Column("decided_by", Uuid(), ForeignKey("users.id"), nullable=False),
+    Column("decided_as", String(50)),
+    Column("decided_at", _TIMESTAMP, nullable=False),
+    Column("idempotency_key", String(100), nullable=False),
+    UniqueConstraint("decided_by", "idempotency_key"),
+    CheckConstraint(f"decision IN {METADATA_DECISIONS!r}", name="decision"),
+    CheckConstraint(
+        "decision <> 'REJECT' OR (rationale IS NOT NULL AND length(rationale) BETWEEN 10 AND 2000)",
+        name="rejection",
+    ),
+    CheckConstraint(
+        "decision = 'CORRECT' OR (corrected_value IS NULL AND corrected_keywords IS NULL)",
+        name="correction",
+    ),
+    CheckConstraint(
+        "decision <> 'CORRECT' OR corrected_value IS NOT NULL OR corrected_keywords IS NOT NULL",
+        name="corrected",
+    ),
+)
+
+# ValidatedSubmissionMetadata: the authoritative value of one field of one submission,
+# append-only. The latest revision is current; every earlier one stays as history.
+validated_submission_metadata = Table(
+    "validated_submission_metadata",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("submission_id", Uuid(), ForeignKey("submissions.id"), nullable=False),
+    Column("research_work_id", Uuid(), ForeignKey("research_works.id"), nullable=False),
+    Column("field", String(20), nullable=False),
+    Column("revision", Integer(), nullable=False),
+    Column("value", Text()),
+    Column("normalized_keywords", _JSON_OR_NULL),
+    Column("source_candidate_id", Uuid(), ForeignKey("metadata_candidates.id"), nullable=False),
+    Column(
+        "decision_id",
+        Uuid(),
+        ForeignKey("metadata_decisions.id"),
+        nullable=False,
+        unique=True,
+    ),
+    Column("validated_by", Uuid(), ForeignKey("users.id"), nullable=False),
+    Column("validated_at", _TIMESTAMP, nullable=False),
+    UniqueConstraint("submission_id", "field", "revision"),
+    CheckConstraint(f"field IN {METADATA_FIELDS!r}", name="field"),
+    CheckConstraint("revision >= 1", name="revision"),
+    CheckConstraint(
+        "(field = 'KEYWORDS' AND normalized_keywords IS NOT NULL AND value IS NULL)"
+        " OR (field <> 'KEYWORDS' AND value IS NOT NULL AND normalized_keywords IS NULL)",
+        name="value_shape",
+    ),
+)

@@ -144,3 +144,60 @@ def submission_version_submitted(
             "submitted_at": submitted_at.isoformat(),
         },
     )
+
+
+# RM-033 (issue #25). Identifiers only: no extracted text, values or rationale.
+DOCUMENT_PROCESSING_COMPLETED = "documents_submissions.document_processing_completed"
+SUBMISSION_METADATA_DECIDED = "documents_submissions.submission_metadata_decided"
+
+
+def document_processing_completed(
+    *, run_id: UUID, version_id: UUID, correlation_id: UUID
+) -> OutboxMessage:
+    """A processing run reached COMPLETE; metadata candidates are generated from it."""
+    return OutboxMessage(
+        event_type=DOCUMENT_PROCESSING_COMPLETED,
+        event_version=1,
+        aggregate_type="document_processing_run",
+        aggregate_id=run_id,
+        actor="system:document-processor",
+        correlation_id=correlation_id,
+        payload={
+            "processing_run_id": str(run_id),
+            "submission_version_id": str(version_id),
+        },
+    )
+
+
+def submission_metadata_decided(
+    *,
+    candidate_id: UUID,
+    decision_id: UUID,
+    submission_id: UUID,
+    research_work_id: UUID,
+    field: str,
+    decision: str,
+    validated_revision: int | None,
+    actor_user_id: UUID,
+    decided_at: datetime,
+    correlation_id: UUID,
+) -> OutboxMessage:
+    """A person decided a metadata candidate; accepting or correcting it adds a revision."""
+    return OutboxMessage(
+        event_type=SUBMISSION_METADATA_DECIDED,
+        event_version=1,
+        aggregate_type="metadata_candidate",
+        aggregate_id=candidate_id,
+        actor=f"user:{actor_user_id}",
+        correlation_id=correlation_id,
+        payload={
+            "metadata_candidate_id": str(candidate_id),
+            "metadata_decision_id": str(decision_id),
+            "submission_id": str(submission_id),
+            "research_work_id": str(research_work_id),
+            "field": field,
+            "decision": decision,
+            "validated_revision": validated_revision,
+            "decided_at": decided_at.isoformat(),
+        },
+    )

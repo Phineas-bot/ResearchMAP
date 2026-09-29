@@ -843,4 +843,89 @@ describe("accessibility of the restyled screens", () => {
     );
     expect(await seriousViolations()).toEqual([]);
   });
+
+  it("document metadata with suggestions, history and a failed decision", async () => {
+    const source = {
+      submission_version_id: "v2",
+      version_number: 2,
+      processing_run_id: "r1",
+      page_number: 1,
+      start_offset: 0,
+      end_offset: 33,
+    };
+    const base = {
+      extractor: { name: "heuristic-metadata", version: "1" },
+      created_at: "2026-09-29T10:00:00Z",
+      submitted: true,
+      decision: null,
+      superseded_by: null,
+      superseded_at: null,
+    };
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/research-works/w1": () => json(200, researchWork()),
+      "GET /api/v1/research-works/w1/workflow": () =>
+        json(200, workflowAt("SUPERVISOR_REVIEW")),
+      "GET /api/v1/research-works/w1/metadata": () =>
+        json(200, {
+          research_work_id: "w1",
+          registered_title: "Campus energy study",
+          can_validate: true,
+          submissions: [
+            {
+              submission_id: "s1",
+              requirement: { code: "DRAFT_REPORT", label: "Draft report" },
+              validated_document_title: null,
+              validated_abstract: null,
+              validated_keywords: null,
+              history: [],
+              candidates: [
+                {
+                  ...base,
+                  id: "c1",
+                  field: "KEYWORDS",
+                  outcome: "FOUND",
+                  confidence: "LABELED",
+                  extracted_value: "energy demand; sensors",
+                  normalized_keywords: ["energy demand", "sensors"],
+                  source,
+                  status: "PENDING",
+                  can_decide: true,
+                },
+                {
+                  ...base,
+                  id: "c0",
+                  field: "TITLE",
+                  outcome: "FOUND",
+                  confidence: "POSITIONAL",
+                  extracted_value: "An earlier title",
+                  normalized_keywords: null,
+                  source: { ...source, version_number: 1 },
+                  status: "SUPERSEDED",
+                  can_decide: false,
+                  superseded_by: "c2",
+                  superseded_at: "2026-09-29T11:00:00Z",
+                },
+              ],
+            },
+          ],
+        }),
+    });
+    renderAt("/research-works/w1");
+    const found = await screen.findByRole("region", {
+      name: "Document metadata",
+    });
+    const panel = await within(found).findByRole("region", {
+      name: "Suggested keywords",
+    });
+    fireEvent.click(within(panel).getByRole("button", { name: "Validate" }));
+    fireEvent.click(within(panel).getByRole("radio", { name: "Reject" }));
+    fireEvent.click(
+      within(panel).getByRole("button", { name: "Reject suggestion" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Explain the rejection",
+    );
+    expect(await seriousViolations()).toEqual([]);
+  });
 });

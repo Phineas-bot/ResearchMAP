@@ -367,6 +367,11 @@ class WorkAccess:
     research_type: str
     status: str
     audience: WorkAudience
+    # The title the work was registered with, from its approved proposal.
+    title: str = ""
+    # The person is the lead researcher or an active co-researcher, whatever role they
+    # are acting in now (RM-033: staff validate their own work only as researchers).
+    participates: bool = False
 
     @property
     def as_participant(self) -> bool:
@@ -395,6 +400,9 @@ def work_access(
         research_type=work.research_type,
         status=work.status,
         audience=seen_as,
+        title=work.title,
+        participates=work.owner_user_id == principal.user_id
+        or team.participation_of(principal.user_id) is not None,
     )
 
 
