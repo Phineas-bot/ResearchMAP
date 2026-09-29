@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from sqlalchemy import Engine
 
+from app.documents_submissions.routes import router as documents_submissions_router
 from app.identity.admin_routes import router as identity_admin_router
 from app.identity.routes import router as identity_router
 from app.intelligence.model import BASELINE_MODEL, ModelSpec
@@ -57,6 +58,9 @@ def create_app(
     app.include_router(review_supervision_router, prefix="/api/v1", tags=["decisions"])
     app.include_router(research_works_router, prefix="/api/v1", tags=["research works"])
     app.include_router(research_teams_router, prefix="/api/v1", tags=["research teams"])
+    app.include_router(
+        documents_submissions_router, prefix="/api/v1", tags=["outputs and submissions"]
+    )
     return app
 
 

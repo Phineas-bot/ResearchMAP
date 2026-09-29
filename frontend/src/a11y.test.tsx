@@ -648,4 +648,59 @@ describe("accessibility of the restyled screens", () => {
     );
     expect(await seriousViolations()).toEqual([]);
   });
+
+  it("deliverables, outputs and the add-output form after a failed submit", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/research-works/w1": () => json(200, researchWork()),
+      "GET /api/v1/research-works/w1/workflow": () =>
+        json(200, workflowAt("DRAFT_SUBMISSION")),
+      "GET /api/v1/research-works/w1/submissions": () =>
+        json(200, {
+          prepared: true,
+          items: [
+            {
+              id: "s1",
+              research_work_id: "w1",
+              requirement: { code: "DRAFT_REPORT", label: "Draft report" },
+              stage: { code: "DRAFT_SUBMISSION", name: "Draft submission" },
+              state: "MISSING",
+              submitted_at: null,
+              corrections_from: null,
+              is_next: true,
+              file_attached: false,
+            },
+          ],
+        }),
+      "GET /api/v1/research-works/w1/outputs": () =>
+        json(200, {
+          items: [
+            {
+              id: "o1",
+              research_work_id: "w1",
+              output_type: "DATASET",
+              title: "Occupancy dataset",
+              description: null,
+              created_by: { id: "u1", display_name: "Rui Researcher" },
+              created_at: "2026-09-28T10:00:00Z",
+            },
+          ],
+          allowed_types: ["ARTICLE", "DATASET"],
+          can_create: true,
+        }),
+    });
+    renderAt("/research-works/w1");
+    const outputs = await screen.findByRole("region", { name: "Outputs" });
+    await screen.findByRole("list", { name: "Required submissions" });
+    fireEvent.click(
+      await within(outputs).findByRole("button", { name: "Add output" }),
+    );
+    fireEvent.click(
+      within(outputs).getByRole("button", { name: "Add output" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Enter a title.",
+    );
+    expect(await seriousViolations()).toEqual([]);
+  });
 });

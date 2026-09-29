@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from sqlalchemy import Engine
 
+from app.documents_submissions.jobs import submission_outbox_handlers
 from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
 from app.research_knowledge.jobs import knowledge_job_handlers, knowledge_outbox_handlers
 from app.system.database import create_database_engine
@@ -37,7 +38,10 @@ def process_available_work(
     embedders: EmbedderProvider,
 ) -> int:
     """Relay committed outbox events, then run eligible jobs from PostgreSQL."""
-    processed = relay_outbox(engine, outbox_handlers() | knowledge_outbox_handlers())
+    processed = relay_outbox(
+        engine,
+        outbox_handlers() | knowledge_outbox_handlers() | submission_outbox_handlers(),
+    )
     handlers = job_handlers(storage) | knowledge_job_handlers(embedders)
     for _ in range(MAX_JOBS_PER_CYCLE):
         if not running:

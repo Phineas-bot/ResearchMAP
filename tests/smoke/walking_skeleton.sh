@@ -301,6 +301,33 @@ rm -f "${cookie_jar}"
 test "$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" -d "${POSTGRES_DB:-researchmap}" \
   -tAc "SELECT count(*) FROM work_assignments WHERE research_work_id = '${research_work_id}'")" = "1"
 
+# The worker created the work's submission requirements from its pinned template; their
+# states follow the workflow. The researcher records an output, once even when retried.
+researcher_csrf="$(csrf_of "$(sign_in_as researcher)")"
+deliverables=""
+for _attempt in $(seq 1 30); do
+  deliverables="$(curl --fail --silent --show-error --cookie "${cookie_jar}" \
+    "${frontend_api}/research-works/${research_work_id}/submissions")"
+  if grep --quiet '"prepared":true' <<<"${deliverables}"; then
+    break
+  fi
+  sleep 2
+done
+grep --quiet '"code":"DRAFT_REPORT","label":"Draft report"},"stage":{"code":"DRAFT_SUBMISSION","name":"Draft submission"},"state":"SUBMITTED"' <<<"${deliverables}"
+grep --quiet '"code":"FINAL_REPORT","label":"Final report"},"stage":{"code":"FINAL_SUBMISSION","name":"Final submission"},"state":"MISSING"' <<<"${deliverables}"
+add_output() {
+  curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+    --header 'Content-Type: application/json' --header "X-CSRF-Token: ${researcher_csrf}" \
+    --header 'Idempotency-Key: smoke-add-output' \
+    --data '{"output_type":"DATASET","title":"Smoke dataset"}' \
+    "${frontend_api}/research-works/${research_work_id}/outputs"
+}
+test "$(add_output)" = "201"
+test "$(add_output)" = "200"
+rm -f "${cookie_jar}"
+test "$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" -d "${POSTGRES_DB:-researchmap}" \
+  -tAc "SELECT count(*) FROM research_outputs WHERE research_work_id = '${research_work_id}'")" = "1"
+
 curl --fail --silent --show-error http://localhost:${FRONTEND_PORT:-3000}/ \
   | grep --quiet "ResearchMAP"
 

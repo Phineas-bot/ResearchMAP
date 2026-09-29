@@ -107,7 +107,7 @@ The history entry, the new stage and revision, any ResearchWork status change, t
 - the full history, newest first, with exact times and comments;
 - a Next step panel with the caller's actions and a comment field. When a supervisor or examiner stage has no eligible assignee, it says the stage is awaiting assignment, without implying anyone is assigned.
 
-The researcher's approval notice, the coordinator's recorded decision and the research portfolio link to the page.
+The researcher's approval notice, the coordinator's recorded decision and the research portfolio link to the page. Its deliverables and outputs are described in [outputs-and-submissions.md](outputs-and-submissions.md).
 
 ## Teams (RM-025)
 

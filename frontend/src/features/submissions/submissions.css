@@ -1,0 +1,60 @@
+/* Deliverables and outputs on the ResearchWork page. Layout only. */
+.deliverables {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.deliverables__item {
+  flex-wrap: wrap;
+}
+
+.deliverables__label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.deliverables__note,
+.output-note {
+  font-size: var(--text-sm);
+}
+
+.output-form__title {
+  font-size: var(--text-md);
+}
+
+.output-list {
+  list-style: none;
+}
+
+.output-list__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.output-list__item:last-child {
+  border-bottom: 0;
+}
+
+.output-list__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.output-list__description {
+  font-size: var(--text-sm);
+  white-space: pre-line;
+}
+
+.output-list__meta {
+  font-size: var(--text-xs);
+}

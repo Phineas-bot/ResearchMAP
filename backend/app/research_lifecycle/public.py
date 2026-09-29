@@ -21,6 +21,9 @@ from uuid import UUID
 from sqlalchemy import Connection, select
 
 from app.identity.public import Principal, display_names
+from app.organization.public import get_department
+from app.research_lifecycle.access import Audience as WorkAudience
+from app.research_lifecycle.access import work_audience
 from app.research_lifecycle.proposals import (
     Audience,
     Proposal,
@@ -33,9 +36,12 @@ from app.research_lifecycle.research_works import (
     Outcome,
     ResearchWork,
     apply_decision,
+    get_research_work,
     research_work_for,
 )
 from app.research_lifecycle.tables import proposal_versions, research_proposals
+from app.research_lifecycle.team import load_team
+from app.research_lifecycle.workflows import history_of, instance_of, load_template
 
 ScopeKind = Literal["owner", "department"]
 
@@ -348,8 +354,101 @@ def research_work_of(connection: Connection, proposal_id: UUID) -> ResearchWork 
     return research_work_for(connection, proposal_id)
 
 
+@dataclass(frozen=True, slots=True)
+class WorkAccess:
+    """How a person may see a ResearchWork, from the rules in ``access``."""
+
+    research_work_id: UUID
+    owner_user_id: UUID
+    department_id: UUID
+    faculty_id: UUID
+    research_type: str
+    status: str
+    audience: WorkAudience
+
+    @property
+    def as_participant(self) -> bool:
+        """Whether they act as the lead researcher or a co-researcher, in a researcher role."""
+        return self.audience in ("owner", "co_researcher")
+
+
+def work_access(
+    connection: Connection, principal: Principal, research_work_id: UUID, *, now: datetime
+) -> WorkAccess | None:
+    """The principal's access to a ResearchWork, or None when it must stay invisible."""
+    work = get_research_work(connection, research_work_id)
+    if work is None:
+        return None
+    department = get_department(connection, work.department_id)
+    assert department is not None
+    team = load_team(connection, work.id, work.department_id, now=now)
+    seen_as = work_audience(principal, work, department.faculty_id, team)
+    if seen_as is None:
+        return None
+    return WorkAccess(
+        research_work_id=work.id,
+        owner_user_id=work.owner_user_id,
+        department_id=work.department_id,
+        faculty_id=department.faculty_id,
+        research_type=work.research_type,
+        status=work.status,
+        audience=seen_as,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class ProgressStep:
+    """One recorded workflow step: the start has no action and no source stage."""
+
+    action: str | None
+    from_stage: str | None
+    to_stage: str
+    occurred_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class WorkflowProgress:
+    template_id: UUID
+    current_stage: str
+    # Stage code to its name, in template order.
+    stage_names: dict[str, str]
+    # Oldest first.
+    steps: tuple[ProgressStep, ...]
+
+
+def workflow_progress(connection: Connection, research_work_id: UUID) -> WorkflowProgress | None:
+    """Where a ResearchWork's workflow stands and how it got there; no authorization."""
+    instance = instance_of(connection, research_work_id)
+    if instance is None:
+        return None
+    template = load_template(connection, instance.template_id)
+    codes = {stage.id: stage.code for stage in template.stages}
+    return WorkflowProgress(
+        template_id=template.id,
+        current_stage=codes[instance.current_stage_id],
+        stage_names={stage.code: stage.name for stage in template.stages},
+        steps=tuple(
+            ProgressStep(
+                action=None
+                if entry.transition_id is None
+                else template.transition_by_id(entry.transition_id).code,
+                from_stage=None if entry.from_stage_id is None else codes[entry.from_stage_id],
+                to_stage=codes[entry.to_stage_id],
+                occurred_at=entry.occurred_at,
+            )
+            for entry in history_of(connection, instance.id)
+        ),
+    )
+
+
 __all__ = [
     "NEXT_STATUS",
+    "ProgressStep",
+    "WorkAccess",
+    "WorkAudience",
+    "WorkflowProgress",
+    "work_access",
+    "workflow_progress",
     "Audience",
     "CheckScope",
     "DecisionTarget",

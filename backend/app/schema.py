@@ -3,6 +3,7 @@
 Alembic and schema-drift tests import this module so no table is left unregistered.
 """
 
+from app.documents_submissions import tables as documents_submissions_tables
 from app.governance_audit import tables as governance_audit_tables
 from app.identity import tables as identity_tables
 from app.organization import tables as organization_tables
@@ -13,6 +14,7 @@ from app.system import work as system_work
 from app.system.database import metadata
 
 REGISTERED_TABLE_MODULES = (
+    documents_submissions_tables,
     governance_audit_tables,
     identity_tables,
     organization_tables,
