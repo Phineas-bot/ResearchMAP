@@ -479,9 +479,10 @@ test "$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" -d "${POSTGR
         WHERE u.research_work_id = '${research_work_id}'")" = "CLEAN,INFECTED"
 test "$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" -d "${POSTGRES_DB:-researchmap}" \
   -tAc "SELECT count(*) FROM submission_bindings WHERE research_work_id = '${research_work_id}'")" = "1"
-# Reconciliation finds nothing to remove: every stored file has its record.
-"${compose[@]}" exec -T api python -m app.documents_submissions.reconcile \
-  | grep --quiet '"removed_paths": \[\]'
+# Reconciliation finds nothing to remove: every stored file has its record. The report is
+# captured first: piping into grep --quiet could end the command early under pipefail.
+reconcile_report="$("${compose[@]}" exec -T api python -m app.documents_submissions.reconcile)"
+grep --quiet '"removed_paths": \[\]' <<<"${reconcile_report}"
 
 curl --fail --silent --show-error http://localhost:${FRONTEND_PORT:-3000}/ \
   | grep --quiet "ResearchMAP"
