@@ -23,6 +23,7 @@ from app.documents_submissions.storage import SubmissionFileStore
 from app.integrations.public import DocumentParser, MalwareScanner
 from app.integrations.sandboxed_documents import SandboxedDocumentParser
 from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
+from app.quality_integrity.jobs import compliance_job_handlers, compliance_outbox_handlers
 from app.research_knowledge.jobs import knowledge_job_handlers, knowledge_outbox_handlers
 from app.system.database import create_database_engine
 from app.system.diagnostics import job_handlers, outbox_handlers
@@ -60,13 +61,15 @@ def process_available_work(
         outbox_handlers()
         | knowledge_outbox_handlers()
         | submission_outbox_handlers()
-        | processing_outbox_handlers(processing_settings),
+        | processing_outbox_handlers(processing_settings)
+        | compliance_outbox_handlers(),
     )
     handlers = (
         job_handlers(storage)
         | knowledge_job_handlers(embedders)
         | submission_job_handlers(submission_store, scanner)
         | processing_job_handlers(submission_store, parser, processing_settings)
+        | compliance_job_handlers()
     )
     for _ in range(MAX_JOBS_PER_CYCLE):
         if not running:

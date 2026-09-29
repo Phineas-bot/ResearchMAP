@@ -374,6 +374,33 @@ class WorkAccess:
         return self.audience in ("owner", "co_researcher")
 
 
+@dataclass(frozen=True, slots=True)
+class WorkScope:
+    research_work_id: UUID
+    owner_user_id: UUID
+    department_id: UUID
+    faculty_id: UUID
+    research_type: str
+    status: str
+
+
+def work_scope(connection: Connection, research_work_id: UUID) -> WorkScope | None:
+    """Organizational and research-type identity for another module's owned record."""
+    work = get_research_work(connection, research_work_id)
+    if work is None:
+        return None
+    department = get_department(connection, work.department_id)
+    assert department is not None
+    return WorkScope(
+        research_work_id=work.id,
+        owner_user_id=work.owner_user_id,
+        department_id=work.department_id,
+        faculty_id=department.faculty_id,
+        research_type=work.research_type,
+        status=work.status,
+    )
+
+
 def work_access(
     connection: Connection, principal: Principal, research_work_id: UUID, *, now: datetime
 ) -> WorkAccess | None:
@@ -493,9 +520,11 @@ __all__ = [
     "submit_workflow_step",
     "ProgressStep",
     "WorkAccess",
+    "WorkScope",
     "WorkAudience",
     "WorkflowProgress",
     "work_access",
+    "work_scope",
     "workflow_progress",
     "Audience",
     "CheckScope",

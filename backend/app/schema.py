@@ -8,6 +8,7 @@ from app.documents_submissions import tables as documents_submissions_tables
 from app.governance_audit import tables as governance_audit_tables
 from app.identity import tables as identity_tables
 from app.organization import tables as organization_tables
+from app.quality_integrity import tables as quality_integrity_tables
 from app.research_knowledge import tables as research_knowledge_tables
 from app.research_lifecycle import tables as research_lifecycle_tables
 from app.review_supervision import tables as review_supervision_tables
@@ -20,6 +21,7 @@ REGISTERED_TABLE_MODULES = (
     governance_audit_tables,
     identity_tables,
     organization_tables,
+    quality_integrity_tables,
     research_knowledge_tables,
     research_lifecycle_tables,
     review_supervision_tables,

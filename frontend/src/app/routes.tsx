@@ -25,6 +25,7 @@ import { PageHeader } from "../ui/PageHeader";
 import { EmptyState, ProblemNotice } from "../ui/States";
 import { AppShell } from "./AppShell";
 import { DashboardPage } from "./DashboardPage";
+import { StandardsPage } from "../features/standards/StandardsPage";
 
 function WorkspaceArea({ label }: { label: string }) {
   return (
@@ -76,6 +77,7 @@ function AuthenticatedApp({ me }: { me: Me }) {
           element={<RevisionPage />}
         />
         <Route path="research" element={<ResearchPortfolioPage me={me} />} />
+        <Route path="standards" element={<StandardsPage me={me} />} />
         <Route
           path="research-works/:researchWorkId"
           element={<ResearchWorkPage me={me} />}
@@ -88,6 +90,7 @@ function AuthenticatedApp({ me }: { me: Me }) {
               "/proposals",
               "/review-queue",
               "/research",
+              "/standards",
             ].includes(item.to),
         ).map((item) => (
           <Route

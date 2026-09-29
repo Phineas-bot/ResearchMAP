@@ -1,0 +1,21 @@
+.compliance-reports {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.compliance-report {
+  border-left: 3px solid var(--color-border-strong);
+  padding-left: var(--space-3);
+}
+.compliance-report__heading,
+.compliance-report li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  align-items: start;
+}
+.compliance-report ol {
+  display: grid;
+  gap: var(--space-2);
+  padding-left: var(--space-5);
+}

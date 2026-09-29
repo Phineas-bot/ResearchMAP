@@ -10,17 +10,28 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Connection
+from sqlalchemy import Connection, func, select
 
 from app.documents_submissions.outputs import OutputRuleError, get_output
+from app.documents_submissions.tables import (
+    document_processing_runs,
+    extracted_references,
+    extracted_sections,
+    submission_bindings,
+    submission_requirements,
+    submission_versions,
+    submissions,
+)
 from app.documents_submissions.versions import (
     Binding,
     SubmissionRuleError,
     bind_version,
     binding_at,
     submission_access,
+    visible_version,
 )
 from app.identity.public import Principal
+from app.research_lifecycle.public import WorkAccess, work_scope
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +41,34 @@ class RepositoryOutputTarget:
     output_type: str
     owner_user_id: UUID
     can_manage_repository: bool
+
+
+@dataclass(frozen=True, slots=True)
+class AdvisorySpan:
+    ordinal: int
+    text: str
+    page_number: int | None
+    start_offset: int
+    end_offset: int
+    validation_state: str
+
+
+@dataclass(frozen=True, slots=True)
+class ComplianceSource:
+    submission_version_id: UUID
+    submission_id: UUID
+    research_work_id: UUID
+    faculty_id: UUID
+    research_type: str
+    submission_requirement_code: str
+    media_type: str
+    source_sha256: str
+    submitted_at: datetime | None
+    processing_run_id: UUID
+    text_sha256: str
+    page_count: int | None
+    sections: tuple[AdvisorySpan, ...]
+    references: tuple[AdvisorySpan, ...]
 
 
 def repository_output_target(
@@ -53,12 +92,137 @@ def repository_output_target(
     )
 
 
+def compliance_source(connection: Connection, version_id: UUID) -> ComplianceSource | None:
+    """Exact COMPLETE extraction and scope needed by deterministic compliance."""
+    row = (
+        connection.execute(
+            select(
+                submission_versions.c.id,
+                submission_versions.c.submission_id,
+                submission_versions.c.media_type,
+                submission_versions.c.sha256,
+                submissions.c.research_work_id,
+                submission_requirements.c.code.label("requirement_code"),
+                document_processing_runs.c.id.label("processing_run_id"),
+                document_processing_runs.c.text_sha256,
+                document_processing_runs.c.page_count,
+                func.min(submission_bindings.c.bound_at).label("submitted_at"),
+            )
+            .join(submissions, submissions.c.id == submission_versions.c.submission_id)
+            .join(
+                submission_requirements,
+                submission_requirements.c.id == submissions.c.requirement_definition_id,
+            )
+            .join(
+                document_processing_runs,
+                document_processing_runs.c.submission_version_id == submission_versions.c.id,
+            )
+            .outerjoin(
+                submission_bindings,
+                submission_bindings.c.submission_version_id == submission_versions.c.id,
+            )
+            .where(
+                submission_versions.c.id == version_id,
+                document_processing_runs.c.status == "COMPLETE",
+                document_processing_runs.c.active_for_retrieval.is_(True),
+            )
+            .group_by(
+                submission_versions.c.id,
+                submissions.c.research_work_id,
+                submission_requirements.c.code,
+                document_processing_runs.c.id,
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if row is None:
+        return None
+    scope = work_scope(connection, row["research_work_id"])
+    if scope is None:
+        return None
+    sections = connection.execute(
+        select(extracted_sections)
+        .where(extracted_sections.c.processing_run_id == row["processing_run_id"])
+        .order_by(extracted_sections.c.ordinal)
+    ).mappings()
+    references = connection.execute(
+        select(extracted_references)
+        .where(extracted_references.c.processing_run_id == row["processing_run_id"])
+        .order_by(extracted_references.c.ordinal)
+    ).mappings()
+    return ComplianceSource(
+        submission_version_id=row["id"],
+        submission_id=row["submission_id"],
+        research_work_id=row["research_work_id"],
+        faculty_id=scope.faculty_id,
+        research_type=scope.research_type,
+        submission_requirement_code=row["requirement_code"],
+        media_type=row["media_type"],
+        source_sha256=row["sha256"],
+        submitted_at=row["submitted_at"],
+        processing_run_id=row["processing_run_id"],
+        text_sha256=row["text_sha256"],
+        page_count=row["page_count"],
+        sections=tuple(
+            AdvisorySpan(
+                ordinal=item["ordinal"],
+                text=item["title"],
+                page_number=item["page_number"],
+                start_offset=item["start_offset"],
+                end_offset=item["end_offset"],
+                validation_state=item["validation_state"],
+            )
+            for item in sections
+        ),
+        references=tuple(
+            AdvisorySpan(
+                ordinal=item["ordinal"],
+                text=item["reference_text"],
+                page_number=item["page_number"],
+                start_offset=item["start_offset"],
+                end_offset=item["end_offset"],
+                validation_state=item["validation_state"],
+            )
+            for item in references
+        ),
+    )
+
+
+def visible_compliance_source(
+    connection: Connection, principal: Principal, version_id: UUID, *, now: datetime
+) -> tuple[ComplianceSource, WorkAccess] | None:
+    """A compliance source only when the exact SubmissionVersion is visible."""
+    try:
+        _version, access = visible_version(connection, principal, version_id, now=now)
+    except SubmissionRuleError:
+        return None
+    source = compliance_source(connection, version_id)
+    return None if source is None else (source, access)
+
+
+def submission_version_access(
+    connection: Connection, principal: Principal, version_id: UUID, *, now: datetime
+) -> WorkAccess | None:
+    """The exact source version's visibility decision, without exposing internal rows."""
+    try:
+        _version, access = visible_version(connection, principal, version_id, now=now)
+    except SubmissionRuleError:
+        return None
+    return access
+
+
 __all__ = [
+    "AdvisorySpan",
     "Binding",
+    "ComplianceSource",
     "RepositoryOutputTarget",
     "SubmissionRuleError",
     "bind_version",
     "binding_at",
+    "compliance_source",
     "repository_output_target",
     "submission_access",
+    "submission_version_access",
+    "visible_compliance_source",
 ]

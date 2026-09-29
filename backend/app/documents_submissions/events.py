@@ -41,6 +41,7 @@ SUBMISSION_VERSION_UPLOADED = "documents_submissions.submission_version_uploaded
 SUBMISSION_VERSION_CLEARED = "documents_submissions.submission_version_cleared"
 SUBMISSION_VERSION_QUARANTINED = "documents_submissions.submission_version_quarantined"
 SUBMISSION_VERSION_SUBMITTED = "documents_submissions.submission_version_submitted"
+DOCUMENT_PROCESSING_COMPLETED = "documents_submissions.document_processing_completed"
 
 
 def _version_message(
@@ -142,5 +143,28 @@ def submission_version_submitted(
             "action": action,
             "workflow_revision": workflow_revision,
             "submitted_at": submitted_at.isoformat(),
+        },
+    )
+
+
+def document_processing_completed(
+    *,
+    version_id: UUID,
+    processing_run_id: UUID,
+    completed_at: datetime,
+    correlation_id: UUID,
+) -> OutboxMessage:
+    """A COMPLETE extraction is ready for version-bound derived checks."""
+    return OutboxMessage(
+        event_type=DOCUMENT_PROCESSING_COMPLETED,
+        event_version=1,
+        aggregate_type="document_processing_run",
+        aggregate_id=processing_run_id,
+        actor="system:document-processor",
+        correlation_id=correlation_id,
+        payload={
+            "submission_version_id": str(version_id),
+            "processing_run_id": str(processing_run_id),
+            "completed_at": completed_at.isoformat(),
         },
     )

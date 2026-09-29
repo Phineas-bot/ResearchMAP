@@ -73,11 +73,13 @@ function Requirement({
   workId,
   item,
   policy,
+  participant,
 }: {
   me: Me;
   workId: string;
   item: Submission;
   policy: SubmissionList["upload_policy"];
+  participant: boolean;
 }) {
   const [uploading, setUploading] = useState(false);
   return (
@@ -120,6 +122,8 @@ function Requirement({
             <VersionList
               label={item.requirement.label}
               versions={item.versions}
+              me={me}
+              participant={participant}
             />
           ) : null}
         </div>
@@ -176,6 +180,7 @@ export function DeliverablesSection({
                 workId={workId}
                 item={item}
                 policy={submissions.data.upload_policy}
+                participant={participant}
               />
             ))}
           </ul>
