@@ -2,6 +2,7 @@ import { Badge } from "../../ui/Badge";
 import { cx } from "../../ui/cx";
 import { When } from "../../ui/When";
 import { type SubmissionVersion, versionFileUrl } from "./api";
+import { ProcessingState } from "./ProcessingState";
 import { fileSize, versionState } from "./versionState";
 
 /** Design rule 3: identifiers in monospace. The full value stays on hover. */
@@ -83,6 +84,9 @@ export function VersionList({
               </span>
               {state.note ? (
                 <span className="trail__meta">{state.note}</span>
+              ) : null}
+              {version.scan_status === "CLEAN" ? (
+                <ProcessingState versionId={version.id} />
               ) : null}
             </div>
           </li>

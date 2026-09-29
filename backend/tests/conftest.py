@@ -10,6 +10,7 @@ from api_support import PASSWORD
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, RowMapping, Table, select, text
 
+from app.documents_submissions.processing_settings import ProcessingSettings
 from app.documents_submissions.settings import SubmissionSettings
 from app.documents_submissions.storage import SubmissionFileStore
 from app.documents_submissions.tables import requirement_corrections, submission_requirements
@@ -88,7 +89,9 @@ def database(postgres_engine: Engine) -> Engine:
         # row triggers that keep workflow history and template versions immutable.
         connection.execute(
             text(
-                "TRUNCATE submission_bindings, submission_version_scans, submission_versions, "
+                "TRUNCATE document_chunks, extracted_references, extracted_sections, "
+                "document_processing_texts, document_processing_runs, "
+                "submission_bindings, submission_version_scans, submission_versions, "
                 "workflow_transition_evidence, repository_metadata, repository_links, "
                 "research_outputs, submissions, requirement_corrections, "
                 "submission_requirements, "
@@ -127,6 +130,12 @@ TEST_SUBMISSION_SETTINGS = SubmissionSettings(
     work_quota_bytes=1024 * 1024,
     scanner="fake",
 )
+TEST_PROCESSING_SETTINGS = ProcessingSettings(
+    chunk_characters=1200,
+    automatic_attempts=3,
+    user_retry_limit=3,
+    retry_cooldown_seconds=0,
+)
 
 
 @pytest.fixture
@@ -148,6 +157,7 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
                 overlap_model=TEST_EMBEDDER.spec,
                 submission_settings=TEST_SUBMISSION_SETTINGS,
                 submission_store=submission_store,
+                processing_settings=TEST_PROCESSING_SETTINGS,
             )
         )
         clients.append(client)

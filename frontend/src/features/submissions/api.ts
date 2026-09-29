@@ -105,6 +105,37 @@ export interface Submitted {
   submitted_at: string;
 }
 
+export type ProcessingStatus =
+  "QUEUED" | "PROCESSING" | "RETRYING" | "COMPLETE" | "PARTIAL" | "FAILED";
+
+export interface ProcessingRun {
+  id: string;
+  submission_version_id: string;
+  retry_of_run_id: string | null;
+  status: ProcessingStatus;
+  warnings: string[];
+  failure: { code: string; message: string; retryable: boolean } | null;
+  artifacts: {
+    text_sha256: string | null;
+    page_count: number | null;
+    character_count: number | null;
+    section_count: number | null;
+    reference_count: number | null;
+    chunk_count: number | null;
+    active_for_retrieval: boolean;
+  };
+  queued_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+  can_retry: boolean;
+}
+
+export interface ProcessingSummary {
+  submission_version_id: string;
+  current: ProcessingRun | null;
+  runs: ProcessingRun[];
+}
+
 const API = "/api/v1";
 
 /** Where the browser downloads a clean version's original file. */
@@ -115,6 +146,8 @@ export function versionFileUrl(versionId: string): string {
 export const submissionKeys = {
   outputs: (id: string) => ["research-works", id, "outputs"] as const,
   submissions: (id: string) => ["research-works", id, "submissions"] as const,
+  processing: (versionId: string) =>
+    ["submission-versions", versionId, "processing"] as const,
 };
 
 export function getOutputs(
@@ -133,6 +166,34 @@ export function getSubmissions(
   return requestJson<SubmissionList>(
     `${API}/research-works/${id}/submissions`,
     { signal },
+  );
+}
+
+export function getProcessing(
+  versionId: string,
+  signal?: AbortSignal,
+): Promise<ProcessingSummary> {
+  return requestJson<ProcessingSummary>(
+    API + "/submission-versions/" + versionId + "/processing",
+    { signal },
+  );
+}
+
+export function retryProcessing(
+  csrfToken: string,
+  runId: string,
+  idempotencyKey: string,
+): Promise<ProcessingRun> {
+  return requestJson<ProcessingRun>(
+    API + "/processing-runs/" + runId + "/retries",
+    {
+      method: "POST",
+      headers: {
+        "X-CSRF-Token": csrfToken,
+        "Idempotency-Key": idempotencyKey,
+      },
+      acceptedStatuses: [200, 201],
+    },
   );
 }
 

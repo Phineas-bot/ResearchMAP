@@ -3,3 +3,18 @@
 Use the baseline ERD and schema as the starting relational contract. Every table has an explicit owner module, primary key, required foreign keys, lifecycle/audit timestamps where appropriate, and constraints that enforce durable invariants.
 
 Schema changes require an Alembic migration, realistic upgrade test, index/constraint rationale, data backfill strategy, compatibility analysis, and recovery notes. Avoid polymorphic ownership without database-enforced integrity and avoid soft deletion unless its visibility and uniqueness effects are specified.
+
+## RM-032 document processing
+
+documents_submissions owns document_processing_runs, document_processing_texts,
+extracted_sections and extracted_references. research_knowledge owns document_chunks
+through its public projection interface. Runs reference one immutable submission version;
+retries additionally reference their terminal predecessor.
+
+Partial unique indexes enforce one initial run per version and one retry idempotency key per
+requesting user. Check constraints enforce the lifecycle, terminal timestamps, provenance
+summary, coordinate shape and COMPLETE-only activation. PostgreSQL triggers reject update
+or delete of a terminal run and reject insert, update or delete of artifacts once their run
+is terminal.
+Migration 20261004_0013 may roll back only these rebuildable tables and triggers; it does
+not touch source versions, scan evidence, stored source bytes or upload audit history.

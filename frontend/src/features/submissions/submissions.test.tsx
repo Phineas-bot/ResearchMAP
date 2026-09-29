@@ -12,6 +12,8 @@ import {
 import { researchWork, workflowAt } from "../../test/workflows";
 import type {
   OutputList,
+  ProcessingRun,
+  ProcessingSummary,
   ResearchOutput,
   Submission,
   SubmissionList,
@@ -71,6 +73,32 @@ function version(
 
 function listOf(...items: Submission[]): SubmissionList {
   return { prepared: true, items, upload_policy: POLICY };
+}
+
+function processing(overrides: Partial<ProcessingRun> = {}): ProcessingSummary {
+  const run: ProcessingRun = {
+    id: "run-1",
+    submission_version_id: "v1",
+    retry_of_run_id: null,
+    status: "COMPLETE",
+    warnings: [],
+    failure: null,
+    artifacts: {
+      text_sha256: SHA,
+      page_count: 4,
+      character_count: 1200,
+      section_count: 3,
+      reference_count: 2,
+      chunk_count: 4,
+      active_for_retrieval: true,
+    },
+    queued_at: "2026-09-28T10:01:00Z",
+    started_at: "2026-09-28T10:01:01Z",
+    completed_at: "2026-09-28T10:01:02Z",
+    can_retry: false,
+    ...overrides,
+  };
+  return { submission_version_id: "v1", current: run, runs: [run] };
 }
 
 const dataset: ResearchOutput = {
@@ -236,6 +264,57 @@ describe("Deliverables", () => {
       "href",
       "/api/v1/submission-versions/v1/file",
     );
+  });
+
+  it("shows traceable processing state and queues an allowed retry", async () => {
+    const partial = processing({
+      status: "PARTIAL",
+      warnings: ["layout_incomplete"],
+      artifacts: {
+        text_sha256: SHA,
+        page_count: 4,
+        character_count: 1200,
+        section_count: 3,
+        reference_count: 2,
+        chunk_count: 4,
+        active_for_retrieval: false,
+      },
+      can_retry: true,
+    });
+    const retrying = processing({
+      id: "run-2",
+      retry_of_run_id: "run-1",
+      status: "RETRYING",
+      started_at: null,
+      completed_at: null,
+      artifacts: {
+        text_sha256: null,
+        page_count: null,
+        character_count: null,
+        section_count: null,
+        reference_count: null,
+        chunk_count: null,
+        active_for_retrieval: false,
+      },
+    });
+    const calls = page({
+      "GET /api/v1/research-works/w1/submissions": () =>
+        json(200, listOf(submission({ versions: [version()] }))),
+      "GET /api/v1/submission-versions/v1/processing": [
+        () => json(200, partial),
+        () => json(200, retrying),
+      ],
+      "POST /api/v1/processing-runs/run-1/retries": () =>
+        json(201, retrying.current),
+    });
+    renderAt("/research-works/w1");
+
+    expect(await screen.findByText("Partially processed")).toBeVisible();
+    expect(screen.getByText(/not used for search or analysis/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Retry processing" }));
+    expect(await screen.findByText("Retrying processing")).toBeVisible();
+    const post = calls.find((call) => call.key.startsWith("POST"));
+    expect(header(post?.init, "Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it("uploads a file as the next version with an idempotency key", async () => {

@@ -10,6 +10,7 @@ from sqlalchemy import (
     Integer,
     String,
     Table,
+    Text,
     UniqueConstraint,
     Uuid,
     text,
@@ -127,4 +128,46 @@ proposal_overlap_matches = Table(
     Column("same_research_type", Boolean(), nullable=False),
     UniqueConstraint("analysis_id", "matched_version_id"),
     CheckConstraint("ordinal BETWEEN 1 AND 5", name="ordinal"),
+)
+
+
+# Rebuildable, exact-version text chunks (RM-032). Only chunks from COMPLETE runs are
+# active for retrieval; every read still applies the source SubmissionVersion's policy.
+document_chunks = Table(
+    "document_chunks",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column(
+        "processing_run_id",
+        Uuid(),
+        ForeignKey("document_processing_runs.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column(
+        "submission_version_id",
+        Uuid(),
+        ForeignKey("submission_versions.id"),
+        nullable=False,
+    ),
+    Column("ordinal", Integer(), nullable=False),
+    Column("text", Text(), nullable=False),
+    Column("text_sha256", String(64), nullable=False),
+    Column("source_kind", String(30), nullable=False),
+    Column("page_number", Integer()),
+    Column("start_offset", Integer(), nullable=False),
+    Column("end_offset", Integer(), nullable=False),
+    Column("chunking_version", String(50), nullable=False),
+    Column("active_for_retrieval", Boolean(), nullable=False),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    UniqueConstraint("processing_run_id", "ordinal"),
+    CheckConstraint("ordinal >= 1", name="ordinal"),
+    CheckConstraint("length(text_sha256) = 64", name="text_sha256"),
+    CheckConstraint("source_kind IN ('pdf_page', 'docx_character')", name="source_kind"),
+    CheckConstraint("start_offset >= 0 AND end_offset > start_offset", name="span"),
+    CheckConstraint(
+        "(source_kind = 'pdf_page' AND page_number IS NOT NULL AND page_number >= 1) OR "
+        "(source_kind = 'docx_character' AND page_number IS NULL)",
+        name="coordinates",
+    ),
+    Index("ix_document_chunks_version_active", "submission_version_id", "active_for_retrieval"),
 )

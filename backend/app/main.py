@@ -4,6 +4,8 @@ from fastapi import FastAPI
 from sqlalchemy import Engine
 
 from app.collaboration_recognition.routes import router as collaboration_recognition_router
+from app.documents_submissions.processing_routes import router as processing_router
+from app.documents_submissions.processing_settings import ProcessingSettings
 from app.documents_submissions.routes import router as documents_submissions_router
 from app.documents_submissions.settings import SubmissionSettings
 from app.documents_submissions.storage import SubmissionFileStore
@@ -36,6 +38,7 @@ def create_app(
     repository_provider: RepositoryProvider | None = None,
     submission_settings: SubmissionSettings | None = None,
     submission_store: SubmissionFileStore | None = None,
+    processing_settings: ProcessingSettings | None = None,
 ) -> FastAPI:
     runtime = settings or RuntimeSettings.from_environment()
     app = FastAPI(
@@ -69,6 +72,7 @@ def create_app(
     app.state.submission_store = submission_store or SubmissionFileStore(
         Path(runtime.document_storage_path)
     )
+    app.state.processing_settings = processing_settings or ProcessingSettings.from_environment()
     app.include_router(system_router, prefix="/api/v1/system", tags=["system"])
     app.include_router(identity_router, prefix="/api/v1", tags=["identity"])
     app.include_router(identity_admin_router, prefix="/api/v1", tags=["identity administration"])
@@ -84,6 +88,7 @@ def create_app(
     app.include_router(
         submission_versions_router, prefix="/api/v1", tags=["outputs and submissions"]
     )
+    app.include_router(processing_router, prefix="/api/v1", tags=["document processing"])
     app.include_router(submission_flow_router, prefix="/api/v1", tags=["outputs and submissions"])
     app.include_router(
         collaboration_recognition_router,

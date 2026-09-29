@@ -13,9 +13,15 @@ from app.documents_submissions.jobs import (
     submission_job_handlers,
     submission_outbox_handlers,
 )
+from app.documents_submissions.processing_jobs import (
+    processing_job_handlers,
+    processing_outbox_handlers,
+)
+from app.documents_submissions.processing_settings import ProcessingSettings
 from app.documents_submissions.settings import SubmissionSettings
 from app.documents_submissions.storage import SubmissionFileStore
-from app.integrations.public import MalwareScanner
+from app.integrations.public import DocumentParser, MalwareScanner
+from app.integrations.sandboxed_documents import SandboxedDocumentParser
 from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
 from app.research_knowledge.jobs import knowledge_job_handlers, knowledge_outbox_handlers
 from app.system.database import create_database_engine
@@ -45,16 +51,22 @@ def process_available_work(
     embedders: EmbedderProvider,
     submission_store: SubmissionFileStore,
     scanner: MalwareScanner,
+    parser: DocumentParser,
+    processing_settings: ProcessingSettings,
 ) -> int:
     """Relay committed outbox events, then run eligible jobs from PostgreSQL."""
     processed = relay_outbox(
         engine,
-        outbox_handlers() | knowledge_outbox_handlers() | submission_outbox_handlers(),
+        outbox_handlers()
+        | knowledge_outbox_handlers()
+        | submission_outbox_handlers()
+        | processing_outbox_handlers(processing_settings),
     )
     handlers = (
         job_handlers(storage)
         | knowledge_job_handlers(embedders)
         | submission_job_handlers(submission_store, scanner)
+        | processing_job_handlers(submission_store, parser, processing_settings)
     )
     for _ in range(MAX_JOBS_PER_CYCLE):
         if not running:
@@ -80,6 +92,15 @@ def main() -> None:
     submission_settings = SubmissionSettings.from_environment()
     submission_store = SubmissionFileStore(Path(settings.document_storage_path))
     scanner = scanner_for(submission_settings)
+    processing_settings = ProcessingSettings.from_environment()
+    parser = SandboxedDocumentParser(
+        Path(processing_settings.request_path),
+        Path(processing_settings.result_path),
+        timeout_seconds=processing_settings.timeout_seconds,
+        max_pages=processing_settings.max_pages,
+        max_text_characters=processing_settings.max_text_characters,
+        max_output_bytes=processing_settings.max_output_bytes,
+    )
     worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid4().hex[:8]}"
     # The model loads on the first related-work check, not at startup, so the
     # worker reports healthy while it is still reading the weights.
@@ -111,6 +132,8 @@ def main() -> None:
                 embedders=embedders,
                 submission_store=submission_store,
                 scanner=scanner,
+                parser=parser,
+                processing_settings=processing_settings,
             )
         except Exception as error:
             logger.warning(

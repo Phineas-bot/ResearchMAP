@@ -1,5 +1,11 @@
 """Public interface of the replaceable provider adapters, for domain modules."""
 
+from app.integrations.documents import (
+    DocumentParser,
+    DocumentParserFailure,
+    ExtractedDocument,
+    ExtractedPage,
+)
 from app.integrations.github import GitHubRepositoryProvider, parse_repository_url
 from app.integrations.malware import (
     EICAR,
@@ -18,7 +24,11 @@ from app.integrations.repositories import (
 __all__ = [
     "EICAR",
     "ClamdScanner",
+    "DocumentParser",
+    "DocumentParserFailure",
     "FakeScanner",
+    "ExtractedDocument",
+    "ExtractedPage",
     "GitHubRepositoryProvider",
     "MalwareScanner",
     "RepositoryMetadata",
