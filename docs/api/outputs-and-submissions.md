@@ -65,8 +65,36 @@ A workflow-template version defines what must be delivered and at which stage. T
 
 **Audit and events:** creating an output writes the audit record `research_output.created` and the event `RESEARCH_OUTPUT_CREATED` ([event model](../architecture/event-model.md)). The event carries no title or description.
 
+## Software repository links
+
+A `SOFTWARE` output may have one optional GitHub repository link. The link is owned by
+`collaboration_recognition`, while the external call remains behind the replaceable
+`integrations` adapter. The owning ResearchWork's lead researcher must be acting in the
+researcher role to link, sync or unlink it. Other people who may view the ResearchWork see
+the cached metadata and current health but no mutation controls.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/v1/research-outputs/{id}/repository-link` | Link, cached allowlisted metadata, health and `can_manage`; `link` is null when none exists |
+| `POST /api/v1/research-outputs/{id}/repositories` | Link `{"repository_url"}` with `Idempotency-Key` and `X-CSRF-Token` |
+| `POST /api/v1/repository-links/{id}/sync` | Fetch metadata through the configured adapter and return the updated cache/health |
+| `GET /api/v1/repository-links/{id}/sync-status` | Read current health, provenance and timestamps |
+| `DELETE /api/v1/repository-links/{id}` | Unlink with `X-CSRF-Token`; the ResearchOutput is unchanged |
+
+The cache allowlist is repository ID, canonical URL, owner/name, description, default
+branch, primary language, SPDX licence, visibility, archived flag and provider update
+time. Activity metrics are not accepted. A provider outage, authentication failure, rate
+limit or missing repository returns a safe health state with `200`, retains the previous
+cache and never blocks output or ResearchWork endpoints. Failures emit the safe
+`collaboration_recognition.repository_sync_failed` event for later notification handling.
+
+Repository links add `repository_link_not_permitted`, `repository_output_ineligible`,
+`repository_url_invalid`, `repository_already_linked` and the existing idempotency/not-found
+problem codes. No response includes provider error text or credentials.
+
 ## Browser client
 
 The ResearchWork page shows two sections:
 - **Deliverables:** each requirement with its state, and the next deliverable marked. It says "Requirements are being prepared" until the worker has run, and "Submitted — no file attached" until uploads exist.
 - **Outputs:** the work's outputs. Participants get an "Add output" form limited to the allowed types. It notes that outputs are internal and that publishing one needs a separate approval.
+- **GitHub repository:** each software output shows a distinct loading, error, unlinked or linked state. Cached metadata remains visible beside degraded health and last-success timing. Only the owning researcher sees link, sync and unlink controls.

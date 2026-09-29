@@ -649,7 +649,7 @@ describe("accessibility of the restyled screens", () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
-  it("deliverables, outputs and the add-output form after a failed submit", async () => {
+  it("deliverables, GitHub metadata and the add-output form after a failed submit", async () => {
     mockApi({
       "GET /api/v1/me": researcher,
       "GET /api/v1/research-works/w1": () => json(200, researchWork()),
@@ -678,15 +678,52 @@ describe("accessibility of the restyled screens", () => {
             {
               id: "o1",
               research_work_id: "w1",
-              output_type: "DATASET",
-              title: "Occupancy dataset",
+              output_type: "SOFTWARE",
+              title: "Occupancy sensor firmware",
               description: null,
               created_by: { id: "u1", display_name: "Rui Researcher" },
               created_at: "2026-09-28T10:00:00Z",
             },
           ],
-          allowed_types: ["ARTICLE", "DATASET"],
+          allowed_types: ["ARTICLE", "SOFTWARE", "DATASET"],
           can_create: true,
+        }),
+      "GET /api/v1/research-outputs/o1/repository-link": () =>
+        json(200, {
+          research_output_id: "o1",
+          can_manage: true,
+          link: {
+            id: "g1",
+            research_output_id: "o1",
+            provider: "github",
+            repository_url: "https://github.com/researchmap/sensor-firmware",
+            repository_owner: "researchmap",
+            repository_name: "sensor-firmware",
+            linked_at: "2026-09-28T08:00:00Z",
+            can_manage: true,
+            sync: {
+              status: "unavailable",
+              provider: "github",
+              adapter_version: "github-rest-v1",
+              last_attempt_at: "2026-09-29T10:00:00Z",
+              last_success_at: "2026-09-28T08:30:00Z",
+              last_error_code: "provider_unavailable",
+              retry_at: null,
+            },
+            metadata: {
+              repository_id: "984321",
+              url: "https://github.com/researchmap/sensor-firmware",
+              owner: "researchmap",
+              name: "sensor-firmware",
+              description: "Firmware for campus occupancy sensors.",
+              default_branch: "main",
+              primary_language: "Rust",
+              license_spdx: "MIT",
+              visibility: "public",
+              archived: false,
+              provider_updated_at: "2026-09-28T08:30:00Z",
+            },
+          },
         }),
     });
     renderAt("/research-works/w1");
@@ -701,6 +738,7 @@ describe("accessibility of the restyled screens", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Enter a title.",
     );
+    await screen.findByRole("link", { name: "researchmap/sensor-firmware" });
     expect(await seriousViolations()).toEqual([]);
   });
 });

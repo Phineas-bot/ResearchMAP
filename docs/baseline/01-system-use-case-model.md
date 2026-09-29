@@ -72,7 +72,7 @@ flowchart TB
 | UC-16 | Explore research coverage | Governance user | Yes |
 | UC-17 | Request/respond to collaboration | Researcher/owner | Yes |
 | UC-18 | Grant research recognition | Authorized staff | Yes |
-| UC-19 | Link/synchronize GitHub repository | Output owner/admin | Yes |
+| UC-19 | Link/synchronize GitHub repository | ResearchWork owner acting as researcher | Yes |
 | UC-20 | Receive workflow notification | Institutional user | Yes |
 | UC-21 | Import and validate historical research | Research admin | Yes |
 | UC-22 | Configure standards | Faculty/system admin | Yes |

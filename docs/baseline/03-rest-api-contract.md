@@ -107,11 +107,15 @@ Proposal approval creates or links a ResearchWork within the same authoritative 
 | `GET /research-works/{id}/outputs` | List outputs |
 | `GET /research-outputs/{id}` | Output detail |
 | `PATCH /research-outputs/{id}` | Update permitted metadata |
+| `GET /research-outputs/{id}/repository-link` | Repository link, cached metadata and caller capability |
 | `POST /research-outputs/{id}/repositories` | Link repository, normally for `SOFTWARE` |
 | `POST /repository-links/{id}/sync` | Refresh cached provider metadata |
 | `GET /repository-links/{id}/sync-status` | Last/active synchronization status |
+| `DELETE /repository-links/{id}` | Unlink a repository without deleting the ResearchOutput |
 
-Repository metadata is enrichment and remains available from cache during GitHub outages.
+Only the owning ResearchWork's lead researcher, acting in the researcher role, links,
+synchronizes or unlinks a repository. Other authorized viewers read its status. Repository
+metadata is enrichment and remains available from cache during GitHub outages.
 
 ## 8. Submissions and versions
 

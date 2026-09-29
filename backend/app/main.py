@@ -1,9 +1,11 @@
 from fastapi import FastAPI
 from sqlalchemy import Engine
 
+from app.collaboration_recognition.routes import router as collaboration_recognition_router
 from app.documents_submissions.routes import router as documents_submissions_router
 from app.identity.admin_routes import router as identity_admin_router
 from app.identity.routes import router as identity_router
+from app.integrations.public import GitHubRepositoryProvider, RepositoryProvider
 from app.intelligence.model import BASELINE_MODEL, ModelSpec
 from app.organization.routes import router as organization_router
 from app.research_knowledge.routes import router as research_knowledge_router
@@ -25,6 +27,7 @@ def create_app(
     database_engine: Engine | None = None,
     settings: RuntimeSettings | None = None,
     overlap_model: ModelSpec | None = None,
+    repository_provider: RepositoryProvider | None = None,
 ) -> FastAPI:
     runtime = settings or RuntimeSettings.from_environment()
     app = FastAPI(
@@ -49,6 +52,10 @@ def create_app(
     app.state.secure_cookies = runtime.environment not in NON_PRODUCTION_ENVIRONMENTS
     # The model the worker runs; checks made with another are shown as out of date.
     app.state.overlap_model = overlap_model or BASELINE_MODEL
+    app.state.repository_provider = repository_provider or GitHubRepositoryProvider(
+        token=runtime.github_token,
+        timeout_seconds=runtime.dependency_timeout_seconds,
+    )
     app.include_router(system_router, prefix="/api/v1/system", tags=["system"])
     app.include_router(identity_router, prefix="/api/v1", tags=["identity"])
     app.include_router(identity_admin_router, prefix="/api/v1", tags=["identity administration"])
@@ -60,6 +67,11 @@ def create_app(
     app.include_router(research_teams_router, prefix="/api/v1", tags=["research teams"])
     app.include_router(
         documents_submissions_router, prefix="/api/v1", tags=["outputs and submissions"]
+    )
+    app.include_router(
+        collaboration_recognition_router,
+        prefix="/api/v1",
+        tags=["repository integrations"],
     )
     return app
 

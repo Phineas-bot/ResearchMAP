@@ -1,6 +1,6 @@
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
 from pathlib import PurePosixPath, PureWindowsPath
 from urllib.parse import urlsplit
@@ -44,6 +44,7 @@ class RuntimeSettings:
     worker_poll_seconds: float
     job_lease_seconds: float
     overlap_model_dir: str
+    github_token: str | None = field(repr=False)
 
     @classmethod
     def from_environment(
@@ -68,6 +69,7 @@ class RuntimeSettings:
         poll_value = values.get("WORKER_POLL_SECONDS", "2").strip()
         lease_value = values.get("JOB_LEASE_SECONDS", "60").strip()
         overlap_model_dir = values.get("OVERLAP_MODEL_DIR", "/opt/models/all-MiniLM-L6-v2").strip()
+        github_token = values.get("GITHUB_TOKEN", "").strip() or None
 
         errors: list[str] = []
         if environment not in {"development", "test", "production"}:
@@ -122,4 +124,5 @@ class RuntimeSettings:
             worker_poll_seconds=worker_poll_seconds,
             job_lease_seconds=job_lease_seconds,
             overlap_model_dir=overlap_model_dir,
+            github_token=github_token,
         )

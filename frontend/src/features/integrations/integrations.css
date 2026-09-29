@@ -1,0 +1,45 @@
+/* GitHub enrichment inside an existing ResearchOutput row. Layout only. */
+.repository {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-hairline);
+}
+
+.repository__title {
+  font-size: var(--text-sm);
+}
+
+.repository__head,
+.repository__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.repository__head {
+  justify-content: space-between;
+}
+
+.repository__metadata {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.repository__form {
+  padding-top: var(--space-1);
+}
+
+.repository__provenance {
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 640px) {
+  .repository__actions .button,
+  .repository__form .button {
+    width: 100%;
+  }
+}
