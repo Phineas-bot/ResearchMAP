@@ -1,0 +1,80 @@
+/* Document metadata on the ResearchWork page (RM-033). Layout only. */
+.metadata-submission {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.metadata-submission__title {
+  font-size: var(--text-md);
+}
+
+/* Extracted text keeps its line breaks and wraps long unbroken strings. */
+.metadata-candidate__value,
+.metadata-fact__value {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.metadata-candidate__value {
+  font-size: var(--text-sm);
+}
+
+.metadata-candidate__original,
+.metadata-fact__meta,
+.metadata-earlier__meta {
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.metadata-fact__value,
+.metadata-fact__meta {
+  display: block;
+}
+
+.metadata-decision {
+  margin-top: var(--space-2);
+}
+
+.metadata-earlier {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.metadata-earlier__title {
+  font-size: var(--text-sm);
+}
+
+.metadata-earlier__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.metadata-earlier__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-hairline);
+  font-size: var(--text-sm);
+}
+
+.metadata-earlier__line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.metadata-earlier__text {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.metadata-note {
+  font-size: var(--text-sm);
+}

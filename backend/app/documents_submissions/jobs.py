@@ -13,9 +13,11 @@ from uuid import UUID
 from sqlalchemy import Connection, select, update
 
 from app.documents_submissions.events import (
+    DOCUMENT_PROCESSING_COMPLETED,
     SUBMISSION_VERSION_UPLOADED,
     submission_version_scanned,
 )
+from app.documents_submissions.metadata import generate_candidates
 from app.documents_submissions.requirements import materialize
 from app.documents_submissions.settings import SubmissionSettings
 from app.documents_submissions.storage import SubmissionFileStore, file_sha256
@@ -162,8 +164,17 @@ def scanner_for(settings: SubmissionSettings) -> MalwareScanner:
     )
 
 
+def create_metadata_candidates(connection: Connection, event: OutboxEvent) -> None:
+    """Idempotent: one candidate per run and field, so a redelivered event adds nothing."""
+    generate_candidates(connection, UUID(str(event.payload["processing_run_id"])), now=utc_now())
+
+
 def submission_outbox_handlers() -> dict[str, OutboxHandler]:
-    return {RESEARCH_WORK_CREATED: create_requirements, SUBMISSION_VERSION_UPLOADED: queue_scan}
+    return {
+        RESEARCH_WORK_CREATED: create_requirements,
+        SUBMISSION_VERSION_UPLOADED: queue_scan,
+        DOCUMENT_PROCESSING_COMPLETED: create_metadata_candidates,
+    }
 
 
 def submission_job_handlers(

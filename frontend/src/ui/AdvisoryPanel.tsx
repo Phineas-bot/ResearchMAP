@@ -22,6 +22,7 @@ export function AdvisoryPanel({
   headingLevel = 3,
   children,
   action,
+  disclaimer = "Informs review. It never approves or rejects a proposal.",
 }: {
   title: string;
   /** The revision the check ran on. */
@@ -37,6 +38,8 @@ export function AdvisoryPanel({
   headingLevel?: 2 | 3;
   children?: ReactNode;
   action?: ReactNode;
+  /** What the finding can and can't do, for evidence that isn't about a proposal. */
+  disclaimer?: ReactNode;
 }) {
   const titleId = useId();
   const Heading = headingLevel === 2 ? "h2" : "h3";
@@ -79,9 +82,7 @@ export function AdvisoryPanel({
         </p>
       ) : null}
       {children ? <div className="advisory__body">{children}</div> : null}
-      <p className="advisory__disclaimer">
-        Informs review. It never approves or rejects a proposal.
-      </p>
+      <p className="advisory__disclaimer">{disclaimer}</p>
       {action ? <div className="advisory__action">{action}</div> : null}
     </section>
   );
