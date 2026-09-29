@@ -9,6 +9,10 @@ The walking skeleton exposes two system endpoints:
 
 Runtime configuration is validated when the application imports. Development defaults are local-only; production startup rejects those credentials, malformed service URLs, relative storage paths, and invalid dependency timeouts with the responsible environment variable named in the error.
 
+GitHub enrichment works for public repositories without credentials. Set the optional
+server-side `GITHUB_TOKEN` when private or higher-rate access is approved. The token is
+held only by the backend adapter and must never be exposed to the browser or logs.
+
 Alembic owns the PostgreSQL migration history. With `DATABASE_URL` set, apply the current schema before starting a new environment:
 
 ```bash

@@ -9,6 +9,7 @@ import { formLevelError, serverFieldErrors } from "../../ui/forms";
 import { ProblemNotice, Skeleton } from "../../ui/States";
 import { When } from "../../ui/When";
 import type { Me } from "../identity/api";
+import { GitHubRepositoryPanel } from "../integrations/GitHubRepositoryPanel";
 import {
   createOutput,
   OUTPUT_TYPE_LABELS,
@@ -253,6 +254,9 @@ export function OutputsSection({ me, workId }: { me: Me; workId: string }) {
                     Added by {output.created_by.display_name},{" "}
                     <When value={output.created_at} />
                   </span>
+                  {output.output_type === "SOFTWARE" ? (
+                    <GitHubRepositoryPanel me={me} output={output} />
+                  ) : null}
                 </li>
               ))}
             </ul>

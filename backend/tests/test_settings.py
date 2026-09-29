@@ -48,6 +48,15 @@ def test_valid_production_configuration_is_normalized() -> None:
     assert settings.neo4j_password == "replace-me"
 
 
+def test_github_token_is_optional_and_hidden_from_settings_repr() -> None:
+    without_token = RuntimeSettings.from_environment({})
+    with_token = RuntimeSettings.from_environment({"GITHUB_TOKEN": "ghp_server_secret"})
+
+    assert without_token.github_token is None
+    assert with_token.github_token == "ghp_server_secret"
+    assert "ghp_server_secret" not in repr(with_token)
+
+
 def test_worker_paths_are_validated_by_the_shared_startup_contract() -> None:
     with pytest.raises(ConfigurationError, match="WORKER_HEARTBEAT_PATH"):
         RuntimeSettings.from_environment({"WORKER_HEARTBEAT_PATH": "relative/heartbeat"})
