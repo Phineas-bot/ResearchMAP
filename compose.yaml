@@ -47,6 +47,8 @@ services:
       MALWARE_SCANNER: clamav
       CLAMD_HOST: scanner
       CLAMD_PORT: "3310"
+      DOCUMENT_PROCESSING_USER_RETRY_LIMIT: ${DOCUMENT_PROCESSING_USER_RETRY_LIMIT:-3}
+      DOCUMENT_PROCESSING_RETRY_COOLDOWN_SECONDS: ${DOCUMENT_PROCESSING_RETRY_COOLDOWN_SECONDS:-300}
     ports:
       - "${API_PORT:-8000}:8000"
     volumes:
@@ -102,8 +104,20 @@ services:
       MALWARE_SCANNER: clamav
       CLAMD_HOST: scanner
       CLAMD_PORT: "3310"
+      DOCUMENT_PARSER_REQUEST_PATH: /parser/requests
+      DOCUMENT_PARSER_RESULT_PATH: /parser/results
+      DOCUMENT_PROCESSING_MAX_PAGES: ${DOCUMENT_PROCESSING_MAX_PAGES:-500}
+      DOCUMENT_PROCESSING_MAX_TEXT_CHARACTERS: ${DOCUMENT_PROCESSING_MAX_TEXT_CHARACTERS:-5000000}
+      DOCUMENT_PROCESSING_MAX_OUTPUT_BYTES: ${DOCUMENT_PROCESSING_MAX_OUTPUT_BYTES:-16777216}
+      DOCUMENT_PROCESSING_TIMEOUT_SECONDS: ${DOCUMENT_PROCESSING_TIMEOUT_SECONDS:-60}
+      DOCUMENT_CHUNK_CHARACTERS: ${DOCUMENT_CHUNK_CHARACTERS:-1200}
+      DOCUMENT_PROCESSING_AUTOMATIC_ATTEMPTS: ${DOCUMENT_PROCESSING_AUTOMATIC_ATTEMPTS:-3}
+      DOCUMENT_PROCESSING_USER_RETRY_LIMIT: ${DOCUMENT_PROCESSING_USER_RETRY_LIMIT:-3}
+      DOCUMENT_PROCESSING_RETRY_COOLDOWN_SECONDS: ${DOCUMENT_PROCESSING_RETRY_COOLDOWN_SECONDS:-300}
     volumes:
       - researchmap_document_storage:/var/lib/researchmap/documents
+      - researchmap_parser_requests:/parser/requests
+      - researchmap_parser_results:/parser/results
     depends_on:
       postgres:
         condition: service_healthy
@@ -111,6 +125,8 @@ services:
         condition: service_healthy
       # Started, not healthy: scans simply retry while ClamAV loads its signatures.
       scanner:
+        condition: service_started
+      document-parser:
         condition: service_started
     healthcheck:
       test:
@@ -129,6 +145,31 @@ services:
       - no-new-privileges:true
     cap_drop: [ALL]
     networks: [researchmap]
+
+  document-parser:
+    build:
+      context: ./backend
+      target: document-parser
+    restart: unless-stopped
+    init: true
+    environment:
+      DOCUMENT_STORAGE_PATH: /documents
+      DOCUMENT_PARSER_REQUEST_PATH: /parser/requests
+      DOCUMENT_PARSER_RESULT_PATH: /parser/results
+    volumes:
+      - researchmap_document_storage:/documents:ro
+      - researchmap_parser_requests:/parser/requests:ro
+      - researchmap_parser_results:/parser/results
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1770,uid=10001,gid=10001
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    pids_limit: 32
+    mem_limit: 256m
+    cpus: 0.5
 
   scanner:
     # ClamAV scans every uploaded submission version (RM-031). The pinned image carries a
@@ -207,3 +248,5 @@ volumes:
   researchmap_neo4j_data:
   researchmap_neo4j_logs:
   researchmap_document_storage:
+  researchmap_parser_requests:
+  researchmap_parser_results:

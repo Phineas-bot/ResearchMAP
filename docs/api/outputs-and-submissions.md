@@ -151,3 +151,24 @@ The ResearchWork page shows:
 - **GitHub repository:** each software output shows a distinct loading, error, unlinked or linked state. Cached metadata remains visible beside degraded health and last-success timing. Only the owning researcher sees link, sync and unlink controls.
 
 The Next step panel names the version a submission action will submit and posts it to the submit endpoint. Until a clean version exists, it explains why and the action is disabled.
+
+## Traceable processing (RM-032)
+
+Processing data inherits the exact source version's visibility. Participants acting as
+researchers see unsubmitted-version processing; other authorized ResearchWork viewers see
+it only after a submission step binds that version. Derived data never broadens access.
+
+| Method and path | Purpose |
+| --- | --- |
+| GET /api/v1/submission-versions/{id}/processing | Current and historical immutable runs. Effective state may be RETRYING; failure text is sanitized and can_retry applies the caller, lifecycle, cooldown and retry ceiling. |
+| GET /api/v1/processing-runs/{id}/artifacts | Normalized text, UNVERIFIED section/reference evidence spans and traceable chunks under exact-version authorization. |
+| POST /api/v1/processing-runs/{id}/retries | Participant-only retry of an eligible terminal run, with Idempotency-Key and X-CSRF-Token. Creates a new linked run and returns 201, or 200 for an exact replay. |
+
+Retry failures include 403 retry_not_permitted; 409 run_not_retryable or
+processing_in_progress; and 429 retry_cooldown or retry_limit_reached. Unsafe,
+unsupported and other permanent parser outcomes are never user-retryable.
+
+The version list shows queued, processing, retrying, complete, partial and failed states,
+refreshing active work every five seconds. Partial text is labelled as inspectable but
+excluded from search and analysis. Eligible participants get the explicit retry control;
+staff see the same submitted-version status without mutation controls.

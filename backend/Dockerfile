@@ -14,12 +14,25 @@ COPY pyproject.toml uv.lock ./
 # test. It leaves out the model group; tests use a deterministic stand-in embedder.
 FROM base AS test
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --group dev --no-install-project
+    uv sync --frozen --group dev --group document-processing --no-install-project
 COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini ./
 COPY tests ./tests
 CMD ["pytest"]
+
+# Hostile document bytes are parsed only here: no application dependencies, secrets,
+# network or writable source storage are present in this image's runtime service.
+FROM base AS document-parser
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --only-group document-processing --no-install-project
+COPY app ./app
+RUN groupadd --system --gid 10001 researchmap \
+    && useradd --system --uid 10001 --gid researchmap --home /app researchmap \
+    && mkdir -p /parser/requests /parser/results /tmp/parser \
+    && chown -R researchmap:researchmap /parser /tmp/parser
+USER researchmap
+CMD ["python", "-m", "app.integrations.document_parser_service"]
 
 # The pinned local embedding model, downloaded and checksum-verified with the standard
 # library only. It depends on nothing but the files that pin it, so dependency and code
@@ -55,8 +68,8 @@ COPY alembic.ini ./
 # copy more than a gigabyte into another layer. Only the worker's own paths are writable.
 RUN groupadd --system --gid 10001 researchmap \
     && useradd --system --uid 10001 --gid researchmap --home /app researchmap \
-    && mkdir -p /var/lib/researchmap/documents /tmp/worker \
-    && chown -R researchmap:researchmap /var/lib/researchmap /tmp/worker
+    && mkdir -p /var/lib/researchmap/documents /parser/requests /parser/results /tmp/worker \
+    && chown -R researchmap:researchmap /var/lib/researchmap /parser /tmp/worker
 
 USER researchmap
 CMD ["python", "-m", "app.worker"]
