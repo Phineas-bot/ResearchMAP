@@ -10,6 +10,7 @@ from api_support import PASSWORD
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, RowMapping, Table, select, text
 
+from app.documents_submissions.tables import requirement_corrections, submission_requirements
 from app.identity.cli import seed_demo
 from app.identity.public import utc_now
 from app.identity.tables import users
@@ -66,7 +67,13 @@ def postgres_engine() -> Iterator[Engine]:
 
 # Workflow templates are reference data seeded by migration. Tests may add versions, and a
 # used version can never be changed or deleted, so each test starts from the seeded rows.
-SEEDED_WORKFLOWS: tuple[Table, ...] = (workflow_templates, workflow_stages, workflow_transitions)
+SEEDED_WORKFLOWS: tuple[Table, ...] = (
+    workflow_templates,
+    workflow_stages,
+    workflow_transitions,
+    submission_requirements,
+    requirement_corrections,
+)
 SEEDED_ROWS: dict[str, list[RowMapping]] = {}
 
 
@@ -77,7 +84,9 @@ def database(postgres_engine: Engine) -> Engine:
         # row triggers that keep workflow history and template versions immutable.
         connection.execute(
             text(
-                "TRUNCATE team_commands, work_assignments, research_participants, "
+                "TRUNCATE research_outputs, submissions, requirement_corrections, "
+                "submission_requirements, "
+                "team_commands, work_assignments, research_participants, "
                 "workflow_history, workflow_instances, workflow_transitions, "
                 "workflow_stages, workflow_templates, "
                 "research_works, proposal_decisions, "

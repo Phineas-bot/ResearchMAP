@@ -21,5 +21,8 @@ Implemented events, by canonical name. The event type stored in the outbox is `m
 | `ASSIGNMENT_ENDED` | `research_lifecycle.assignment_ended` | A supervisor's or examiner's assignment ends, on its own or by replacement | ResearchWork, assignment, role, former assignee, department, owner, time |
 | `PARTICIPANT_ADDED` | `research_lifecycle.participant_added` | A coordinator adds a co-researcher | ResearchWork, participation, contribution role, person, department, owner, time |
 | `PARTICIPANT_ENDED` | `research_lifecycle.participant_ended` | A co-researcher's participation ends | As `PARTICIPANT_ADDED` |
+| `RESEARCH_OUTPUT_CREATED` | `documents_submissions.research_output_created` | A participant records an output of a ResearchWork | Output, ResearchWork, output type, department, owner, time; no title or description |
+
+`documents_submissions` also consumes `RESEARCH_WORK_CREATED`: the worker creates the new work's submissions from its pinned template. The handler is idempotent, and a failure is retried with backoff and recorded on the outbox row.
 
 The reasons for ending an assignment or a participation are kept in the authoritative records and noted in the audit trail, which readers reach only through authorized endpoints.

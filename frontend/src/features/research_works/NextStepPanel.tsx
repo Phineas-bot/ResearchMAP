@@ -81,6 +81,10 @@ function ActionForm({
         queryKey: researchWorkKeys.detail(work.id),
         exact: true,
       });
+      // Deliverable states follow the workflow.
+      void queryClient.invalidateQueries({
+        queryKey: [...researchWorkKeys.detail(work.id), "submissions"],
+      });
     },
     onError: (error) => {
       if (!isApiProblemError(error)) return;
