@@ -42,7 +42,12 @@ from app.research_lifecycle.research_works import (
 )
 from app.research_lifecycle.tables import proposal_versions, research_proposals
 from app.research_lifecycle.team import load_team
-from app.research_lifecycle.workflow_service import WorkflowRuleError, perform_transition
+from app.research_lifecycle.workflow_service import (
+    WorkflowRuleError,
+    perform_submission_review_transition,
+    perform_transition,
+    resolve_escalated_review_transition,
+)
 from app.research_lifecycle.workflows import history_of, instance_of, keyed_entry, load_template
 
 ScopeKind = Literal["owner", "department"]
@@ -389,6 +394,74 @@ class WorkScope:
     status: str
 
 
+@dataclass(frozen=True, slots=True)
+class ReviewContext:
+    """Workflow and authority provenance for a submitted review stage."""
+
+    research_work_id: UUID
+    title: str
+    research_type: str
+    owner_user_id: UUID
+    department_id: UUID
+    faculty_id: UUID
+    workflow_instance_id: UUID
+    workflow_revision: int
+    stage: str
+    responsible: str
+    current_revision: int
+    current_stage: str
+    assignment_id: UUID | None
+    assigned_user_id: UUID | None
+
+
+def review_context_at_revision(
+    connection: Connection, research_work_id: UUID, workflow_revision: int, *, now: datetime
+) -> ReviewContext | None:
+    """Describe the stage entered by one workflow revision for RM-041 case creation."""
+    work = get_research_work(connection, research_work_id)
+    instance = instance_of(connection, research_work_id)
+    if work is None or instance is None:
+        return None
+    template = load_template(connection, instance.template_id)
+    entry = next(
+        (
+            item
+            for item in history_of(connection, instance.id)
+            if item.revision == workflow_revision
+        ),
+        None,
+    )
+    if entry is None:
+        return None
+    stage = template.stage(entry.to_stage_id)
+    if stage.responsible not in {"supervisor", "examiner", "faculty_administrator"}:
+        return None
+    department = get_department(connection, work.department_id)
+    assert department is not None
+    team = load_team(connection, work.id, work.department_id, now=now)
+    assignment = (
+        team.eligible_assignment(stage.responsible)
+        if stage.responsible in {"supervisor", "examiner"}
+        else None
+    )
+    return ReviewContext(
+        research_work_id=work.id,
+        title=work.title,
+        research_type=work.research_type,
+        owner_user_id=work.owner_user_id,
+        department_id=work.department_id,
+        faculty_id=department.faculty_id,
+        workflow_instance_id=instance.id,
+        workflow_revision=entry.revision,
+        stage=stage.code,
+        responsible=stage.responsible,
+        current_revision=instance.revision,
+        current_stage=template.stage(instance.current_stage_id).code,
+        assignment_id=None if assignment is None else assignment.id,
+        assigned_user_id=None if assignment is None else assignment.user_id,
+    )
+
+
 def work_scope(connection: Connection, research_work_id: UUID) -> WorkScope | None:
     """Organizational and research-type identity for another module's owned record."""
     work = get_research_work(connection, research_work_id)
@@ -521,6 +594,60 @@ def submit_workflow_step(
     return SubmittedStep(revision=keyed[1].revision, created=False)
 
 
+def resolve_escalated_review_step(
+    connection: Connection,
+    principal: Principal,
+    review_case_id: UUID,
+    research_work_id: UUID,
+    *,
+    action: str,
+    workflow_revision: int,
+    comment: str,
+    idempotency_key: str,
+    now: datetime,
+) -> int:
+    """Resolve one case whose escalation is verified through review's public contract."""
+    workflow, _created = resolve_escalated_review_transition(
+        connection,
+        principal,
+        review_case_id,
+        research_work_id,
+        action=action,
+        workflow_revision=workflow_revision,
+        comment=comment,
+        idempotency_key=idempotency_key,
+        now=now,
+    )
+    return workflow.instance.revision
+
+
+def perform_submission_review_step(
+    connection: Connection,
+    principal: Principal,
+    review_case_id: UUID,
+    research_work_id: UUID,
+    *,
+    action: str,
+    workflow_revision: int,
+    comment: str,
+    idempotency_key: str,
+    now: datetime,
+) -> int:
+    """Perform one decision from an exact, still-open submission review case."""
+    workflow, _created = perform_submission_review_transition(
+        connection,
+        principal,
+        review_case_id,
+        research_work_id,
+        action=action,
+        workflow_revision=workflow_revision,
+        comment=comment,
+        idempotency_key=idempotency_key,
+        now=now,
+    )
+    return workflow.instance.revision
+
+
 __all__ = [
     "NEXT_STATUS",
     "SubmittedStep",
@@ -539,10 +666,14 @@ __all__ = [
     "DecisionTarget",
     "Outcome",
     "ResearchWork",
+    "ReviewContext",
     "apply_proposal_decision",
     "decision_target",
     "proposal_audience",
     "research_work_of",
+    "review_context_at_revision",
+    "perform_submission_review_step",
+    "resolve_escalated_review_step",
     "ProposalAccess",
     "RevisionAccess",
     "RevisionReference",

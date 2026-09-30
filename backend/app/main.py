@@ -20,6 +20,7 @@ from app.research_knowledge.routes import router as research_knowledge_router
 from app.research_lifecycle.routes import router as research_lifecycle_router
 from app.research_lifecycle.team_routes import router as research_teams_router
 from app.research_lifecycle.work_routes import router as research_works_router
+from app.review_supervision.review_routes import router as submission_reviews_router
 from app.review_supervision.routes import router as review_supervision_router
 from app.submission_flow.routes import router as submission_flow_router
 from app.system.database import create_database_engine
@@ -81,6 +82,7 @@ def create_app(
     app.include_router(research_lifecycle_router, prefix="/api/v1", tags=["proposals"])
     app.include_router(research_knowledge_router, prefix="/api/v1", tags=["related work"])
     app.include_router(review_supervision_router, prefix="/api/v1", tags=["decisions"])
+    app.include_router(submission_reviews_router, prefix="/api/v1", tags=["submission reviews"])
     app.include_router(research_works_router, prefix="/api/v1", tags=["research works"])
     app.include_router(research_teams_router, prefix="/api/v1", tags=["research teams"])
     app.include_router(

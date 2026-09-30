@@ -21,15 +21,16 @@ describe("role-aware navigation", () => {
       "Review queue",
       "Research portfolio",
     ]);
-    // Supervisors and examiners reach the same portfolio through their own item.
+    // Supervisors and examiners reach the same exact-version review workspace.
     expect(navigationFor(["workspace.supervision"]).at(-1)).toEqual({
-      to: "/research",
+      to: "/research-reviews",
       label: "Supervision",
       capability: "workspace.supervision",
     });
     expect(labels(["workspace.faculty", "users.read_scoped"])).toEqual([
       "Dashboard",
       "Research portfolio",
+      "Research reviews",
       "Standards",
     ]);
   });

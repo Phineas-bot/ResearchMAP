@@ -11,7 +11,7 @@ from alembic.config import Config
 from api_support import API, body, csrf, error_without_request_id
 from conftest import BACKEND_ROOT, AppFactory
 from fastapi.testclient import TestClient
-from research_support import Actor, approved_work, grant, moved, person, science
+from research_support import Actor, approved_work, grant, moved, person, reviewed, science
 from sqlalchemy import Engine, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from submission_support import submitted
@@ -203,7 +203,7 @@ def test_bsc_requirement_states_follow_the_workflow(
     assert draft["submitted_version_id"] == draft["versions"][0]["id"]
     assert next_up(owner, work_id) == []
 
-    moved(sam, work_id, "REQUEST_SUPERVISOR_CORRECTIONS", 2, REASON)
+    reviewed(sam, database, work_id, "REQUEST_SUPERVISOR_CORRECTIONS", 2, REASON)
     reopened = deliverables(owner, work_id)["items"][0]
     assert states(owner, work_id) == {
         "DRAFT_REPORT": "CORRECTIONS_REQUESTED",
@@ -214,11 +214,11 @@ def test_bsc_requirement_states_follow_the_workflow(
     submitted(owner, database, submission_store, work_id, "SUBMIT_CORRECTIONS", 3)
     assert states(owner, work_id)["DRAFT_REPORT"] == "SUBMITTED"
 
-    moved(sam, work_id, "RECOMMEND_FINAL_SUBMISSION", 4)
+    reviewed(sam, database, work_id, "RECOMMEND_FINAL_SUBMISSION", 4)
     assert states(owner, work_id) == {"DRAFT_REPORT": "SUBMITTED", "FINAL_REPORT": "MISSING"}
     submitted(owner, database, submission_store, work_id, "SUBMIT_FINAL_VERSION", 5)
     # A correction from the final review reopens the final report, not the latest draft.
-    moved(dean, work_id, "REQUEST_FINAL_CORRECTIONS", 6, REASON)
+    reviewed(dean, database, work_id, "REQUEST_FINAL_CORRECTIONS", 6, REASON)
     assert states(owner, work_id) == {
         "DRAFT_REPORT": "SUBMITTED",
         "FINAL_REPORT": "CORRECTIONS_REQUESTED",
@@ -253,12 +253,12 @@ def test_master_thesis_corrections_map_from_either_review_stage(
     moved(coordinator, work_id, "APPROVE_PROGRESSION", 1)
     assert states(owner, work_id) == {"MASTER_THESIS": "MISSING"}
     submitted(owner, database, submission_store, work_id, "SUBMIT_DISSERTATION", 2)
-    moved(eve, work_id, "REQUEST_EXAMINER_CORRECTIONS", 3, REASON)
+    reviewed(eve, database, work_id, "REQUEST_EXAMINER_CORRECTIONS", 3, REASON)
     assert deliverables(owner, work_id)["items"][0]["corrections_from"] == "Examiner review"
     submitted(owner, database, submission_store, work_id, "SUBMIT_CORRECTIONS", 4)
-    moved(eve, work_id, "RECOMMEND_APPROVAL", 5)
+    reviewed(eve, database, work_id, "RECOMMEND_APPROVAL", 5)
     assert states(owner, work_id) == {"MASTER_THESIS": "SUBMITTED"}
-    moved(dean, work_id, "REQUEST_FINAL_CORRECTIONS", 6, REASON)
+    reviewed(dean, database, work_id, "REQUEST_FINAL_CORRECTIONS", 6, REASON)
     assert states(owner, work_id) == {"MASTER_THESIS": "CORRECTIONS_REQUESTED"}
     assert deliverables(owner, work_id)["items"][0]["corrections_from"] == "Final approval"
 
@@ -395,7 +395,7 @@ def test_archived_work_takes_no_new_outputs_but_completed_work_does(
     moved(owner, work_id, "START_OUTPUT_SUBMISSION", 0)
     assert states(owner, work_id) == {"RESEARCH_OUTPUT": "MISSING"}
     submitted(owner, database, submission_store, work_id, "SUBMIT_OUTPUT", 1)
-    moved(dean, work_id, "APPROVE", 2)
+    reviewed(dean, database, work_id, "APPROVE", 2)
 
     assert add_output(owner, work_id, "ARTICLE", "Follow-up article").status_code == 201
     archivist = Actor(app_factory(), "coordinator").act_as("research_administrator")

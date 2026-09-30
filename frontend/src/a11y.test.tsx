@@ -491,6 +491,78 @@ describe("accessibility of the restyled screens", () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it("exact-version research review queue and separate evidence panels", async () => {
+    const supervisorRole = role("supervisor", "Supervisor", "a-supervisor");
+    const asSupervisor = () =>
+      json(
+        200,
+        me({
+          active_role: supervisorRole,
+          roles: [supervisorRole],
+          capabilities: ["workspace.supervision"],
+        }),
+      );
+    const review = {
+      id: "00000000-0000-0000-0000-000000000003",
+      status: "OPEN",
+      research_work: {
+        id: "00000000-0000-0000-0000-000000000004",
+        title: "Campus energy study",
+        research_type: "BSC_PROJECT",
+      },
+      workflow: {
+        instance_id: "00000000-0000-0000-0000-000000000005",
+        revision: 2,
+        stage: "SUPERVISOR_REVIEW",
+        responsible_role: "supervisor",
+      },
+      source_version: {
+        id: "00000000-0000-0000-0000-000000000001",
+        submission_id: "00000000-0000-0000-0000-000000000002",
+        version_number: 1,
+        filename: "draft-report.pdf",
+        media_type: "application/pdf",
+        size_bytes: 4096,
+        sha256: "a".repeat(64),
+        submitted_at: "2026-09-30T10:00:00Z",
+        file_url: "/api/v1/submission-versions/v1/file",
+      },
+      can_decide: true,
+      created_at: "2026-09-30T10:00:00Z",
+    };
+    mockApi({
+      "GET /api/v1/me": [asSupervisor, asSupervisor],
+      "GET /api/v1/submission-reviews": () => json(200, { items: [review] }),
+      [`GET /api/v1/submission-reviews/${review.id}`]: () =>
+        json(200, {
+          ...review,
+          evidence: {
+            compliance: {
+              status: "PENDING",
+              reason: null,
+              run_id: "00000000-0000-0000-0000-000000000006",
+              run_status: "QUEUED",
+              standard_version_id: null,
+              findings: [],
+            },
+            similarity: { status: "UNAVAILABLE", reason: "NOT_IMPLEMENTED" },
+            ai_risk: { status: "UNAVAILABLE", reason: "NOT_IMPLEMENTED" },
+          },
+          decisions: [],
+          allowed_outcomes: ["APPROVE", "REQUEST_CORRECTIONS", "ESCALATE"],
+        }),
+    });
+
+    renderAt("/research-reviews");
+    await screen.findByText("draft-report.pdf");
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt(`/research-reviews/${review.id}`);
+    await screen.findByRole("region", { name: "AI-risk signals" });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
   it("research work page: actions, errors, assignment wait and finished workflow", async () => {
     const corrections = {
       code: "REQUEST_FACULTY_CORRECTIONS",

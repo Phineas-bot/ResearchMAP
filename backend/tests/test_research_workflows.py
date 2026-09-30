@@ -17,6 +17,7 @@ from research_support import (
     department_of,
     grant,
     moved,
+    reviewed,
     science,
 )
 from sqlalchemy import Engine, select, text
@@ -570,9 +571,9 @@ def test_faculty_research_completes_and_is_archived_by_the_right_people(
         "REQUEST_FACULTY_CORRECTIONS",
     ]
     assert dean.move(work_id, "REQUEST_FACULTY_CORRECTIONS", 2).status_code == 422
-    moved(dean, work_id, "REQUEST_FACULTY_CORRECTIONS", 2, REASON)
+    reviewed(dean, database, work_id, "REQUEST_FACULTY_CORRECTIONS", 2, REASON)
     submitted(owner, database, submission_store, work_id, "SUBMIT_CORRECTIONS", 3)
-    completed = moved(dean, work_id, "APPROVE", 4)
+    completed = reviewed(dean, database, work_id, "APPROVE", 4)
     assert completed["work_status"] == "completed"
     assert owner.client.get(f"{API}/research-works/{work_id}").json()["status"] == "completed"
     assert body(archivist.workflow(work_id))["actions"][0]["code"] == "ARCHIVE"
@@ -616,7 +617,7 @@ def test_skipped_stages_are_marked_and_status_follows_the_workflow(
     moved(owner, work_id, "START_OUTPUT_SUBMISSION", 0)
     submitted(owner, database, submission_store, work_id, "SUBMIT_OUTPUT", 1)
 
-    completed = moved(dean, work_id, "APPROVE", 2)
+    completed = reviewed(dean, database, work_id, "APPROVE", 2)
 
     states = {stage["code"]: stage["state"] for stage in completed["stages"]}
     assert states["CORRECTIONS"] == "skipped"

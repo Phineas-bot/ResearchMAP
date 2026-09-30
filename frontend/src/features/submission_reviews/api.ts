@@ -1,0 +1,114 @@
+import { requestJson } from "../../api/client";
+
+export type ReviewOutcome = "APPROVE" | "REQUEST_CORRECTIONS" | "ESCALATE";
+export type ReviewStatus = "OPEN" | "ESCALATED" | "DECIDED";
+export type EvidenceStatus = "PENDING" | "AVAILABLE" | "UNAVAILABLE";
+
+export interface ReviewSummary {
+  id: string;
+  status: ReviewStatus;
+  research_work: { id: string; title: string; research_type: string };
+  workflow: {
+    instance_id: string;
+    revision: number;
+    stage: string;
+    responsible_role: string;
+  };
+  source_version: {
+    id: string;
+    submission_id: string;
+    version_number: number;
+    filename: string;
+    media_type: string;
+    size_bytes: number;
+    sha256: string;
+    submitted_at: string;
+    file_url: string;
+  };
+  can_decide: boolean;
+  created_at: string;
+}
+
+interface EvidencePanel {
+  status: EvidenceStatus;
+  reason: string | null;
+  run_id?: string | null;
+  run_status?: string | null;
+  standard_version_id?: string | null;
+  findings?: Array<{
+    ordinal: number;
+    rule_id: string;
+    title: string;
+    severity: string;
+    outcome: "PASS" | "FAIL" | "NOT_EVALUATED";
+    advisory_evidence: boolean;
+  }> | null;
+}
+
+export interface ReviewDecision {
+  id: string;
+  review_case_id: string;
+  sequence: number;
+  outcome: ReviewOutcome;
+  rationale: string;
+  actor_user_id: string;
+  actor_role: string;
+  source_version_id: string;
+  workflow_transition: string | null;
+  workflow_revision_before: number;
+  workflow_revision_after: number | null;
+  evidence_snapshot: Record<string, unknown>;
+  decided_at: string;
+}
+
+export interface ReviewDetail extends ReviewSummary {
+  evidence: {
+    compliance: EvidencePanel;
+    similarity: EvidencePanel;
+    ai_risk: EvidencePanel;
+  };
+  decisions: ReviewDecision[];
+  allowed_outcomes: ReviewOutcome[];
+}
+
+const API = "/api/v1";
+
+export const reviewKeys = {
+  all: ["submission-reviews"] as const,
+  detail: (id: string) => ["submission-reviews", id] as const,
+};
+
+export function getReviews(signal?: AbortSignal) {
+  return requestJson<{ items: ReviewSummary[] }>(`${API}/submission-reviews`, {
+    signal,
+  });
+}
+
+export function getReview(id: string, signal?: AbortSignal) {
+  return requestJson<ReviewDetail>(`${API}/submission-reviews/${id}`, {
+    signal,
+  });
+}
+
+export function recordReviewDecision(
+  token: string,
+  id: string,
+  idempotencyKey: string,
+  body: {
+    outcome: ReviewOutcome;
+    rationale: string;
+    workflow_revision: number;
+  },
+) {
+  return requestJson<ReviewDecision>(
+    `${API}/submission-reviews/${id}/decisions`,
+    {
+      method: "POST",
+      headers: {
+        "X-CSRF-Token": token,
+        "Idempotency-Key": idempotencyKey,
+      },
+      body,
+    },
+  );
+}
