@@ -81,9 +81,23 @@ class UnavailablePanelView(BaseModel):
     reason: str
 
 
+class SimilarityPanelView(BaseModel):
+    status: Literal["PENDING", "AVAILABLE", "UNAVAILABLE"]
+    reason: str | None = None
+    report_id: UUID | None = None
+    run_status: str | None = None
+    corpus_version_id: UUID | None = None
+    corpus_definition: str | None = None
+    corpus_digest: str | None = None
+    algorithm_version: str | None = None
+    configuration_digest: str | None = None
+    exclusions: dict[str, Any]
+    matches: list[dict[str, Any]]
+
+
 class EvidenceView(BaseModel):
     compliance: PanelView
-    similarity: UnavailablePanelView
+    similarity: SimilarityPanelView
     ai_risk: UnavailablePanelView
 
 
@@ -188,6 +202,7 @@ def _decision_view(item: ReviewDecision, version_id: UUID) -> DecisionView:
 def _detail(case: ReviewCase) -> CaseDetailView:
     summary = _summary(case)
     compliance = case.compliance
+    similarity = case.similarity
     return CaseDetailView(
         **summary.model_dump(),
         evidence=EvidenceView(
@@ -199,7 +214,19 @@ def _detail(case: ReviewCase) -> CaseDetailView:
                 standard_version_id=compliance.standard_version_id,
                 findings=list(compliance.findings),
             ),
-            similarity=UnavailablePanelView(status="UNAVAILABLE", reason="NOT_IMPLEMENTED"),
+            similarity=SimilarityPanelView(
+                status=similarity.status,
+                reason=similarity.reason,
+                report_id=similarity.report_id,
+                run_status=similarity.run_status,
+                corpus_version_id=similarity.corpus_version_id,
+                corpus_definition=similarity.corpus_definition,
+                corpus_digest=similarity.corpus_digest,
+                algorithm_version=similarity.algorithm_version,
+                configuration_digest=similarity.configuration_digest,
+                exclusions=similarity.exclusions,
+                matches=list(similarity.matches),
+            ),
             ai_risk=UnavailablePanelView(status="UNAVAILABLE", reason="NOT_IMPLEMENTED"),
         ),
         decisions=[

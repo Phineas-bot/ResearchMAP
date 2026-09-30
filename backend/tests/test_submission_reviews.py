@@ -93,10 +93,11 @@ def test_exact_version_case_is_visible_only_to_the_current_reviewer(
     assert detail["source_version"]["filename"] == "report.pdf"
     assert len(detail["source_version"]["sha256"]) == 64
     assert detail["evidence"]["compliance"]["status"] in {"PENDING", "UNAVAILABLE"}
-    assert detail["evidence"]["similarity"] == {
-        "status": "UNAVAILABLE",
-        "reason": "NOT_IMPLEMENTED",
-    }
+    similarity = detail["evidence"]["similarity"]
+    assert similarity["status"] == "UNAVAILABLE"
+    assert similarity["reason"] == "NO_REPORT"
+    assert similarity["run_status"] is None
+    assert similarity["matches"] == []
     assert detail["evidence"]["ai_risk"] == {
         "status": "UNAVAILABLE",
         "reason": "NOT_IMPLEMENTED",
@@ -141,6 +142,10 @@ def test_decision_is_idempotent_and_snapshots_separate_evidence(
     assert body(first)["id"] == body(replay)["id"]
     assert body(first)["source_version_id"] == version_id
     assert body(first)["evidence_snapshot"]["combined_score"] is None
+    similarity_snapshot = body(first)["evidence_snapshot"]["similarity"]
+    assert similarity_snapshot["status"] == "UNAVAILABLE"
+    assert similarity_snapshot["reason"] == "NO_REPORT"
+    assert "target_excerpt" not in str(similarity_snapshot)
     assert body(first)["workflow_transition"] == "RECOMMEND_FINAL_SUBMISSION"
     assert body(supervisor.workflow(work_id))["current_stage"]["code"] == "FINAL_SUBMISSION"
 

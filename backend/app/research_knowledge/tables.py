@@ -171,3 +171,26 @@ document_chunks = Table(
     ),
     Index("ix_document_chunks_version_active", "submission_version_id", "active_for_retrieval"),
 )
+
+# Rebuildable vectors for exact document chunks. Authorization is deliberately
+# absent here: callers must freeze an authorized corpus before comparing them.
+document_chunk_embeddings = Table(
+    "document_chunk_embeddings",
+    metadata,
+    Column("index_version_id", Uuid(), ForeignKey("knowledge_index_versions.id"), primary_key=True),
+    Column(
+        "chunk_id", Uuid(), ForeignKey("document_chunks.id", ondelete="CASCADE"), primary_key=True
+    ),
+    Column("submission_version_id", Uuid(), ForeignKey("submission_versions.id"), nullable=False),
+    Column(
+        "processing_run_id",
+        Uuid(),
+        ForeignKey("document_processing_runs.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("text_sha256", String(64), nullable=False),
+    Column("embedding", Vector(EMBEDDING_DIMENSIONS), nullable=False),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    CheckConstraint("length(text_sha256) = 64", name="text_sha256"),
+    Index("ix_document_chunk_embeddings_run", "processing_run_id"),
+)

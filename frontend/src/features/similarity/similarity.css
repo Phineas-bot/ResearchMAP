@@ -1,0 +1,56 @@
+.similarity-matches,
+.similarity-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.similarity-matches > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.similarity-match__head,
+.similarity-match__spans {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.similarity-match__head {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.similarity-match__spans > section {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.similarity-match__label {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.similarity-match__spans blockquote {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.similarity-provenance .mono {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .similarity-match__spans {
+    flex-direction: column;
+  }
+}

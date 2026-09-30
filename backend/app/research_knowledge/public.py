@@ -1,5 +1,6 @@
-"""Public projection boundary for exact-version document chunks."""
+"""Public projection and comparison boundary for exact-version document chunks."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -8,7 +9,12 @@ from uuid import UUID, uuid4
 from sqlalchemy import Connection, select
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 
-from app.research_knowledge.tables import document_chunks
+from app.intelligence.embeddings import Embedder
+from app.research_knowledge.tables import (
+    document_chunk_embeddings,
+    document_chunks,
+    knowledge_index_versions,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +26,35 @@ class DocumentChunk:
     page_number: int | None
     start_offset: int
     end_offset: int
+
+
+@dataclass(frozen=True, slots=True)
+class StoredDocumentChunk(DocumentChunk):
+    id: UUID
+    processing_run_id: UUID
+    submission_version_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class ChunkSimilarity:
+    target: StoredDocumentChunk
+    source: StoredDocumentChunk
+    score: float
+
+
+@dataclass(frozen=True, slots=True)
+class ChunkComparison:
+    index_version_id: UUID
+    matches: tuple[ChunkSimilarity, ...]
+    approved_template_exclusions: int
+
+
+def exclude_approved_template_chunks(
+    chunks: Sequence[StoredDocumentChunk], approved_hashes: frozenset[str]
+) -> tuple[list[StoredDocumentChunk], int]:
+    """Apply the versioned template allowlist without interpreting document text."""
+    kept = [item for item in chunks if item.text_sha256 not in approved_hashes]
+    return kept, len(chunks) - len(kept)
 
 
 def project_document_chunks(
@@ -80,4 +115,139 @@ def chunks_for_run(connection: Connection, run_id: UUID) -> list[DocumentChunk]:
     ]
 
 
-__all__ = ["DocumentChunk", "chunks_for_run", "project_document_chunks"]
+def stored_chunks_for_runs(
+    connection: Connection, run_ids: Sequence[UUID]
+) -> list[StoredDocumentChunk]:
+    if not run_ids:
+        return []
+    rows = connection.execute(
+        select(document_chunks)
+        .where(
+            document_chunks.c.processing_run_id.in_(list(run_ids)),
+            document_chunks.c.active_for_retrieval.is_(True),
+        )
+        .order_by(document_chunks.c.processing_run_id, document_chunks.c.ordinal)
+    ).mappings()
+    return [
+        StoredDocumentChunk(
+            id=row["id"],
+            processing_run_id=row["processing_run_id"],
+            submission_version_id=row["submission_version_id"],
+            ordinal=row["ordinal"],
+            text=row["text"],
+            text_sha256=row["text_sha256"],
+            source_kind=row["source_kind"],
+            page_number=row["page_number"],
+            start_offset=row["start_offset"],
+            end_offset=row["end_offset"],
+        )
+        for row in rows
+    ]
+
+
+def _chunk_index(connection: Connection, embedder: Embedder, *, now: datetime) -> UUID:
+    spec = embedder.spec
+    identity = {
+        "model_name": spec.name,
+        "model_revision": spec.revision,
+        "weights_sha256": spec.weights_sha256,
+        "dimensions": spec.dimensions,
+        "preprocessing_version": "submission-chunk-v1",
+    }
+    connection.execute(
+        postgres_insert(knowledge_index_versions)
+        .values(id=uuid4(), created_at=now, **identity)
+        .on_conflict_do_nothing(constraint="uq_knowledge_index_versions_identity")
+    )
+    return connection.execute(
+        select(knowledge_index_versions.c.id).where(
+            *(knowledge_index_versions.c[name] == value for name, value in identity.items())
+        )
+    ).scalar_one()
+
+
+def compare_document_chunks(
+    connection: Connection,
+    embedder: Embedder,
+    *,
+    target_run_id: UUID,
+    corpus_run_ids: Sequence[UUID],
+    approved_template_hashes: frozenset[str],
+    limit: int,
+    now: datetime,
+) -> ChunkComparison:
+    """Compare only a caller-frozen corpus; this function grants no visibility."""
+    index_id = _chunk_index(connection, embedder, now=now)
+    target = stored_chunks_for_runs(connection, [target_run_id])
+    sources = stored_chunks_for_runs(connection, corpus_run_ids)
+    target, target_exclusions = exclude_approved_template_chunks(target, approved_template_hashes)
+    sources, source_exclusions = exclude_approved_template_chunks(sources, approved_template_hashes)
+    template_exclusions = target_exclusions + source_exclusions
+    all_chunks = {item.id: item for item in (*target, *sources)}
+    stored = {
+        row["chunk_id"]: list(row["embedding"])
+        for row in connection.execute(
+            select(
+                document_chunk_embeddings.c.chunk_id,
+                document_chunk_embeddings.c.embedding,
+            ).where(
+                document_chunk_embeddings.c.index_version_id == index_id,
+                document_chunk_embeddings.c.chunk_id.in_(list(all_chunks)),
+            )
+        ).mappings()
+    }
+    missing = [item for item in all_chunks.values() if item.id not in stored]
+    vectors = embedder.embed([item.text for item in missing])
+    for item, vector in zip(missing, vectors, strict=True):
+        connection.execute(
+            postgres_insert(document_chunk_embeddings)
+            .values(
+                index_version_id=index_id,
+                chunk_id=item.id,
+                submission_version_id=item.submission_version_id,
+                processing_run_id=item.processing_run_id,
+                text_sha256=item.text_sha256,
+                embedding=vector,
+                created_at=now,
+            )
+            .on_conflict_do_nothing(index_elements=["index_version_id", "chunk_id"])
+        )
+        stored[item.id] = vector
+    compared = [
+        ChunkSimilarity(
+            target=target_chunk,
+            source=source_chunk,
+            score=float(
+                sum(
+                    left * right
+                    for left, right in zip(
+                        stored[target_chunk.id], stored[source_chunk.id], strict=True
+                    )
+                )
+            ),
+        )
+        for target_chunk in target
+        for source_chunk in sources
+    ]
+    compared.sort(
+        key=lambda item: (
+            -item.score,
+            str(item.source.submission_version_id),
+            item.source.ordinal,
+            item.target.ordinal,
+        )
+    )
+    return ChunkComparison(index_id, tuple(compared[:limit]), template_exclusions)
+
+
+__all__ = [
+    "ChunkComparison",
+    "ChunkSimilarity",
+    "DocumentChunk",
+    "StoredDocumentChunk",
+    "chunks_for_run",
+    "compare_document_chunks",
+    "exclude_approved_template_chunks",
+    "project_document_chunks",
+    "stored_chunks_for_runs",
+]

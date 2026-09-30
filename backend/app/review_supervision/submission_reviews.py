@@ -18,7 +18,12 @@ from app.documents_submissions.public import (
 )
 from app.governance_audit.public import record_audit
 from app.identity.public import Principal
-from app.quality_integrity.public import ComplianceEvidence, compliance_evidence
+from app.quality_integrity.public import (
+    ComplianceEvidence,
+    SimilarityEvidence,
+    compliance_evidence,
+    similarity_evidence,
+)
 from app.research_lifecycle.events import WORKFLOW_TRANSITIONED
 from app.research_lifecycle.public import (
     ReviewContext,
@@ -98,6 +103,7 @@ class ReviewCase:
     status: CaseStatus
     decisions: tuple[ReviewDecision, ...]
     compliance: ComplianceEvidence
+    similarity: SimilarityEvidence
     can_decide: bool
 
 
@@ -187,6 +193,9 @@ def _read_case(
         status=status,
         decisions=decisions,
         compliance=compliance_evidence(connection, source.submission_version_id),
+        similarity=similarity_evidence(
+            connection, principal, source.submission_version_id, now=now
+        ),
         can_decide=can_decide and status != "DECIDED",
     )
 
@@ -274,6 +283,7 @@ def create_case_from_event(connection: Connection, event: OutboxEvent) -> None:
 
 def _snapshot(case: ReviewCase) -> dict[str, Any]:
     compliance = case.compliance
+    similarity = case.similarity
     return {
         "source_version": {
             "id": str(case.source.submission_version_id),
@@ -290,7 +300,34 @@ def _snapshot(case: ReviewCase) -> dict[str, Any]:
             else str(compliance.standard_version_id),
             "findings": list(compliance.findings),
         },
-        "similarity": {"status": "UNAVAILABLE", "reason": "NOT_IMPLEMENTED"},
+        "similarity": {
+            "status": similarity.status,
+            "reason": similarity.reason,
+            "report_id": None if similarity.report_id is None else str(similarity.report_id),
+            "run_status": similarity.run_status,
+            "corpus_version_id": None
+            if similarity.corpus_version_id is None
+            else str(similarity.corpus_version_id),
+            "corpus_definition": similarity.corpus_definition,
+            "corpus_digest": similarity.corpus_digest,
+            "algorithm_version": similarity.algorithm_version,
+            "configuration_digest": similarity.configuration_digest,
+            "exclusions": similarity.exclusions,
+            # Decision provenance contains immutable identifiers and coordinates,
+            # never extracted document content.
+            "matches": [
+                {
+                    "ordinal": item["ordinal"],
+                    "score": item["score"],
+                    "target_chunk_id": item["target_chunk_id"],
+                    "source_chunk_id": item["source_chunk_id"],
+                    "source_submission_version_id": item["source_submission_version_id"],
+                    "target_coordinates": item["target_coordinates"],
+                    "source_coordinates": item["source_coordinates"],
+                }
+                for item in similarity.matches
+            ],
+        },
         "ai_risk": {"status": "UNAVAILABLE", "reason": "NOT_IMPLEMENTED"},
         "combined_score": None,
     }
