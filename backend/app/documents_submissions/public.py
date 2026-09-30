@@ -17,10 +17,12 @@ from app.documents_submissions.tables import (
     document_processing_runs,
     extracted_references,
     extracted_sections,
+    metadata_candidates,
     submission_bindings,
     submission_requirements,
     submission_versions,
     submissions,
+    validated_submission_metadata,
 )
 from app.documents_submissions.versions import (
     Binding,
@@ -90,6 +92,23 @@ class SimilaritySource:
 class SimilarityCorpus:
     members: tuple[SimilaritySource, ...]
     same_document_exclusions: int
+
+
+@dataclass(frozen=True, slots=True)
+class SearchSource:
+    """Exact submitted source plus authoritative current validated metadata."""
+
+    submission_version_id: UUID
+    submission_id: UUID
+    research_work_id: UUID
+    processing_run_id: UUID
+    source_sha256: str
+    text_sha256: str
+    submitted_at: datetime
+    title: str
+    abstract: str
+    keywords: tuple[str, ...]
+    metadata_provenance: dict[str, dict[str, str | int]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -374,6 +393,81 @@ def similarity_corpus(connection: Connection, target: SimilaritySource) -> Simil
     return select_similarity_members(target, candidates)
 
 
+def search_source(connection: Connection, version_id: UUID) -> SearchSource | None:
+    """Build the safe input for one exact submitted search projection."""
+    exact = similarity_source(connection, version_id)
+    if exact is None:
+        return None
+    scope = work_scope(connection, exact.research_work_id)
+    if scope is None:
+        return None
+    rows = connection.execute(
+        select(
+            validated_submission_metadata,
+            metadata_candidates.c.submission_version_id.label("metadata_source_version_id"),
+        )
+        .join(
+            metadata_candidates,
+            metadata_candidates.c.id == validated_submission_metadata.c.source_candidate_id,
+        )
+        .where(validated_submission_metadata.c.submission_id == exact.submission_id)
+        .order_by(
+            validated_submission_metadata.c.field,
+            validated_submission_metadata.c.revision.desc(),
+        )
+    ).mappings()
+    current: dict[str, str | list[object]] = {}
+    provenance: dict[str, dict[str, str | int]] = {}
+    for row in rows:
+        field = str(row["field"])
+        if field in current:
+            continue
+        current[field] = (
+            list(row["normalized_keywords"]) if field == "KEYWORDS" else str(row["value"])
+        )
+        provenance[field] = {
+            "revision": int(row["revision"]),
+            "validated_record_id": str(row["id"]),
+            "source_submission_version_id": str(row["metadata_source_version_id"]),
+            "validated_at": row["validated_at"].isoformat(),
+        }
+    keyword_value = current.get("KEYWORDS", [])
+    return SearchSource(
+        submission_version_id=exact.submission_version_id,
+        submission_id=exact.submission_id,
+        research_work_id=exact.research_work_id,
+        processing_run_id=exact.processing_run_id,
+        source_sha256=exact.source_sha256,
+        text_sha256=exact.text_sha256,
+        submitted_at=exact.submitted_at,
+        title=str(current.get("TITLE", scope.title)),
+        abstract=str(current.get("ABSTRACT", "")),
+        keywords=(
+            tuple(str(item) for item in keyword_value) if isinstance(keyword_value, list) else ()
+        ),
+        metadata_provenance=provenance,
+    )
+
+
+def search_sources_for_submission(
+    connection: Connection, submission_id: UUID
+) -> tuple[SearchSource, ...]:
+    version_ids = connection.execute(
+        select(submission_bindings.c.submission_version_id)
+        .join(
+            submission_versions,
+            submission_versions.c.id == submission_bindings.c.submission_version_id,
+        )
+        .where(submission_versions.c.submission_id == submission_id)
+        .order_by(submission_bindings.c.bound_at.desc())
+    ).scalars()
+    return tuple(
+        source
+        for version_id in version_ids
+        if (source := search_source(connection, version_id)) is not None
+    )
+
+
 def select_similarity_members(
     target: SimilaritySource, candidates: list[SimilaritySource]
 ) -> SimilarityCorpus:
@@ -409,6 +503,7 @@ __all__ = [
     "ComplianceSource",
     "SimilarityCorpus",
     "SimilaritySource",
+    "SearchSource",
     "RepositoryOutputTarget",
     "ReviewSource",
     "SubmissionRuleError",
@@ -422,6 +517,8 @@ __all__ = [
     "similarity_corpus",
     "similarity_source",
     "select_similarity_members",
+    "search_source",
+    "search_sources_for_submission",
     "visible_compliance_source",
     "visible_review_source",
 ]

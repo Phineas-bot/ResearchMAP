@@ -22,6 +22,7 @@ import { ReviewProposalPage } from "../features/reviews/ReviewProposalPage";
 import { ReviewQueuePage } from "../features/reviews/ReviewQueuePage";
 import { ResearchReviewPage } from "../features/submission_reviews/ResearchReviewPage";
 import { ResearchReviewQueuePage } from "../features/submission_reviews/ResearchReviewQueuePage";
+import { DiscoverPage } from "../features/search/DiscoverPage";
 import { Brand } from "../ui/Brand";
 import { PageHeader } from "../ui/PageHeader";
 import { EmptyState, ProblemNotice } from "../ui/States";
@@ -85,6 +86,7 @@ function AuthenticatedApp({ me }: { me: Me }) {
         />
         <Route path="research" element={<ResearchPortfolioPage me={me} />} />
         <Route path="standards" element={<StandardsPage me={me} />} />
+        <Route path="discover" element={<DiscoverPage />} />
         <Route
           path="research-works/:researchWorkId"
           element={<ResearchWorkPage me={me} />}
@@ -99,6 +101,7 @@ function AuthenticatedApp({ me }: { me: Me }) {
               "/research-reviews",
               "/research",
               "/standards",
+              "/discover",
             ].includes(item.to),
         ).map((item) => (
           <Route

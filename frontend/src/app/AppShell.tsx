@@ -16,6 +16,7 @@ import { RoleSwitcher } from "../features/identity/RoleSwitcher";
 import { Brand } from "../ui/Brand";
 import { Icon } from "../ui/Icon";
 import { ProblemNotice } from "../ui/States";
+import { GlobalSearch } from "../features/search/DiscoverPage";
 
 function AccountMenu({
   me,
@@ -147,6 +148,7 @@ export function AppShell({ me }: { me: Me }) {
             />
             <Brand home="/" />
           </div>
+          <GlobalSearch />
           <div className="shell-header__tools">
             <RoleSwitcher
               me={me}

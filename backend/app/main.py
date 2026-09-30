@@ -13,11 +13,13 @@ from app.documents_submissions.submission_routes import router as submission_ver
 from app.identity.admin_routes import router as identity_admin_router
 from app.identity.routes import router as identity_router
 from app.integrations.public import GitHubRepositoryProvider, RepositoryProvider
+from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
 from app.intelligence.model import BASELINE_MODEL, ModelSpec
 from app.organization.routes import router as organization_router
 from app.quality_integrity.routes import router as quality_integrity_router
 from app.quality_integrity.similarity_routes import router as similarity_router
 from app.research_knowledge.routes import router as research_knowledge_router
+from app.research_knowledge.search_routes import router as research_search_router
 from app.research_lifecycle.routes import router as research_lifecycle_router
 from app.research_lifecycle.team_routes import router as research_teams_router
 from app.research_lifecycle.work_routes import router as research_works_router
@@ -42,6 +44,7 @@ def create_app(
     submission_settings: SubmissionSettings | None = None,
     submission_store: SubmissionFileStore | None = None,
     processing_settings: ProcessingSettings | None = None,
+    search_embedders: EmbedderProvider | None = None,
 ) -> FastAPI:
     runtime = settings or RuntimeSettings.from_environment()
     app = FastAPI(
@@ -76,12 +79,16 @@ def create_app(
         Path(runtime.document_storage_path)
     )
     app.state.processing_settings = processing_settings or ProcessingSettings.from_environment()
+    app.state.search_embedders = search_embedders or EmbedderProvider(
+        lambda: SentenceTransformerEmbedder(Path(runtime.overlap_model_dir))
+    )
     app.include_router(system_router, prefix="/api/v1/system", tags=["system"])
     app.include_router(identity_router, prefix="/api/v1", tags=["identity"])
     app.include_router(identity_admin_router, prefix="/api/v1", tags=["identity administration"])
     app.include_router(organization_router, prefix="/api/v1", tags=["organization"])
     app.include_router(research_lifecycle_router, prefix="/api/v1", tags=["proposals"])
     app.include_router(research_knowledge_router, prefix="/api/v1", tags=["related work"])
+    app.include_router(research_search_router, prefix="/api/v1", tags=["research search"])
     app.include_router(review_supervision_router, prefix="/api/v1", tags=["decisions"])
     app.include_router(submission_reviews_router, prefix="/api/v1", tags=["submission reviews"])
     app.include_router(research_works_router, prefix="/api/v1", tags=["research works"])

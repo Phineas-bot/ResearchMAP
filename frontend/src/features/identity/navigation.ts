@@ -7,14 +7,24 @@
 export interface NavigationItem {
   to: string;
   label: string;
-  capability: string | null;
+  capability: string | readonly string[] | null;
 }
+
+const SEARCH_CAPABILITIES = [
+  "workspace.research",
+  "workspace.supervision",
+  "workspace.review",
+  "workspace.department",
+  "workspace.faculty",
+  "workspace.research_administration",
+] as const;
 
 export const NAVIGATION: readonly NavigationItem[] = [
   { to: "/", label: "Dashboard", capability: null },
   { to: "/proposals", label: "Proposals", capability: "workspace.research" },
   // Every role with research works opens the same portfolio, filtered by the server.
   { to: "/research", label: "Research", capability: "workspace.research" },
+  { to: "/discover", label: "Discover", capability: SEARCH_CAPABILITIES },
   {
     to: "/research-reviews",
     label: "Supervision",
@@ -68,7 +78,12 @@ export function navigationFor(
 ): NavigationItem[] {
   return NAVIGATION.filter(
     (item) =>
-      item.capability === null || capabilities.includes(item.capability),
+      item.capability === null ||
+      (typeof item.capability === "string"
+        ? capabilities.includes(item.capability)
+        : item.capability.some((capability) =>
+            capabilities.includes(capability),
+          )),
   );
 }
 

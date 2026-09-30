@@ -1,0 +1,135 @@
+.global-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: min(24rem, 32vw);
+  color: var(--color-text-muted);
+}
+
+.global-search .input {
+  min-width: 0;
+}
+
+.discover-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.discover-search .field {
+  min-width: 0;
+}
+
+.discover-visibility {
+  margin-top: calc(-1 * var(--space-3));
+}
+
+.discover-layout {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.discover-filters,
+.discover-results,
+.discover-results__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.discover-facets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.discover-facets legend {
+  padding-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.discover-facets label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  font-size: var(--text-sm);
+}
+
+.discover-results__head,
+.discover-result__head,
+.discover-result__evidence {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.discover-results__head h2 {
+  font-size: var(--text-lg);
+}
+
+.discover-results__list {
+  list-style: none;
+}
+
+.discover-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.discover-result__head {
+  align-items: flex-start;
+}
+
+.discover-result__head a {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+.discover-result__head a:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.discover-result__evidence {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .global-search {
+    display: none;
+  }
+
+  .discover-search,
+  .discover-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .discover-search .button {
+    width: 100%;
+  }
+
+  .discover-filters {
+    order: 2;
+  }
+
+  .discover-result__head,
+  .discover-results__head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
