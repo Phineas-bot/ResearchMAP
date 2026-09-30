@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -28,7 +34,7 @@ describe("sign-in form", () => {
 
     const summary = await screen.findByRole("alert");
     expect(summary).toHaveTextContent("Fix 2 problems before signing in");
-    expect(summary).toHaveFocus();
+    await waitFor(() => expect(summary).toHaveFocus());
     expect(screen.getByLabelText("Email")).toHaveAccessibleDescription(
       "Enter your email address.",
     );
@@ -75,7 +81,7 @@ describe("forced password change", () => {
       await screen.findByText("Use at least 12 characters."),
     ).toBeInTheDocument();
     expect(screen.getByText("The passwords do not match.")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
     expect(
       calls.some((call) => call.key === "POST /api/v1/auth/password"),
     ).toBe(false);
@@ -229,7 +235,7 @@ describe("user administration", () => {
     expect(summary).toHaveTextContent(
       "Fix 3 problems before creating the user",
     );
-    expect(summary).toHaveFocus();
+    await waitFor(() => expect(summary).toHaveFocus());
     expect(within(form).getByLabelText("Email")).toHaveAccessibleDescription(
       "Enter an email address like name@example.edu.",
     );
