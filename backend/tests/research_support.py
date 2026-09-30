@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from app.organization.public import find_faculty_id
+from app.system.work import relay_outbox
+from app.worker import worker_outbox_handlers
 
 
 class Actor:
@@ -58,6 +60,48 @@ def moved(actor: Actor, work_id: str, action: str, revision: int, comment: str |
     response = actor.move(work_id, action, revision, comment)
     assert response.status_code == 201, response.text
     return body(response)
+
+
+def reviewed(
+    actor: Actor,
+    database: Engine,
+    work_id: str,
+    action: str,
+    revision: int,
+    comment: str | None = None,
+):
+    """Drive an academic review through its exact-version decision endpoint."""
+    outcomes = {
+        "RECOMMEND_FINAL_SUBMISSION": "APPROVE",
+        "RECOMMEND_APPROVAL": "APPROVE",
+        "GIVE_FINAL_APPROVAL": "APPROVE",
+        "APPROVE": "APPROVE",
+        "REQUEST_SUPERVISOR_CORRECTIONS": "REQUEST_CORRECTIONS",
+        "REQUEST_EXAMINER_CORRECTIONS": "REQUEST_CORRECTIONS",
+        "REQUEST_FINAL_CORRECTIONS": "REQUEST_CORRECTIONS",
+        "REQUEST_FACULTY_CORRECTIONS": "REQUEST_CORRECTIONS",
+    }
+    relay_outbox(database, worker_outbox_handlers(), batch_size=200)
+    queue = actor.client.get(f"{API}/submission-reviews")
+    assert queue.status_code == 200, queue.text
+    review = next(
+        item
+        for item in body(queue)["items"]
+        if item["research_work"]["id"] == work_id
+        and item["workflow"]["revision"] == revision
+        and item["can_decide"]
+    )
+    response = actor.client.post(
+        f"{API}/submission-reviews/{review['id']}/decisions",
+        json={
+            "outcome": outcomes[action],
+            "rationale": comment or "The exact submitted evidence supports this decision.",
+            "workflow_revision": revision,
+        },
+        headers=csrf(actor.me) | {"Idempotency-Key": uuid4().hex},
+    )
+    assert response.status_code == 201, response.text
+    return body(actor.workflow(work_id))
 
 
 def grant(

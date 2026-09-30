@@ -12,7 +12,7 @@ from alembic.config import Config
 from api_support import API, body, csrf, error_without_request_id
 from conftest import BACKEND_ROOT, AppFactory
 from fastapi.testclient import TestClient
-from research_support import Actor, approved_work, grant, moved, person, science
+from research_support import Actor, approved_work, grant, moved, person, reviewed, science
 from sqlalchemy import Engine, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from submission_support import submitted
@@ -186,7 +186,7 @@ def test_an_assigned_supervisor_sees_the_work_and_performs_its_stage(
         "RECOMMEND_FINAL_SUBMISSION",
     ]
     assert body(Actor(app_factory(), "researcher").workflow(work_id))["actions"] == []
-    result = moved(supervisor, work_id, "RECOMMEND_FINAL_SUBMISSION", 2)
+    result = reviewed(supervisor, database, work_id, "RECOMMEND_FINAL_SUBMISSION", 2)
     assert result["current_stage"]["code"] == "FINAL_SUBMISSION"
     assert result["history"][0]["actor_role"] == "supervisor"
 
@@ -694,7 +694,7 @@ def test_counts_reconcile_with_lists_and_respect_boundaries(
     dean = Actor(app_factory(), "mathematician").act_as("faculty_administrator")
     moved(owner, faculty_work, "START_OUTPUT_SUBMISSION", 0)
     submitted(owner, database, submission_store, faculty_work, "SUBMIT_OUTPUT", 1)
-    moved(dean, faculty_work, "APPROVE", 2)
+    reviewed(dean, database, faculty_work, "APPROVE", 2)
 
     expected: dict[str, tuple[Actor, dict[str, set[str]]]] = {
         "researcher": (

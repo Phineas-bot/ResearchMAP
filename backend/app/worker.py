@@ -25,6 +25,7 @@ from app.integrations.sandboxed_documents import SandboxedDocumentParser
 from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
 from app.quality_integrity.jobs import compliance_job_handlers, compliance_outbox_handlers
 from app.research_knowledge.jobs import knowledge_job_handlers, knowledge_outbox_handlers
+from app.review_supervision.submission_reviews import submission_review_outbox_handlers
 from app.system.database import create_database_engine
 from app.system.diagnostics import job_handlers, outbox_handlers
 from app.system.observability import configure_json_logging
@@ -59,6 +60,7 @@ def worker_outbox_handlers(
         submission_outbox_handlers(),
         processing_outbox_handlers(processing_settings),
         compliance_outbox_handlers(),
+        submission_review_outbox_handlers(),
     )
 
 

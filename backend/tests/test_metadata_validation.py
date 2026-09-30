@@ -11,7 +11,7 @@ from alembic import command
 from alembic.config import Config
 from api_support import API, body, csrf, error_without_request_id
 from conftest import BACKEND_ROOT, AppFactory
-from research_support import Actor, approved_work, grant, moved, person, science
+from research_support import Actor, approved_work, grant, moved, person, reviewed, science
 from sqlalchemy import Engine, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from submission_support import open_submission, pdf_bytes, scan, submit, uploaded
@@ -539,7 +539,7 @@ def test_research_administrators_validate_completed_work_they_can_see(
     assert archivist.client.get(f"{API}/research-works/{work_id}/metadata").status_code == 404
 
     dean = Actor(app_factory(), "mathematician").act_as("faculty_administrator")
-    moved(dean, work_id, "APPROVE", 2)
+    reviewed(dean, database, work_id, "APPROVE", 2)
 
     assert decide(archivist, title, "ACCEPT").status_code == 201
 
@@ -555,7 +555,14 @@ def test_supersession_follows_submission_and_keeps_decisions(
     assign_supervisor(app_factory, work_id, supervisor)
     first = candidates(owner, work_id)
     assert decide(owner, first[(1, "TITLE")]["id"], "ACCEPT").status_code == 201
-    moved(Actor(app_factory(), "sam"), work_id, "REQUEST_SUPERVISOR_CORRECTIONS", 2, REASON)
+    reviewed(
+        Actor(app_factory(), "sam"),
+        database,
+        work_id,
+        "REQUEST_SUPERVISOR_CORRECTIONS",
+        2,
+        REASON,
+    )
     newer = pdf_text(REPORT.replace("Campus buildings", "Teaching buildings"))
     second_id = processed_version(owner, database, submission_store, draft, newer)
 

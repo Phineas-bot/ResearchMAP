@@ -27,6 +27,7 @@ from app.documents_submissions.versions import (
     SubmissionRuleError,
     bind_version,
     binding_at,
+    get_version,
     submission_access,
     visible_version,
 )
@@ -69,6 +70,110 @@ class ComplianceSource:
     page_count: int | None
     sections: tuple[AdvisorySpan, ...]
     references: tuple[AdvisorySpan, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewSource:
+    """Immutable file identity and binding provenance for an academic review."""
+
+    submission_binding_id: UUID
+    submission_version_id: UUID
+    submission_id: UUID
+    research_work_id: UUID
+    workflow_revision: int
+    action: str
+    bound_at: datetime
+    version_number: int
+    filename: str
+    media_type: str
+    size_bytes: int
+    sha256: str
+
+
+def review_source_at_revision(
+    connection: Connection, research_work_id: UUID, workflow_revision: int
+) -> ReviewSource | None:
+    """The exact submitted file bound at this workflow revision, without authorization."""
+    row = (
+        connection.execute(
+            select(submission_bindings).where(
+                submission_bindings.c.research_work_id == research_work_id,
+                submission_bindings.c.workflow_revision == workflow_revision,
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if row is None:
+        return None
+    version = get_version(connection, row["submission_version_id"])
+    if version is None:
+        return None
+    return ReviewSource(
+        submission_binding_id=row["id"],
+        submission_version_id=version.id,
+        submission_id=version.submission_id,
+        research_work_id=version.research_work_id,
+        workflow_revision=row["workflow_revision"],
+        action=row["action"],
+        bound_at=row["bound_at"],
+        version_number=version.version_number,
+        filename=version.original_filename,
+        media_type=version.media_type,
+        size_bytes=version.size_bytes,
+        sha256=version.sha256,
+    )
+
+
+def review_source_for_review_revision(
+    connection: Connection, research_work_id: UUID, workflow_revision: int
+) -> ReviewSource | None:
+    """Latest exact version binding available when a review stage was entered."""
+    binding_revision = connection.execute(
+        select(submission_bindings.c.workflow_revision)
+        .where(
+            submission_bindings.c.research_work_id == research_work_id,
+            submission_bindings.c.workflow_revision <= workflow_revision,
+        )
+        .order_by(submission_bindings.c.workflow_revision.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    return (
+        None
+        if binding_revision is None
+        else review_source_at_revision(connection, research_work_id, binding_revision)
+    )
+
+
+def visible_review_source(
+    connection: Connection, principal: Principal, binding_id: UUID, *, now: datetime
+) -> tuple[ReviewSource, WorkAccess] | None:
+    """Exact binding identity only when its submitted version remains visible."""
+    row = (
+        connection.execute(
+            select(submission_bindings).where(submission_bindings.c.id == binding_id)
+        )
+        .mappings()
+        .first()
+    )
+    if row is None:
+        return None
+    try:
+        version, access = visible_version(
+            connection, principal, row["submission_version_id"], now=now
+        )
+    except SubmissionRuleError:
+        return None
+    source = review_source_at_revision(
+        connection, row["research_work_id"], row["workflow_revision"]
+    )
+    return (
+        None
+        if source is None
+        or source.submission_binding_id != binding_id
+        or source.submission_version_id != version.id
+        else (source, access)
+    )
 
 
 def repository_output_target(
@@ -217,12 +322,15 @@ __all__ = [
     "Binding",
     "ComplianceSource",
     "RepositoryOutputTarget",
+    "ReviewSource",
     "SubmissionRuleError",
     "bind_version",
     "binding_at",
     "compliance_source",
     "repository_output_target",
+    "review_source_at_revision",
     "submission_access",
     "submission_version_access",
     "visible_compliance_source",
+    "visible_review_source",
 ]

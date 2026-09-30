@@ -214,7 +214,7 @@ def _correlation_id() -> UUID:
     return UUID(current) if current is not None else uuid4()
 
 
-def perform_transition(
+def _perform_transition(
     connection: Connection,
     principal: Principal,
     research_work_id: UUID,
@@ -225,6 +225,8 @@ def perform_transition(
     idempotency_key: str,
     now: datetime,
     evidence: SubmissionEvidence | None = None,
+    review_case_id: UUID | None = None,
+    escalated_review: bool = False,
 ) -> tuple[Workflow, bool]:
     """Apply one authorized transition, or return the one this key already recorded.
 
@@ -264,7 +266,11 @@ def perform_transition(
             },
         )
     source = template.stage(transition.from_stage_id)
-    refused = refusal(principal, workflow.audience, work, workflow.team, source)
+    refused = (
+        None
+        if escalated_review
+        else refusal(principal, workflow.audience, work, workflow.team, source)
+    )
     if refused is not None:
         raise refused
     if evidence is not None and not transition.requires_submission:
@@ -300,6 +306,16 @@ def perform_transition(
             "workflow_transition_not_allowed",
             "This action is not available at the current stage.",
             details={"current_revision": instance.revision, "current_stage": current.code},
+        )
+    if (
+        source.responsible in {"supervisor", "examiner", "faculty_administrator"}
+        and review_case_id is None
+    ):
+        raise WorkflowRuleError(
+            "conflict",
+            "review_decision_required",
+            "Record this action from the exact-version evidence review.",
+            details={"current_revision": instance.revision, "current_stage": source.code},
         )
     if transition.requires_submission and evidence is None:
         raise WorkflowRuleError(
@@ -366,6 +382,8 @@ def perform_transition(
             "policy_version": template.policy_version,
             "comment_recorded": comment is not None,
         }
+        | ({} if review_case_id is None else {"review_case_id": str(review_case_id)})
+        | ({} if not escalated_review else {"escalation_resolution": True})
         | ({} if bound is None else {"submission_version_id": str(bound)}),
     )
     append_outbox_event(
@@ -388,3 +406,127 @@ def perform_transition(
         now=now,
     )
     return read_workflow(connection, principal, research_work_id, now=now), True
+
+
+def perform_transition(
+    connection: Connection,
+    principal: Principal,
+    research_work_id: UUID,
+    *,
+    action: str,
+    workflow_revision: int,
+    comment: str | None,
+    idempotency_key: str,
+    now: datetime,
+    evidence: SubmissionEvidence | None = None,
+) -> tuple[Workflow, bool]:
+    """Apply a transition using the workflow's ordinary stage authority."""
+    return _perform_transition(
+        connection,
+        principal,
+        research_work_id,
+        action=action,
+        workflow_revision=workflow_revision,
+        comment=comment,
+        idempotency_key=idempotency_key,
+        now=now,
+        evidence=evidence,
+    )
+
+
+def perform_submission_review_transition(
+    connection: Connection,
+    principal: Principal,
+    review_case_id: UUID,
+    research_work_id: UUID,
+    *,
+    action: str,
+    workflow_revision: int,
+    comment: str,
+    idempotency_key: str,
+    now: datetime,
+) -> tuple[Workflow, bool]:
+    """Apply an ordinary reviewer decision proven against one exact open case."""
+    workflow = read_workflow(connection, principal, research_work_id, now=now, lock=True)
+    current = workflow.current_stage
+    from app.review_supervision.public import review_case_state
+
+    if (
+        workflow.instance.revision != workflow_revision
+        or review_case_state(
+            connection,
+            review_case_id,
+            research_work_id,
+            workflow_revision,
+            current.code,
+        )
+        != "OPEN"
+    ):
+        raise WorkflowRuleError(
+            "conflict",
+            "review_case_changed",
+            "This review is no longer open at the current workflow stage.",
+        )
+    return _perform_transition(
+        connection,
+        principal,
+        research_work_id,
+        action=action,
+        workflow_revision=workflow_revision,
+        comment=comment,
+        idempotency_key=idempotency_key,
+        now=now,
+        review_case_id=review_case_id,
+    )
+
+
+def resolve_escalated_review_transition(
+    connection: Connection,
+    principal: Principal,
+    review_case_id: UUID,
+    research_work_id: UUID,
+    *,
+    action: str,
+    workflow_revision: int,
+    comment: str,
+    idempotency_key: str,
+    now: datetime,
+) -> tuple[Workflow, bool]:
+    """Faculty-governance resolution for one verified, still-open escalated case."""
+    workflow = read_workflow(connection, principal, research_work_id, now=now, lock=True)
+    current = workflow.current_stage
+    if (
+        workflow.audience != "faculty_administrator"
+        or principal.user_id == workflow.work.owner_user_id
+        or workflow.instance.revision != workflow_revision
+        or current.responsible not in {"supervisor", "examiner", "faculty_administrator"}
+    ):
+        raise WorkflowRuleError(
+            "forbidden",
+            "workflow_action_not_permitted",
+            "Only an authorized faculty governor may resolve this escalation.",
+        )
+    # Local import avoids making the lifecycle module depend on review internals. The
+    # review module's public contract proves this exact case, revision and stage.
+    from app.review_supervision.public import is_open_escalation
+
+    if not is_open_escalation(
+        connection, review_case_id, research_work_id, workflow_revision, current.code
+    ):
+        raise WorkflowRuleError(
+            "conflict",
+            "review_escalation_changed",
+            "This escalation is no longer open at the current workflow stage.",
+        )
+    return _perform_transition(
+        connection,
+        principal,
+        research_work_id,
+        action=action,
+        workflow_revision=workflow_revision,
+        comment=comment,
+        idempotency_key=idempotency_key,
+        now=now,
+        review_case_id=review_case_id,
+        escalated_review=True,
+    )

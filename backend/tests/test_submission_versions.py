@@ -16,7 +16,7 @@ from alembic import command
 from alembic.config import Config
 from api_support import API, body, csrf, error_without_request_id
 from conftest import BACKEND_ROOT, AppFactory
-from research_support import Actor, approved_work, grant, moved, person, science
+from research_support import Actor, approved_work, grant, moved, person, reviewed, science
 from sqlalchemy import Engine, select, text, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from submission_support import (
@@ -475,7 +475,7 @@ def test_staff_see_requirement_status_but_only_submitted_versions(
 
     submitted = submit(owner, draft, first["id"], "SUBMIT_DRAFT", 1)
     assert submitted.status_code == 201, submitted.text
-    moved(sam, work_id, "REQUEST_SUPERVISOR_CORRECTIONS", 2, REASON)
+    reviewed(sam, database, work_id, "REQUEST_SUPERVISOR_CORRECTIONS", 2, REASON)
     second = uploaded(owner, draft, pdf_bytes("second draft"))
     scan(database, submission_store)
 
@@ -829,7 +829,14 @@ def test_a_correction_adds_a_later_version_and_keeps_the_earlier_one(
     first = uploaded(owner, draft, original)
     scan(database, submission_store)
     assert submit(owner, draft, first["id"], "SUBMIT_DRAFT", 1).status_code == 201
-    moved(Actor(app_factory(), "sam"), work_id, "REQUEST_SUPERVISOR_CORRECTIONS", 2, REASON)
+    reviewed(
+        Actor(app_factory(), "sam"),
+        database,
+        work_id,
+        "REQUEST_SUPERVISOR_CORRECTIONS",
+        2,
+        REASON,
+    )
     assert deliverable(owner, work_id)["state"] == "CORRECTIONS_REQUESTED"
 
     assert deliverable(owner, work_id)["submittable_version_id"] is None
