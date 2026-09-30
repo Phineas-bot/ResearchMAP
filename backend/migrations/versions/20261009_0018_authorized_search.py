@@ -132,9 +132,7 @@ def upgrade() -> None:
             ondelete="CASCADE",
             name=op.f("fk_research_search_states_submission_version_id_submission_versions"),
         ),
-        sa.PrimaryKeyConstraint(
-            "submission_version_id", name=op.f("pk_research_search_states")
-        ),
+        sa.PrimaryKeyConstraint("submission_version_id", name=op.f("pk_research_search_states")),
     )
     op.create_index(
         "ix_research_search_states_work",
