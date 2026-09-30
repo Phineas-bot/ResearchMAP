@@ -81,7 +81,7 @@ def upgrade() -> None:
         sa.UniqueConstraint(
             "submission_binding_id",
             "workflow_revision",
-            name=op.f("uq_submission_review_cases_binding_revision"),
+            name=op.f("uq_submission_review_cases_submission_binding_id_workflow_revision"),
         ),
     )
     op.create_table(
