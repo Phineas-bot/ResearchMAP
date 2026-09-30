@@ -375,7 +375,30 @@ supervisor_role="$(sed -E 's/.*"assignment_id":"([^"]+)","role_code":"supervisor
 curl --fail --silent --show-error --cookie "${cookie_jar}" --request PUT \
   --header 'Content-Type: application/json' --header "X-CSRF-Token: ${supervisor_csrf}" \
   --data "{\"assignment_id\":\"${supervisor_role}\"}" "${frontend_api}/me/active-role" >/dev/null
-test "$(step "${supervisor_csrf}" smoke-supervisor-step RECOMMEND_FINAL_SUBMISSION 2)" = "201"
+
+# The submitted version gets one exact, immutable review case. The reviewer decides through
+# that case; the generic workflow endpoint cannot bypass the evidence review.
+review_queue=""
+for _attempt in $(seq 1 30); do
+  review_queue="$(curl --fail --silent --show-error --cookie "${cookie_jar}" \
+    "${frontend_api}/submission-reviews")"
+  if grep --quiet "\"id\":\"${research_work_id}\"" <<<"${review_queue}"; then
+    break
+  fi
+  sleep 2
+done
+grep --quiet "\"id\":\"${research_work_id}\"" <<<"${review_queue}"
+review_case_id="$(sed -E 's/^\{"items":\[\{"id":"([^"]+)".*/\1/' <<<"${review_queue}")"
+test "$(step "${supervisor_csrf}" smoke-supervisor-bypass RECOMMEND_FINAL_SUBMISSION 2)" = "409"
+review_submission() {
+  curl --silent --output /dev/null --write-out '%{http_code}' --cookie "${cookie_jar}" \
+    --header 'Content-Type: application/json' --header "X-CSRF-Token: ${supervisor_csrf}" \
+    --header 'Idempotency-Key: smoke-supervisor-review' \
+    --data '{"outcome":"APPROVE","rationale":"The exact submitted evidence supports final submission.","workflow_revision":2}' \
+    "${frontend_api}/submission-reviews/${review_case_id}/decisions"
+}
+test "$(review_submission)" = "201"
+test "$(review_submission)" = "200"
 curl --fail --silent --show-error --cookie "${cookie_jar}" "${workflow_url}" \
   | grep --quiet '"revision":3,"current_stage":{"code":"FINAL_SUBMISSION"'
 rm -f "${cookie_jar}"
