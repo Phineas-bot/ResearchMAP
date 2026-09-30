@@ -73,6 +73,26 @@ class ComplianceSource:
 
 
 @dataclass(frozen=True, slots=True)
+class SimilaritySource:
+    """Exact submitted file and active COMPLETE extraction used by similarity."""
+
+    submission_version_id: UUID
+    submission_id: UUID
+    research_work_id: UUID
+    faculty_id: UUID
+    source_sha256: str
+    processing_run_id: UUID
+    text_sha256: str
+    submitted_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class SimilarityCorpus:
+    members: tuple[SimilaritySource, ...]
+    same_document_exclusions: int
+
+
+@dataclass(frozen=True, slots=True)
 class ReviewSource:
     """Immutable file identity and binding provenance for an academic review."""
 
@@ -306,6 +326,72 @@ def visible_compliance_source(
     return None if source is None else (source, access)
 
 
+def similarity_source(connection: Connection, version_id: UUID) -> SimilaritySource | None:
+    """Return only an exact bound version with its active COMPLETE extraction."""
+    source = compliance_source(connection, version_id)
+    if source is None or source.submitted_at is None:
+        return None
+    return SimilaritySource(
+        submission_version_id=source.submission_version_id,
+        submission_id=source.submission_id,
+        research_work_id=source.research_work_id,
+        faculty_id=source.faculty_id,
+        source_sha256=source.source_sha256,
+        processing_run_id=source.processing_run_id,
+        text_sha256=source.text_sha256,
+        submitted_at=source.submitted_at,
+    )
+
+
+def similarity_corpus(connection: Connection, target: SimilaritySource) -> SimilarityCorpus:
+    """Freeze eligible same-faculty sources and explain same-document exclusions.
+
+    A document is the Submission aggregate: all of its immutable versions are
+    excluded. Cross-faculty, unbound and incomplete sources never become members.
+    """
+    candidate_ids = connection.execute(
+        select(submission_versions.c.id)
+        .join(
+            submission_bindings,
+            submission_bindings.c.submission_version_id == submission_versions.c.id,
+        )
+        .join(
+            document_processing_runs,
+            document_processing_runs.c.submission_version_id == submission_versions.c.id,
+        )
+        .where(
+            document_processing_runs.c.status == "COMPLETE",
+            document_processing_runs.c.active_for_retrieval.is_(True),
+        )
+        .distinct()
+        .order_by(submission_versions.c.id)
+    ).scalars()
+    candidates: list[SimilaritySource] = []
+    for version_id in candidate_ids:
+        source = similarity_source(connection, version_id)
+        if source is not None:
+            candidates.append(source)
+    return select_similarity_members(target, candidates)
+
+
+def select_similarity_members(
+    target: SimilaritySource, candidates: list[SimilaritySource]
+) -> SimilarityCorpus:
+    """Pure corpus policy used by the database boundary and its contract tests."""
+    members: list[SimilaritySource] = []
+    excluded = 0
+    for source in candidates:
+        if source.faculty_id != target.faculty_id:
+            continue
+        if source.submission_version_id == target.submission_version_id:
+            continue
+        if source.submission_id == target.submission_id:
+            excluded += 1
+            continue
+        members.append(source)
+    return SimilarityCorpus(tuple(members), excluded)
+
+
 def submission_version_access(
     connection: Connection, principal: Principal, version_id: UUID, *, now: datetime
 ) -> WorkAccess | None:
@@ -321,6 +407,8 @@ __all__ = [
     "AdvisorySpan",
     "Binding",
     "ComplianceSource",
+    "SimilarityCorpus",
+    "SimilaritySource",
     "RepositoryOutputTarget",
     "ReviewSource",
     "SubmissionRuleError",
@@ -331,6 +419,9 @@ __all__ = [
     "review_source_at_revision",
     "submission_access",
     "submission_version_access",
+    "similarity_corpus",
+    "similarity_source",
+    "select_similarity_members",
     "visible_compliance_source",
     "visible_review_source",
 ]

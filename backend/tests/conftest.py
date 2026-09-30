@@ -90,11 +90,13 @@ def database(postgres_engine: Engine) -> Engine:
         connection.execute(
             text(
                 "TRUNCATE submission_review_decisions, submission_review_cases, "
+                "similarity_matches, similarity_reports, similarity_corpus_versions, "
                 "compliance_findings, compliance_runs, standard_activations, "
                 "standard_versions, standard_profiles, "
                 "validated_submission_metadata, metadata_decisions, "
                 "metadata_candidate_supersessions, metadata_candidates, "
-                "document_chunks, extracted_references, extracted_sections, "
+                "document_chunk_embeddings, document_chunks, extracted_references, "
+                "extracted_sections, "
                 "document_processing_texts, document_processing_runs, "
                 "submission_bindings, submission_version_scans, submission_versions, "
                 "workflow_transition_evidence, repository_metadata, repository_links, "

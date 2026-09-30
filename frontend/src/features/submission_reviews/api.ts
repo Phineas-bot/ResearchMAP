@@ -45,6 +45,32 @@ interface EvidencePanel {
   }> | null;
 }
 
+export interface SimilarityEvidencePanel {
+  status: EvidenceStatus;
+  reason: string | null;
+  report_id: string | null;
+  run_status: "QUEUED" | "PROCESSING" | "COMPLETE" | "FAILED" | null;
+  corpus_version_id: string | null;
+  corpus_definition: string | null;
+  corpus_digest: string | null;
+  algorithm_version: string | null;
+  configuration_digest: string | null;
+  exclusions: Record<string, unknown>;
+  matches: Array<{
+    ordinal: number;
+    score: number;
+    target_chunk_id: string;
+    source_chunk_id: string;
+    source_submission_version_id: string;
+    target_coordinates: Record<string, unknown>;
+    source_coordinates: Record<string, unknown>;
+    target_excerpt: string;
+    source_excerpt: string;
+    target_file_url: string;
+    source_file_url: string;
+  }>;
+}
+
 export interface ReviewDecision {
   id: string;
   review_case_id: string;
@@ -64,7 +90,7 @@ export interface ReviewDecision {
 export interface ReviewDetail extends ReviewSummary {
   evidence: {
     compliance: EvidencePanel;
-    similarity: EvidencePanel;
+    similarity: SimilarityEvidencePanel;
     ai_risk: EvidencePanel;
   };
   decisions: ReviewDecision[];

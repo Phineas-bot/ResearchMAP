@@ -24,6 +24,10 @@ from app.integrations.public import DocumentParser, MalwareScanner
 from app.integrations.sandboxed_documents import SandboxedDocumentParser
 from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
 from app.quality_integrity.jobs import compliance_job_handlers, compliance_outbox_handlers
+from app.quality_integrity.similarity_jobs import (
+    similarity_job_handlers,
+    similarity_outbox_handlers,
+)
 from app.research_knowledge.jobs import knowledge_job_handlers, knowledge_outbox_handlers
 from app.review_supervision.submission_reviews import submission_review_outbox_handlers
 from app.system.database import create_database_engine
@@ -60,6 +64,7 @@ def worker_outbox_handlers(
         submission_outbox_handlers(),
         processing_outbox_handlers(processing_settings),
         compliance_outbox_handlers(),
+        similarity_outbox_handlers(),
         submission_review_outbox_handlers(),
     )
 
@@ -84,6 +89,7 @@ def process_available_work(
         submission_job_handlers(submission_store, scanner),
         processing_job_handlers(submission_store, parser, processing_settings),
         compliance_job_handlers(),
+        similarity_job_handlers(embedders),
     )
     for _ in range(MAX_JOBS_PER_CYCLE):
         if not running:

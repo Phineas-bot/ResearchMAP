@@ -31,6 +31,10 @@
   margin: 0;
 }
 
+.review-similarity {
+  grid-column: 1 / -1;
+}
+
 .review-checksum {
   overflow-wrap: anywhere;
 }

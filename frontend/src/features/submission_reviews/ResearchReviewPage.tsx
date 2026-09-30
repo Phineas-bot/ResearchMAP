@@ -7,6 +7,7 @@ import { PageHeader } from "../../ui/PageHeader";
 import { Notice, ProblemNotice, Skeleton } from "../../ui/States";
 import { ExactTime, Rev } from "../../ui/When";
 import type { Me } from "../identity/api";
+import { SimilarityPanel } from "../similarity/SimilarityPanel";
 import type { ReviewDetail } from "./api";
 import { useReview } from "./queries";
 import { ReviewDecisionForm } from "./ReviewDecisionForm";
@@ -194,10 +195,14 @@ export function ResearchReviewPage({ me }: { me: Me }) {
 
       <div className="review-evidence-grid">
         <ComplianceEvidence review={item} />
-        <UnavailableEvidence
-          title="Similarity"
-          version={item.source_version.version_number}
-        />
+        <div className="review-similarity">
+          <SimilarityPanel
+            me={me}
+            versionId={item.source_version.id}
+            versionNumber={item.source_version.version_number}
+            initial={item.evidence.similarity}
+          />
+        </div>
         <UnavailableEvidence
           title="AI-risk signals"
           version={item.source_version.version_number}

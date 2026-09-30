@@ -4,6 +4,7 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -177,10 +178,113 @@ compliance_findings = Table(
     CheckConstraint("severity IN ('INFO', 'WARNING', 'ERROR')", name="severity"),
 )
 
+# An immutable description of the exact submitted versions considered by one
+# similarity run.  The JSON members contain identifiers and checksums only; the
+# source text remains in the exact processing projection.
+similarity_corpus_versions = Table(
+    "similarity_corpus_versions",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("faculty_id", Uuid(), ForeignKey("faculties.id"), nullable=False),
+    Column("definition", String(80), nullable=False),
+    Column("members", _JSON, nullable=False),
+    Column("exclusions", _JSON, nullable=False),
+    Column("digest", String(64), nullable=False, unique=True),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    CheckConstraint("length(digest) = 64", name="digest"),
+)
+
+similarity_reports = Table(
+    "similarity_reports",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("submission_version_id", Uuid(), ForeignKey("submission_versions.id"), nullable=False),
+    Column("processing_run_id", Uuid(), ForeignKey("document_processing_runs.id"), nullable=False),
+    Column(
+        "corpus_version_id", Uuid(), ForeignKey("similarity_corpus_versions.id"), nullable=False
+    ),
+    Column("index_version_id", Uuid(), ForeignKey("knowledge_index_versions.id")),
+    Column("rerun_of_report_id", Uuid(), ForeignKey("similarity_reports.id")),
+    Column("job_id", Uuid(), ForeignKey("background_jobs.id"), unique=True),
+    Column("requested_by", Uuid(), ForeignKey("users.id")),
+    Column("idempotency_key", String(100)),
+    Column("status", String(20), nullable=False),
+    Column("algorithm_version", String(80), nullable=False),
+    Column("configuration", _JSON, nullable=False),
+    Column("configuration_digest", String(64), nullable=False),
+    Column("input_digest", String(64), nullable=False),
+    Column("failure_code", String(80)),
+    Column("failure_retryable", Boolean(), nullable=False),
+    Column("queued_at", _TIMESTAMP, nullable=False),
+    Column("started_at", _TIMESTAMP),
+    Column("completed_at", _TIMESTAMP),
+    CheckConstraint("status IN ('QUEUED', 'PROCESSING', 'COMPLETE', 'FAILED')", name="status"),
+    CheckConstraint("length(configuration_digest) = 64", name="configuration_digest"),
+    CheckConstraint("length(input_digest) = 64", name="input_digest"),
+    CheckConstraint(
+        "(requested_by IS NULL AND idempotency_key IS NULL) OR "
+        "(requested_by IS NOT NULL AND idempotency_key IS NOT NULL)",
+        name="request_identity",
+    ),
+    CheckConstraint(
+        "(status IN ('QUEUED', 'PROCESSING') AND completed_at IS NULL) OR "
+        "(status IN ('COMPLETE', 'FAILED') AND completed_at IS NOT NULL)",
+        name="terminal_time",
+    ),
+    CheckConstraint("status <> 'FAILED' OR failure_code IS NOT NULL", name="failed_reason"),
+    Index("ix_similarity_reports_version_time", "submission_version_id", "queued_at"),
+    Index(
+        "uq_similarity_reports_initial",
+        "submission_version_id",
+        unique=True,
+        postgresql_where=text("rerun_of_report_id IS NULL"),
+        sqlite_where=text("rerun_of_report_id IS NULL"),
+    ),
+    Index(
+        "uq_similarity_reports_request_key",
+        "requested_by",
+        "idempotency_key",
+        unique=True,
+        postgresql_where=text("requested_by IS NOT NULL"),
+        sqlite_where=text("requested_by IS NOT NULL"),
+    ),
+)
+
+similarity_matches = Table(
+    "similarity_matches",
+    metadata,
+    Column("report_id", Uuid(), ForeignKey("similarity_reports.id"), primary_key=True),
+    Column("ordinal", Integer(), primary_key=True),
+    Column("target_chunk_id", Uuid(), ForeignKey("document_chunks.id"), nullable=False),
+    Column("source_chunk_id", Uuid(), ForeignKey("document_chunks.id"), nullable=False),
+    Column(
+        "source_submission_version_id", Uuid(), ForeignKey("submission_versions.id"), nullable=False
+    ),
+    Column(
+        "source_processing_run_id",
+        Uuid(),
+        ForeignKey("document_processing_runs.id"),
+        nullable=False,
+    ),
+    Column("score", Float(), nullable=False),
+    Column("target_text_sha256", String(64), nullable=False),
+    Column("source_text_sha256", String(64), nullable=False),
+    Column("target_coordinates", _JSON, nullable=False),
+    Column("source_coordinates", _JSON, nullable=False),
+    Column("target_excerpt", Text(), nullable=False),
+    Column("source_excerpt", Text(), nullable=False),
+    CheckConstraint("ordinal BETWEEN 1 AND 20", name="ordinal"),
+    CheckConstraint("score BETWEEN -1 AND 1", name="score"),
+    UniqueConstraint("report_id", "target_chunk_id", "source_chunk_id"),
+)
+
 __all__ = [
     "compliance_findings",
     "compliance_runs",
     "standard_activations",
     "standard_profiles",
     "standard_versions",
+    "similarity_corpus_versions",
+    "similarity_matches",
+    "similarity_reports",
 ]
