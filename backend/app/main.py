@@ -15,6 +15,7 @@ from app.identity.routes import router as identity_router
 from app.integrations.public import GitHubRepositoryProvider, RepositoryProvider
 from app.intelligence.model import BASELINE_MODEL, ModelSpec
 from app.organization.routes import router as organization_router
+from app.quality_integrity.routes import router as quality_integrity_router
 from app.research_knowledge.routes import router as research_knowledge_router
 from app.research_lifecycle.routes import router as research_lifecycle_router
 from app.research_lifecycle.team_routes import router as research_teams_router
@@ -89,6 +90,9 @@ def create_app(
         submission_versions_router, prefix="/api/v1", tags=["outputs and submissions"]
     )
     app.include_router(processing_router, prefix="/api/v1", tags=["document processing"])
+    app.include_router(
+        quality_integrity_router, prefix="/api/v1", tags=["standards and compliance"]
+    )
     app.include_router(submission_flow_router, prefix="/api/v1", tags=["outputs and submissions"])
     app.include_router(
         collaboration_recognition_router,

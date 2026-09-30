@@ -23,6 +23,7 @@ from app.documents_submissions.storage import SubmissionFileStore
 from app.integrations.public import DocumentParser, MalwareScanner
 from app.integrations.sandboxed_documents import SandboxedDocumentParser
 from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
+from app.quality_integrity.jobs import compliance_job_handlers, compliance_outbox_handlers
 from app.research_knowledge.jobs import knowledge_job_handlers, knowledge_outbox_handlers
 from app.system.database import create_database_engine
 from app.system.diagnostics import job_handlers, outbox_handlers
@@ -30,7 +31,13 @@ from app.system.observability import configure_json_logging
 from app.system.readiness import build_readiness_service
 from app.system.settings import RuntimeSettings
 from app.system.storage import LocalObjectStorage
-from app.system.work import relay_outbox, run_next_job
+from app.system.work import (
+    OutboxHandler,
+    combine_job_handlers,
+    combine_outbox_handlers,
+    relay_outbox,
+    run_next_job,
+)
 
 logger = logging.getLogger("researchmap.worker")
 running = True
@@ -40,6 +47,19 @@ MAX_JOBS_PER_CYCLE = 20
 def stop_worker(_signum: int, _frame: object) -> None:
     global running
     running = False
+
+
+def worker_outbox_handlers(
+    processing_settings: ProcessingSettings | None = None,
+) -> dict[str, OutboxHandler]:
+    """Every module's subscribers; an event several modules consume reaches all of them."""
+    return combine_outbox_handlers(
+        outbox_handlers(),
+        knowledge_outbox_handlers(),
+        submission_outbox_handlers(),
+        processing_outbox_handlers(processing_settings),
+        compliance_outbox_handlers(),
+    )
 
 
 def process_available_work(
@@ -55,18 +75,13 @@ def process_available_work(
     processing_settings: ProcessingSettings,
 ) -> int:
     """Relay committed outbox events, then run eligible jobs from PostgreSQL."""
-    processed = relay_outbox(
-        engine,
-        outbox_handlers()
-        | knowledge_outbox_handlers()
-        | submission_outbox_handlers()
-        | processing_outbox_handlers(processing_settings),
-    )
-    handlers = (
-        job_handlers(storage)
-        | knowledge_job_handlers(embedders)
-        | submission_job_handlers(submission_store, scanner)
-        | processing_job_handlers(submission_store, parser, processing_settings)
+    processed = relay_outbox(engine, worker_outbox_handlers(processing_settings))
+    handlers = combine_job_handlers(
+        job_handlers(storage),
+        knowledge_job_handlers(embedders),
+        submission_job_handlers(submission_store, scanner),
+        processing_job_handlers(submission_store, parser, processing_settings),
+        compliance_job_handlers(),
     )
     for _ in range(MAX_JOBS_PER_CYCLE):
         if not running:

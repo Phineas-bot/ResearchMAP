@@ -1,0 +1,41 @@
+/* Compliance evidence under a submission version (RM-040). */
+.version-compliance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.version-compliance__line,
+.compliance-report__status,
+.compliance-finding__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.compliance-report__status {
+  margin: 0;
+}
+
+.compliance-findings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Two classes, so the Deliverables `.checklist li` rule doesn't centre these rows. */
+.compliance-findings > .compliance-finding {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.compliance-finding__facts {
+  margin: 0;
+}

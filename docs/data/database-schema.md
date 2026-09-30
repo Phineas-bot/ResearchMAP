@@ -27,3 +27,17 @@ confidence label, extractor), metadata_candidate_supersessions, metadata_decisio
 per candidate) and validated_submission_metadata (append-only revisions per submission
 and field). All four are immutable by trigger. The downgrade refuses while any decision
 exists.
+
+## RM-040 standards and compliance
+
+quality_integrity owns standard_profiles (one per exact faculty, research type and
+submission requirement code), standard_versions (DRAFT or VALIDATED; frozen once
+validated), standard_activations (append-only, one per version, unique effective time per
+profile), compliance_runs and compliance_findings (ordered, one per configured rule).
+Runs reference the exact submission version, processing run, standard version and
+activation, with the engine version and input digest. Partial unique indexes allow one
+first run per digest, one retry per failed run and one request key per user. Triggers
+reject changes to a profile, to a frozen version, to activations, and to a terminal run or
+its findings.
+Migration 20261006_0015 may be removed only in a development or test environment, and
+only while every one of its tables is empty.

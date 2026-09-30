@@ -109,7 +109,7 @@ Checks run in this order: `404` for anything hidden, then an idempotent retry (`
 | `409 idempotency_key_reused` | The key was already used for a different request |
 | `500 stored_file_integrity_failed` | The stored file no longer matches its checksum; nothing is sent |
 
-**Audit and events:** outputs write `research_output.created` and `RESEARCH_OUTPUT_CREATED`. Versions write `submission_version.uploaded`, `.scanned`, `.submitted` and `.downloaded`, and the events `SUBMISSION_VERSION_UPLOADED`, `SUBMISSION_VERSION_CLEARED`, `SUBMISSION_VERSION_QUARANTINED` and `SUBMISSION_VERSION_SUBMITTED` ([event model](../architecture/event-model.md)). The submission step's own `research_work.transitioned` audit record names the bound version. No event carries a title, description, filename or file content.
+**Audit and events:** outputs write `research_output.created` and `RESEARCH_OUTPUT_CREATED`. Versions write `submission_version.uploaded`, `.scanned`, `.submitted` and `.downloaded`, and the events `SUBMISSION_VERSION_UPLOADED`, `SUBMISSION_VERSION_CLEARED`, `SUBMISSION_VERSION_QUARANTINED`, `SUBMISSION_VERSION_SUBMITTED` and `DOCUMENT_PROCESSING_COMPLETED` ([event model](../architecture/event-model.md)). The submission step's own `research_work.transitioned` audit record names the bound version. No event carries a title, description, filename or file content.
 
 ## Storage reconciliation
 

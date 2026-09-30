@@ -3,6 +3,8 @@ import { cx } from "../../ui/cx";
 import { When } from "../../ui/When";
 import { type SubmissionVersion, versionFileUrl } from "./api";
 import { ProcessingState } from "./ProcessingState";
+import type { Me } from "../identity/api";
+import { CompliancePanel } from "../compliance/CompliancePanel";
 import { fileSize, versionState } from "./versionState";
 
 /** Design rule 3: identifiers in monospace. The full value stays on hover. */
@@ -27,10 +29,14 @@ function Checksum({ value }: { value: string }) {
 export function VersionList({
   label,
   versions,
+  me,
+  participant,
 }: {
   /** The requirement, such as "Draft report". */
   label: string;
   versions: readonly SubmissionVersion[];
+  me: Me;
+  participant: boolean;
 }) {
   return (
     <ol
@@ -87,6 +93,15 @@ export function VersionList({
               ) : null}
               {version.scan_status === "CLEAN" ? (
                 <ProcessingState versionId={version.id} />
+              ) : null}
+              {version.scan_status === "CLEAN" ? (
+                <CompliancePanel
+                  me={me}
+                  versionId={version.id}
+                  versionNumber={version.version_number}
+                  submitted={version.submitted}
+                  participant={participant}
+                />
               ) : null}
             </div>
           </li>

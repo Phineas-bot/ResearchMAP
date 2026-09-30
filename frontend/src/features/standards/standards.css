@@ -1,0 +1,83 @@
+/* Faculty standards (RM-040). */
+.standards-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.standard-versions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: 0;
+  list-style: none;
+}
+
+.standard-version {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.standard-version + .standard-version {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-hairline);
+}
+
+.standard-version__line,
+.standard-version__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.standard-rule-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.standard-rule-list li {
+  display: flex;
+  flex-direction: column;
+}
+
+.standard-form__scope,
+.standard-rule__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-4);
+}
+
+.standard-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.standard-rule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-md);
+}
+
+.standard-rule__legend {
+  padding: 0 var(--space-1);
+  font-weight: 600;
+}
+
+.standard-rule__actions {
+  display: flex;
+  justify-content: flex-end;
+}

@@ -928,4 +928,123 @@ describe("accessibility of the restyled screens", () => {
     );
     expect(await seriousViolations()).toEqual([]);
   });
+  it("compliance evidence on a version and the standards editor after a failed submit", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/research-works/w1": () => json(200, researchWork()),
+      "GET /api/v1/research-works/w1/workflow": () =>
+        json(200, workflowAt("SUPERVISOR_REVIEW")),
+      "GET /api/v1/research-works/w1/submissions": () =>
+        json(200, {
+          prepared: true,
+          items: [
+            {
+              id: "s1",
+              research_work_id: "w1",
+              requirement: { code: "DRAFT_REPORT", label: "Draft report" },
+              stage: { code: "DRAFT_SUBMISSION", name: "Draft submission" },
+              state: "SUBMITTED",
+              submitted_at: "2026-09-28T10:05:00Z",
+              corrections_from: null,
+              is_next: false,
+              can_upload: false,
+              submitted_version_id: "v1",
+              submittable_version_id: null,
+              versions: [
+                {
+                  id: "v1",
+                  submission_id: "s1",
+                  version_number: 1,
+                  original_filename: "Draft report.pdf",
+                  media_type: "application/pdf",
+                  size_bytes: 1_258_291,
+                  sha256: "3f9a1c2e".padEnd(64, "0"),
+                  uploaded_by: { id: "u1", display_name: "Rui Researcher" },
+                  uploaded_at: "2026-09-28T10:00:00Z",
+                  scan_status: "CLEAN",
+                  scan_unavailable: false,
+                  submitted: true,
+                  can_download: true,
+                },
+              ],
+            },
+          ],
+          upload_policy: { max_bytes: 52428800, allowed_types: ["pdf"] },
+        }),
+      "GET /api/v1/submission-versions/v1/processing": () =>
+        json(200, { submission_version_id: "v1", current: null, runs: [] }),
+      "GET /api/v1/submission-versions/v1/compliance-reports": () =>
+        json(200, {
+          submission_version_id: "v1",
+          items: [
+            {
+              id: "run-1",
+              submission_version_id: "v1",
+              standard_version_id: "std-1",
+              retry_of_run_id: null,
+              run_kind: "SUBMITTED",
+              status: "COMPLETE",
+              binding_time: "2026-09-28T10:05:00Z",
+              queued_at: "2026-09-28T10:05:01Z",
+              completed_at: "2026-09-28T10:05:02Z",
+              can_retry: false,
+              failure: null,
+              findings: [
+                {
+                  ordinal: 1,
+                  rule_id: "required-methodology",
+                  rule_type: "REQUIRED_SECTION",
+                  title: "Methodology section",
+                  severity: "ERROR",
+                  outcome: "FAIL",
+                  expected_value: { section_title: "Methodology" },
+                  actual_value: { matched: false },
+                  evidence: { spans: [] },
+                  advisory_evidence: true,
+                },
+              ],
+            },
+          ],
+        }),
+    });
+    renderAt("/research-works/w1");
+    expect(
+      await screen.findByRole("region", { name: "Compliance check" }),
+    ).toBeVisible();
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+    vi.unstubAllGlobals();
+
+    const dean: RoleAssignment = {
+      assignment_id: "a-dean",
+      role_code: "faculty_administrator",
+      role_name: "Faculty Administrator / Dean",
+      scope: {
+        level: "faculty",
+        faculty: { id: "sci", code: "SCI", name: "Faculty of Science" },
+        department: null,
+      },
+      starts_at: "2026-09-01T00:00:00Z",
+      ends_at: null,
+    };
+    mockApi({
+      "GET /api/v1/me": () =>
+        json(
+          200,
+          me({
+            active_role: dean,
+            roles: [dean],
+            capabilities: ["workspace.faculty", "users.read_scoped"],
+          }),
+        ),
+      "GET /api/v1/standard-profiles": () => json(200, { items: [] }),
+    });
+    renderAt("/standards");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "New standard" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Create draft" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("3 problems");
+    expect(await seriousViolations()).toEqual([]);
+  });
 });
