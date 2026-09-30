@@ -29,6 +29,7 @@ from app.quality_integrity.similarity_jobs import (
     similarity_outbox_handlers,
 )
 from app.research_knowledge.jobs import knowledge_job_handlers, knowledge_outbox_handlers
+from app.research_knowledge.search_jobs import search_job_handlers, search_outbox_handlers
 from app.review_supervision.submission_reviews import submission_review_outbox_handlers
 from app.system.database import create_database_engine
 from app.system.diagnostics import job_handlers, outbox_handlers
@@ -61,6 +62,7 @@ def worker_outbox_handlers(
     return combine_outbox_handlers(
         outbox_handlers(),
         knowledge_outbox_handlers(),
+        search_outbox_handlers(),
         submission_outbox_handlers(),
         processing_outbox_handlers(processing_settings),
         compliance_outbox_handlers(),
@@ -86,6 +88,7 @@ def process_available_work(
     handlers = combine_job_handlers(
         job_handlers(storage),
         knowledge_job_handlers(embedders),
+        search_job_handlers(embedders),
         submission_job_handlers(submission_store, scanner),
         processing_job_handlers(submission_store, parser, processing_settings),
         compliance_job_handlers(),

@@ -18,10 +18,10 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import Connection, select
+from sqlalchemy import ColumnElement, Connection, Select, and_, exists, false, or_, select
 
-from app.identity.public import Principal, display_names
-from app.organization.public import get_department
+from app.identity.public import Capability, Principal, display_names
+from app.organization.public import faculty_departments, get_department
 from app.research_lifecycle.access import Audience as WorkAudience
 from app.research_lifecycle.access import work_audience
 from app.research_lifecycle.contracts import SubmissionEvidence
@@ -40,7 +40,13 @@ from app.research_lifecycle.research_works import (
     get_research_work,
     research_work_for,
 )
-from app.research_lifecycle.tables import proposal_versions, research_proposals
+from app.research_lifecycle.tables import (
+    proposal_versions,
+    research_participants,
+    research_proposals,
+    research_works,
+    work_assignments,
+)
 from app.research_lifecycle.team import load_team
 from app.research_lifecycle.workflow_service import (
     WorkflowRuleError,
@@ -392,6 +398,7 @@ class WorkScope:
     faculty_id: UUID
     research_type: str
     status: str
+    title: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -476,6 +483,7 @@ def work_scope(connection: Connection, research_work_id: UUID) -> WorkScope | No
         faculty_id=department.faculty_id,
         research_type=work.research_type,
         status=work.status,
+        title=work.title,
     )
 
 
@@ -504,6 +512,64 @@ def work_access(
         participates=work.owner_user_id == principal.user_id
         or team.participation_of(principal.user_id) is not None,
     )
+
+
+def visible_work_condition(principal: Principal) -> ColumnElement[bool]:
+    """SQL predicate for every ResearchWork visible to the active role.
+
+    Search, counts and facets use this predicate before reading any derived text.
+    It mirrors ``work_audience`` without loading concealed works into application memory.
+    """
+    role = principal.active_role
+    if role is None:
+        return false()
+    in_department = research_works.c.department_id == role.scope.department_id
+    if principal.can(Capability.WORKSPACE_RESEARCH):
+        participates = exists(
+            select(research_participants.c.id).where(
+                research_participants.c.research_work_id == research_works.c.id,
+                research_participants.c.user_id == principal.user_id,
+                research_participants.c.ended_at.is_(None),
+            )
+        )
+        return and_(
+            in_department,
+            or_(research_works.c.owner_user_id == principal.user_id, participates),
+        )
+    assigned_role = None
+    if principal.can(Capability.WORKSPACE_SUPERVISION):
+        assigned_role = "supervisor"
+    elif principal.can(Capability.WORKSPACE_REVIEW):
+        assigned_role = "examiner"
+    if assigned_role is not None:
+        assigned = exists(
+            select(work_assignments.c.id).where(
+                work_assignments.c.research_work_id == research_works.c.id,
+                work_assignments.c.user_id == principal.user_id,
+                work_assignments.c.role == assigned_role,
+                work_assignments.c.ended_at.is_(None),
+            )
+        )
+        return and_(in_department, assigned)
+    if principal.can(Capability.WORKSPACE_DEPARTMENT):
+        return in_department
+    if principal.can(Capability.WORKSPACE_FACULTY) and role.scope.faculty_id is not None:
+        return research_works.c.department_id.in_(faculty_departments(role.scope.faculty_id))
+    if principal.can(Capability.WORKSPACE_RESEARCH_ADMINISTRATION):
+        return research_works.c.status.in_(("completed", "archived"))
+    return false()
+
+
+def visible_work_search_query(
+    principal: Principal,
+) -> Select[UUID, str, str, UUID]:
+    """Authorized work metadata for derived search modules to join before retrieval."""
+    return select(
+        research_works.c.id.label("research_work_id"),
+        research_works.c.research_type,
+        research_works.c.status.label("work_status"),
+        research_works.c.department_id,
+    ).where(visible_work_condition(principal))
 
 
 @dataclass(frozen=True, slots=True)
@@ -660,6 +726,8 @@ __all__ = [
     "WorkflowProgress",
     "work_access",
     "work_scope",
+    "visible_work_condition",
+    "visible_work_search_query",
     "workflow_progress",
     "Audience",
     "CheckScope",

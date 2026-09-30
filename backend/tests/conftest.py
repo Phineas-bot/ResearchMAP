@@ -17,7 +17,7 @@ from app.documents_submissions.tables import requirement_corrections, submission
 from app.identity.cli import seed_demo
 from app.identity.public import utc_now
 from app.identity.tables import users
-from app.intelligence.embeddings import HashingEmbedder
+from app.intelligence.embeddings import EmbedderProvider, HashingEmbedder
 from app.main import create_app
 from app.research_lifecycle.tables import (
     workflow_stages,
@@ -89,7 +89,8 @@ def database(postgres_engine: Engine) -> Engine:
         # row triggers that keep workflow history and template versions immutable.
         connection.execute(
             text(
-                "TRUNCATE submission_review_decisions, submission_review_cases, "
+                "TRUNCATE research_search_states, research_search_documents, "
+                "submission_review_decisions, submission_review_cases, "
                 "similarity_matches, similarity_reports, similarity_corpus_versions, "
                 "compliance_findings, compliance_runs, standard_activations, "
                 "standard_versions, standard_profiles, "
@@ -165,6 +166,7 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
                 submission_settings=TEST_SUBMISSION_SETTINGS,
                 submission_store=submission_store,
                 processing_settings=TEST_PROCESSING_SETTINGS,
+                search_embedders=EmbedderProvider(lambda: TEST_EMBEDDER),
             )
         )
         clients.append(client)

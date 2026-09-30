@@ -16,6 +16,7 @@ import "./features/standards/standards.css";
 import "./features/compliance/compliance.css";
 import "./features/submission_reviews/submission_reviews.css";
 import "./features/similarity/similarity.css";
+import "./features/search/search.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";

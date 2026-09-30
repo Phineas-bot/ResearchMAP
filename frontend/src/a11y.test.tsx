@@ -107,6 +107,53 @@ describe("accessibility of the restyled screens", () => {
     expect(violations.some((line) => line.startsWith("label"))).toBe(true);
   });
 
+  it("authorized Discover results and degraded state", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/research-search": () =>
+        json(200, {
+          query: "campus energy",
+          mode: "KEYWORD_ONLY",
+          index_state: "STALE",
+          degraded_reason: "visible_index_incomplete",
+          configuration_version: "hybrid-research-search-v1",
+          model: null,
+          visibility: "AUTHORIZED_INSTITUTIONAL_RESEARCH_ONLY",
+          total: 1,
+          research_type_facets: [
+            { value: "BSC_PROJECT", label: "BSc project", count: 1 },
+          ],
+          department_facets: [
+            { value: "cs", label: "Computer Science", count: 1 },
+          ],
+          items: [
+            {
+              research_work_id: "w1",
+              submission_version_id: "v1",
+              title: "Campus energy sensing",
+              abstract: "An authorized abstract.",
+              keywords: ["energy"],
+              research_type: "BSC_PROJECT",
+              status: "active",
+              department_id: "cs",
+              department_name: "Computer Science",
+              submitted_at: "2026-09-30T10:00:00Z",
+              score: 0.5,
+              keyword_score: 0.5,
+              semantic_similarity: null,
+              matched_fields: ["title"],
+              snippet: "An authorized abstract.",
+              research_work_url: "/research-works/w1",
+            },
+          ],
+          next_cursor: null,
+        }),
+    });
+    renderAt("/discover?q=campus%20energy");
+    await screen.findByRole("link", { name: "Campus energy sensing" });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
   it("sign-in, before and after a failed submit", async () => {
     mockApi({ "GET /api/v1/me": signedOut });
     renderAt("/sign-in");

@@ -194,3 +194,83 @@ document_chunk_embeddings = Table(
     CheckConstraint("length(text_sha256) = 64", name="text_sha256"),
     Index("ix_document_chunk_embeddings_run", "processing_run_id"),
 )
+
+# Rebuildable RM-050 projection. Authorization is always applied by joining the
+# authoritative ResearchWork/team tables before this projection is read.
+research_search_documents = Table(
+    "research_search_documents",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column(
+        "submission_version_id",
+        Uuid(),
+        ForeignKey("submission_versions.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    ),
+    Column("submission_id", Uuid(), ForeignKey("submissions.id"), nullable=False),
+    Column("research_work_id", Uuid(), ForeignKey("research_works.id"), nullable=False),
+    Column(
+        "processing_run_id",
+        Uuid(),
+        ForeignKey("document_processing_runs.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("index_version_id", Uuid(), ForeignKey("knowledge_index_versions.id")),
+    Column("configuration_version", String(50), nullable=False),
+    Column("source_digest", String(64), nullable=False),
+    Column("title", String(300), nullable=False),
+    Column("abstract", Text(), nullable=False),
+    Column("keywords", _JSON, nullable=False),
+    Column("permitted_text", Text(), nullable=False),
+    Column("metadata_provenance", _JSON, nullable=False),
+    Column("embedding", Vector(EMBEDDING_DIMENSIONS)),
+    Column("submitted_at", _TIMESTAMP, nullable=False),
+    Column("indexed_at", _TIMESTAMP, nullable=False),
+    CheckConstraint("length(source_digest) = 64", name="source_digest"),
+    Index("ix_research_search_documents_work", "research_work_id", "submitted_at"),
+)
+research_search_documents.append_constraint(
+    Index(
+        "ix_research_search_documents_text",
+        text(
+            "to_tsvector('simple'::regconfig, (((((title::text || ' '::text) || "
+            "abstract) || ' '::text) || keywords::text) || ' '::text) || permitted_text)"
+        ),
+        postgresql_using="gin",
+    )
+)
+Index(
+    "ix_research_search_documents_title_trgm",
+    research_search_documents.c.title,
+    postgresql_using="gin",
+    postgresql_ops={"title": "gin_trgm_ops"},
+)
+
+# Mutable state for the rebuildable projection. Search aggregates it only after
+# applying the same visible-work predicate used for candidate retrieval.
+research_search_states = Table(
+    "research_search_states",
+    metadata,
+    Column(
+        "submission_version_id",
+        Uuid(),
+        ForeignKey("submission_versions.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("research_work_id", Uuid(), ForeignKey("research_works.id"), nullable=False),
+    Column("source_digest", String(64), nullable=False),
+    Column("status", String(20), nullable=False),
+    Column("failure_code", String(50)),
+    Column("requested_at", _TIMESTAMP, nullable=False),
+    Column("completed_at", _TIMESTAMP),
+    CheckConstraint("length(source_digest) = 64", name="source_digest"),
+    CheckConstraint("status IN ('QUEUED', 'PROCESSING', 'READY', 'FAILED')", name="status"),
+    CheckConstraint(
+        "(status IN ('QUEUED', 'PROCESSING') AND completed_at IS NULL) OR "
+        "(status IN ('READY', 'FAILED') AND completed_at IS NOT NULL)",
+        name="terminal_time",
+    ),
+    CheckConstraint("status <> 'FAILED' OR failure_code IS NOT NULL", name="failed_reason"),
+    Index("ix_research_search_states_work", "research_work_id", "status"),
+)
