@@ -91,6 +91,7 @@ def database(postgres_engine: Engine) -> Engine:
         connection.execute(
             text(
                 "TRUNCATE graph_projection_states, research_relationships, "
+                "research_work_technologies, technologies, "
                 "research_work_areas, research_areas, research_search_states, "
                 "research_search_documents, "
                 "submission_review_decisions, submission_review_cases, "

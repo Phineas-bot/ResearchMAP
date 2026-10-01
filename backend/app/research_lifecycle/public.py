@@ -642,6 +642,24 @@ def visible_work_search_query(
     ).where(visible_work_condition(principal))
 
 
+def visible_work_coverage_query(
+    principal: Principal,
+) -> Select[UUID, str, str, UUID, str, datetime]:
+    """Authorized authoritative fields used by coverage aggregation.
+
+    The visibility predicate stays owned by Research Lifecycle. Analytics receives
+    only rows the active role may see and never reconstructs authorization itself.
+    """
+    return select(
+        research_works.c.id.label("research_work_id"),
+        research_works.c.research_type,
+        research_works.c.status.label("work_status"),
+        research_works.c.department_id,
+        research_works.c.title,
+        research_works.c.created_at,
+    ).where(visible_work_condition(principal))
+
+
 @dataclass(frozen=True, slots=True)
 class ProgressStep:
     """One recorded workflow step: the start has no action and no source stage."""

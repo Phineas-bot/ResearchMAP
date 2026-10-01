@@ -314,6 +314,44 @@ research_work_areas = Table(
     Index("ix_research_work_areas_area", "research_area_id", "validation_state"),
 )
 
+# Baseline-defined governed technologies (RM-060). As with research areas, only
+# explicitly verified work links are eligible for analytics or projection.
+technologies = Table(
+    "technologies",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("code", String(80), nullable=False, unique=True),
+    Column("name", String(160), nullable=False),
+    Column("active", Boolean(), nullable=False),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    CheckConstraint("length(code) BETWEEN 2 AND 80", name="code_length"),
+    CheckConstraint("length(name) BETWEEN 2 AND 160", name="name_length"),
+)
+
+research_work_technologies = Table(
+    "research_work_technologies",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("research_work_id", Uuid(), ForeignKey("research_works.id"), nullable=False),
+    Column("technology_id", Uuid(), ForeignKey("technologies.id"), nullable=False),
+    Column("source_type", String(50), nullable=False),
+    Column("source_record_id", Uuid(), nullable=False),
+    Column("validation_state", String(20), nullable=False),
+    Column("validated_by", Uuid(), ForeignKey("users.id")),
+    Column("validated_at", _TIMESTAMP),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    UniqueConstraint("research_work_id", "technology_id"),
+    CheckConstraint(
+        "validation_state IN ('UNVERIFIED', 'VERIFIED', 'REJECTED')",
+        name="validation_state",
+    ),
+    CheckConstraint(
+        "(validation_state = 'VERIFIED') = (validated_at IS NOT NULL AND validated_by IS NOT NULL)",
+        name="verified_evidence",
+    ),
+    Index("ix_research_work_technologies_technology", "technology_id", "validation_state"),
+)
+
 research_relationships = Table(
     "research_relationships",
     metadata,
