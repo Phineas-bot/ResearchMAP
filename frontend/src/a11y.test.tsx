@@ -148,9 +148,30 @@ describe("accessibility of the restyled screens", () => {
           ],
           next_cursor: null,
         }),
+      "GET /api/v1/research-works/w1/related": () =>
+        json(200, {
+          root_work_id: "w1",
+          visibility: "AUTHORIZED_INSTITUTIONAL_RESEARCH_ONLY",
+          total: 0,
+          items: [],
+        }),
+      "GET /api/v1/research-works/w1/lineage": () =>
+        json(200, {
+          root_work_id: "w1",
+          visibility: "AUTHORIZED_INSTITUTIONAL_RESEARCH_ONLY",
+          total: 0,
+          nodes: [],
+          edges: [],
+          areas: [],
+        }),
     });
     renderAt("/discover?q=campus%20energy");
     await screen.findByRole("link", { name: "Campus energy sensing" });
+    expect(await seriousViolations()).toEqual([]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Explore relationships" }),
+    );
+    await screen.findByRole("heading", { name: "Lineage" });
     expect(await seriousViolations()).toEqual([]);
   });
 

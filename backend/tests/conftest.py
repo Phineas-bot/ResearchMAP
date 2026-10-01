@@ -19,6 +19,7 @@ from app.identity.public import utc_now
 from app.identity.tables import users
 from app.intelligence.embeddings import EmbedderProvider, HashingEmbedder
 from app.main import create_app
+from app.research_knowledge.graph_adapter import GraphStore
 from app.research_lifecycle.tables import (
     workflow_stages,
     workflow_templates,
@@ -89,7 +90,8 @@ def database(postgres_engine: Engine) -> Engine:
         # row triggers that keep workflow history and template versions immutable.
         connection.execute(
             text(
-                "TRUNCATE graph_projection_states, research_search_states, "
+                "TRUNCATE graph_projection_states, research_relationships, "
+                "research_work_areas, research_areas, research_search_states, "
                 "research_search_documents, "
                 "submission_review_decisions, submission_review_cases, "
                 "similarity_matches, similarity_reports, similarity_corpus_versions, "
@@ -131,7 +133,7 @@ def people(database: Engine) -> dict[str, UUID]:
     return {email.split("@")[0]: user_id for email, user_id in rows}
 
 
-AppFactory = Callable[[], TestClient]
+AppFactory = Callable[..., TestClient]
 # Small limits so size, rate and quota rules are quick to reach in tests.
 TEST_SUBMISSION_SETTINGS = SubmissionSettings(
     max_bytes=256 * 1024,
@@ -158,7 +160,7 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
     """Independent clients (separate cookie jars) against one migrated database."""
     clients: list[TestClient] = []
 
-    def make() -> TestClient:
+    def make(*, graph_store: GraphStore | None = None) -> TestClient:
         client = TestClient(
             create_app(
                 readiness_service=ReadinessService(checkers=[]),
@@ -168,6 +170,7 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
                 submission_store=submission_store,
                 processing_settings=TEST_PROCESSING_SETTINGS,
                 search_embedders=EmbedderProvider(lambda: TEST_EMBEDDER),
+                graph_store=graph_store,
             )
         )
         clients.append(client)

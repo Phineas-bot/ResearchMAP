@@ -18,6 +18,8 @@ from app.intelligence.model import BASELINE_MODEL, ModelSpec
 from app.organization.routes import router as organization_router
 from app.quality_integrity.routes import router as quality_integrity_router
 from app.quality_integrity.similarity_routes import router as similarity_router
+from app.research_knowledge.discovery_routes import router as research_discovery_router
+from app.research_knowledge.graph_adapter import GraphStore
 from app.research_knowledge.routes import router as research_knowledge_router
 from app.research_knowledge.search_routes import router as research_search_router
 from app.research_lifecycle.routes import router as research_lifecycle_router
@@ -45,6 +47,7 @@ def create_app(
     submission_store: SubmissionFileStore | None = None,
     processing_settings: ProcessingSettings | None = None,
     search_embedders: EmbedderProvider | None = None,
+    graph_store: GraphStore | None = None,
 ) -> FastAPI:
     runtime = settings or RuntimeSettings.from_environment()
     app = FastAPI(
@@ -64,6 +67,8 @@ def create_app(
     )
     install_problem_handling(app)
     app.state.readiness_service = readiness_service or build_readiness_service(runtime)
+    app.state.runtime_settings = runtime
+    app.state.graph_store = graph_store
     # Engines connect lazily, so creating the app does not require a live database.
     app.state.database_engine = database_engine or create_database_engine(runtime.database_url)
     app.state.secure_cookies = runtime.environment not in NON_PRODUCTION_ENVIRONMENTS
@@ -89,6 +94,7 @@ def create_app(
     app.include_router(research_lifecycle_router, prefix="/api/v1", tags=["proposals"])
     app.include_router(research_knowledge_router, prefix="/api/v1", tags=["related work"])
     app.include_router(research_search_router, prefix="/api/v1", tags=["research search"])
+    app.include_router(research_discovery_router, prefix="/api/v1", tags=["research discovery"])
     app.include_router(review_supervision_router, prefix="/api/v1", tags=["decisions"])
     app.include_router(submission_reviews_router, prefix="/api/v1", tags=["submission reviews"])
     app.include_router(research_works_router, prefix="/api/v1", tags=["research works"])

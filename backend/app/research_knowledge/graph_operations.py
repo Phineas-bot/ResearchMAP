@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import Connection, select, update
 
 from app.governance_audit.public import record_audit
-from app.research_knowledge.graph import ReconciliationReport, reconcile
+from app.research_knowledge.graph import GRAPH_SCHEMA_VERSION, ReconciliationReport, reconcile
 from app.research_knowledge.graph_adapter import GraphStore
 from app.research_knowledge.graph_projection import authoritative_snapshots
 from app.research_knowledge.tables import graph_projection_states
@@ -131,7 +131,7 @@ def rebuild_graph(
             actor_user_id=None,
             actor_role="operator",
             occurred_at=now,
-            details={"projection_version": "rm-051-v1"},
+            details={"projection_version": GRAPH_SCHEMA_VERSION},
         )
     return tuple(snapshot.digest for snapshot in snapshots)
 

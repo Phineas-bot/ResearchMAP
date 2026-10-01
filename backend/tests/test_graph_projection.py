@@ -84,6 +84,40 @@ class MemoryGraph:
             ),
         )
 
+    def authorized_relationships(
+        self,
+        allowed_work_ids: Sequence[UUID],
+        relationship_types: Sequence[str],
+        *,
+        source_work_id: UUID | None = None,
+        area_id: UUID | None = None,
+    ) -> tuple[GraphRelationship, ...]:
+        allowed = set(allowed_work_ids)
+        requested = set(relationship_types)
+        relationships = {
+            relationship.key: relationship
+            for snapshot in self.snapshots.values()
+            for relationship in snapshot.relationships
+            if relationship.relationship_type in requested
+            and (
+                (
+                    relationship.relationship_type == "BELONGS_TO"
+                    and relationship.start_pg_id in allowed
+                    and (area_id is None or relationship.end_pg_id == area_id)
+                )
+                or (
+                    relationship.relationship_type != "BELONGS_TO"
+                    and relationship.start_pg_id in allowed
+                    and relationship.end_pg_id in allowed
+                    and (
+                        source_work_id is None
+                        or source_work_id in (relationship.start_pg_id, relationship.end_pg_id)
+                    )
+                )
+            )
+        }
+        return tuple(relationships[key] for key in sorted(relationships))
+
     def replace_all(self, snapshots: Sequence[GraphSnapshot]) -> None:
         self.snapshots = {item.work_id: item for item in snapshots}
 
