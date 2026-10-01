@@ -274,3 +274,34 @@ research_search_states = Table(
     CheckConstraint("status <> 'FAILED' OR failure_code IS NOT NULL", name="failed_reason"),
     Index("ix_research_search_states_work", "research_work_id", "status"),
 )
+
+# PostgreSQL-owned status for the rebuildable RM-051 Neo4j projection. The desired digest
+# changes with authoritative facts; the last projected digest remains visible while lagged.
+graph_projection_states = Table(
+    "graph_projection_states",
+    metadata,
+    Column("research_work_id", Uuid(), ForeignKey("research_works.id"), primary_key=True),
+    # Null only for an explicitly invoked full rebuild; event projections name their job.
+    Column("job_id", Uuid(), ForeignKey("background_jobs.id")),
+    Column("desired_digest", String(64), nullable=False),
+    Column("projected_digest", String(64)),
+    Column("status", String(20), nullable=False),
+    Column("attempts", Integer(), nullable=False),
+    Column("failure_code", String(50)),
+    Column("correlation_id", Uuid(), nullable=False),
+    Column("requested_at", _TIMESTAMP, nullable=False),
+    Column("completed_at", _TIMESTAMP),
+    CheckConstraint("length(desired_digest) = 64", name="desired_digest"),
+    CheckConstraint(
+        "projected_digest IS NULL OR length(projected_digest) = 64", name="projected_digest"
+    ),
+    CheckConstraint("status IN ('QUEUED', 'PROCESSING', 'SYNCED', 'FAILED')", name="status"),
+    CheckConstraint("attempts >= 0", name="attempts"),
+    CheckConstraint(
+        "(status IN ('QUEUED', 'PROCESSING') AND completed_at IS NULL) OR "
+        "(status IN ('SYNCED', 'FAILED') AND completed_at IS NOT NULL)",
+        name="terminal_time",
+    ),
+    CheckConstraint("status <> 'FAILED' OR failure_code IS NOT NULL", name="failed_reason"),
+    Index("ix_graph_projection_states_status", "status", "requested_at"),
+)

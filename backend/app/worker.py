@@ -28,6 +28,8 @@ from app.quality_integrity.similarity_jobs import (
     similarity_job_handlers,
     similarity_outbox_handlers,
 )
+from app.research_knowledge.graph_adapter import GraphProjector, Neo4jGraphAdapter
+from app.research_knowledge.graph_jobs import graph_job_handlers, graph_outbox_handlers
 from app.research_knowledge.jobs import knowledge_job_handlers, knowledge_outbox_handlers
 from app.research_knowledge.search_jobs import search_job_handlers, search_outbox_handlers
 from app.review_supervision.submission_reviews import submission_review_outbox_handlers
@@ -62,6 +64,7 @@ def worker_outbox_handlers(
     return combine_outbox_handlers(
         outbox_handlers(),
         knowledge_outbox_handlers(),
+        graph_outbox_handlers(),
         search_outbox_handlers(),
         submission_outbox_handlers(),
         processing_outbox_handlers(processing_settings),
@@ -82,6 +85,7 @@ def process_available_work(
     scanner: MalwareScanner,
     parser: DocumentParser,
     processing_settings: ProcessingSettings,
+    graph: GraphProjector,
 ) -> int:
     """Relay committed outbox events, then run eligible jobs from PostgreSQL."""
     processed = relay_outbox(engine, worker_outbox_handlers(processing_settings))
@@ -93,6 +97,7 @@ def process_available_work(
         processing_job_handlers(submission_store, parser, processing_settings),
         compliance_job_handlers(),
         similarity_job_handlers(embedders),
+        graph_job_handlers(graph),
     )
     for _ in range(MAX_JOBS_PER_CYCLE):
         if not running:
@@ -132,6 +137,12 @@ def main() -> None:
     # worker reports healthy while it is still reading the weights.
     model_dir = Path(settings.overlap_model_dir)
     embedders = EmbedderProvider(lambda: SentenceTransformerEmbedder(model_dir))
+    graph = Neo4jGraphAdapter(
+        settings.neo4j_uri,
+        settings.neo4j_user,
+        settings.neo4j_password,
+        timeout_seconds=settings.dependency_timeout_seconds,
+    )
 
     logger.info("ResearchMAP worker started", extra={"worker_id": worker_id})
     next_heartbeat = 0.0
@@ -160,6 +171,7 @@ def main() -> None:
                 scanner=scanner,
                 parser=parser,
                 processing_settings=processing_settings,
+                graph=graph,
             )
         except Exception as error:
             logger.warning(
@@ -168,6 +180,7 @@ def main() -> None:
             )
         time.sleep(settings.worker_poll_seconds)
     engine.dispose()
+    graph.close()
     logger.info("ResearchMAP worker stopped", extra={"worker_id": worker_id})
 
 

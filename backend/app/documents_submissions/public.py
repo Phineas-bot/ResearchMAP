@@ -18,6 +18,7 @@ from app.documents_submissions.tables import (
     extracted_references,
     extracted_sections,
     metadata_candidates,
+    research_outputs,
     submission_bindings,
     submission_requirements,
     submission_versions,
@@ -44,6 +45,24 @@ class RepositoryOutputTarget:
     output_type: str
     owner_user_id: UUID
     can_manage_repository: bool
+
+
+@dataclass(frozen=True, slots=True)
+class GraphOutputSource:
+    """One authoritative ResearchOutput exposed without its optional research content."""
+
+    output_id: UUID
+    output_type: str
+
+
+def graph_outputs(connection: Connection, research_work_id: UUID) -> tuple[GraphOutputSource, ...]:
+    """Stable output facts for the RM-051 projection boundary."""
+    rows = connection.execute(
+        select(research_outputs.c.id, research_outputs.c.output_type)
+        .where(research_outputs.c.research_work_id == research_work_id)
+        .order_by(research_outputs.c.id)
+    )
+    return tuple(GraphOutputSource(row.id, row.output_type) for row in rows)
 
 
 @dataclass(frozen=True, slots=True)
@@ -505,12 +524,14 @@ __all__ = [
     "SimilaritySource",
     "SearchSource",
     "RepositoryOutputTarget",
+    "GraphOutputSource",
     "ReviewSource",
     "SubmissionRuleError",
     "bind_version",
     "binding_at",
     "compliance_source",
     "repository_output_target",
+    "graph_outputs",
     "review_source_at_revision",
     "submission_access",
     "submission_version_access",
