@@ -21,6 +21,9 @@ docker build --target test -t researchmap-backend-test backend
 docker run --rm --network researchmap \
   -e TEST_DATABASE_URL="postgresql://${postgres_user}:${POSTGRES_PASSWORD:-researchmap-local-only}@postgres:5432/researchmap_test" \
   -e RESEARCHMAP_REQUIRE_POSTGRES_TESTS=1 \
+  -e NEO4J_TEST_URI=bolt://neo4j:7687 \
+  -e NEO4J_TEST_USER="${NEO4J_USER:-neo4j}" \
+  -e NEO4J_TEST_PASSWORD="${NEO4J_PASSWORD:-researchmap-local-only}" \
   researchmap-backend-test pytest -m postgres
 
 # Durable work queued while the worker is down completes after it restarts.
@@ -425,6 +428,29 @@ test "$(add_output)" = "200"
 rm -f "${cookie_jar}"
 test "$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" -d "${POSTGRES_DB:-researchmap}" \
   -tAc "SELECT count(*) FROM research_outputs WHERE research_work_id = '${research_work_id}'")" = "1"
+
+# Verified work, people and output relationships converge in Neo4j. PostgreSQL exposes
+# projection lag, reconciliation is read-only, and a confirmed rebuild reproduces it.
+graph_status=""
+for _attempt in $(seq 1 30); do
+  graph_status="$("${compose[@]}" exec -T api python -m app.research_knowledge.graph_cli status)"
+  if grep --quiet "\"research_work_id\": \"${research_work_id}\"" <<<"${graph_status}" \
+      && grep --quiet '"status": "SYNCED"' <<<"${graph_status}"; then
+    break
+  fi
+  sleep 2
+done
+grep --quiet '"lagged": 0' <<<"${graph_status}"
+"${compose[@]}" exec -T api python -m app.research_knowledge.graph_cli reconcile \
+  | grep --quiet '"status": "in_sync"'
+if "${compose[@]}" exec -T api python -m app.research_knowledge.graph_cli rebuild; then
+  echo "graph rebuild ran without explicit confirmation" >&2
+  exit 1
+fi
+"${compose[@]}" exec -T api python -m app.research_knowledge.graph_cli \
+  rebuild --confirm-derived-rebuild | grep --quiet '"status": "rebuilt"'
+"${compose[@]}" exec -T api python -m app.research_knowledge.graph_cli reconcile \
+  | grep --quiet '"status": "in_sync"'
 
 # ClamAV finds the EICAR test file inside a Word package: the version stays quarantined and
 # can't be downloaded. The test file is built and sent inside the Compose network, so the

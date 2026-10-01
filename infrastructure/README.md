@@ -12,6 +12,8 @@ The Compose environment starts the browser client, FastAPI service, worker, Post
 6. Run `docker compose ps` to inspect container health. Process health and dependency readiness are intentionally separate so the browser can explain degraded startup.
 7. Run `docker compose down` to stop services without deleting data.
 
+Neo4j is a rebuildable projection. Use `python -m app.research_knowledge.graph_cli status` or `reconcile` inside the API container to inspect lag and drift. A full development rebuild requires `rebuild --confirm-derived-rebuild`; see [the graph operations contract](../docs/data/knowledge-graph-ontology.md#operations-and-recovery) before running it.
+
 The API is available at `http://localhost:8000`; its OpenAPI documentation is at `/api/docs` and dependency readiness is at `/api/v1/system/readiness`. Override host ports with `FRONTEND_PORT`, `API_PORT`, `POSTGRES_PORT`, `NEO4J_HTTP_PORT`, or `NEO4J_BOLT_PORT` in the untracked `.env` file.
 
 ## Submitted files and malware scanning

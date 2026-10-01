@@ -402,6 +402,33 @@ class WorkScope:
 
 
 @dataclass(frozen=True, slots=True)
+class GraphParticipationSource:
+    """One active, authoritative participation projected by RM-051."""
+
+    participation_id: UUID
+    user_id: UUID
+    contribution_role: str
+
+
+@dataclass(frozen=True, slots=True)
+class GraphAssignmentSource:
+    """One active, authoritative work-level assignment projected by RM-051."""
+
+    assignment_id: UUID
+    user_id: UUID
+    role: str
+
+
+@dataclass(frozen=True, slots=True)
+class GraphWorkSource:
+    """Provider-neutral verified facts exposed to the graph projection module."""
+
+    work: WorkScope
+    participations: tuple[GraphParticipationSource, ...]
+    assignments: tuple[GraphAssignmentSource, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class ReviewContext:
     """Workflow and authority provenance for a submitted review stage."""
 
@@ -485,6 +512,49 @@ def work_scope(connection: Connection, research_work_id: UUID) -> WorkScope | No
         status=work.status,
         title=work.title,
     )
+
+
+def graph_work_source(connection: Connection, research_work_id: UUID) -> GraphWorkSource | None:
+    """Return current verified relationship facts without exposing module-owned tables."""
+    scope = work_scope(connection, research_work_id)
+    if scope is None:
+        return None
+    participation_rows = connection.execute(
+        select(
+            research_participants.c.id,
+            research_participants.c.user_id,
+            research_participants.c.contribution_role,
+        )
+        .where(
+            research_participants.c.research_work_id == research_work_id,
+            research_participants.c.ended_at.is_(None),
+        )
+        .order_by(research_participants.c.contribution_role, research_participants.c.user_id)
+    )
+    assignment_rows = connection.execute(
+        select(work_assignments.c.id, work_assignments.c.user_id, work_assignments.c.role)
+        .where(
+            work_assignments.c.research_work_id == research_work_id,
+            work_assignments.c.ended_at.is_(None),
+        )
+        .order_by(work_assignments.c.role, work_assignments.c.user_id)
+    )
+    return GraphWorkSource(
+        work=scope,
+        participations=tuple(
+            GraphParticipationSource(row.id, row.user_id, row.contribution_role)
+            for row in participation_rows
+        ),
+        assignments=tuple(
+            GraphAssignmentSource(row.id, row.user_id, row.role) for row in assignment_rows
+        ),
+    )
+
+
+def graph_work_ids(connection: Connection) -> tuple[UUID, ...]:
+    """Stable ordering for reconciliation and deterministic full rebuilds."""
+    rows = connection.execute(select(research_works.c.id).order_by(research_works.c.id))
+    return tuple(rows.scalars())
 
 
 def work_access(
@@ -722,10 +792,15 @@ __all__ = [
     "ProgressStep",
     "WorkAccess",
     "WorkScope",
+    "GraphAssignmentSource",
+    "GraphParticipationSource",
+    "GraphWorkSource",
     "WorkAudience",
     "WorkflowProgress",
     "work_access",
     "work_scope",
+    "graph_work_ids",
+    "graph_work_source",
     "visible_work_condition",
     "visible_work_search_query",
     "workflow_progress",
