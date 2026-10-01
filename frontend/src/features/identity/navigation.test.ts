@@ -20,6 +20,7 @@ describe("role-aware navigation", () => {
     expect(labels(["workspace.department", "users.read_scoped"])).toEqual([
       "Dashboard",
       "Discover",
+      "Coverage",
       "Review queue",
       "Research portfolio",
     ]);
@@ -32,6 +33,7 @@ describe("role-aware navigation", () => {
     expect(labels(["workspace.faculty", "users.read_scoped"])).toEqual([
       "Dashboard",
       "Discover",
+      "Coverage",
       "Research portfolio",
       "Research reviews",
       "Standards",

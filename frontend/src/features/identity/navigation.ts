@@ -19,12 +19,19 @@ const SEARCH_CAPABILITIES = [
   "workspace.research_administration",
 ] as const;
 
+const COVERAGE_CAPABILITIES = [
+  "workspace.department",
+  "workspace.faculty",
+  "workspace.research_administration",
+] as const;
+
 export const NAVIGATION: readonly NavigationItem[] = [
   { to: "/", label: "Dashboard", capability: null },
   { to: "/proposals", label: "Proposals", capability: "workspace.research" },
   // Every role with research works opens the same portfolio, filtered by the server.
   { to: "/research", label: "Research", capability: "workspace.research" },
   { to: "/discover", label: "Discover", capability: SEARCH_CAPABILITIES },
+  { to: "/coverage", label: "Coverage", capability: COVERAGE_CAPABILITIES },
   {
     to: "/research-reviews",
     label: "Supervision",

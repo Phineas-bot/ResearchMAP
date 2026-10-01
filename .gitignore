@@ -18,6 +18,8 @@ build/
 node_modules/
 .pnpm-store/
 coverage/
+!frontend/src/features/coverage/
+!frontend/src/features/coverage/**
 *.tsbuildinfo
 frontend/dist/
 

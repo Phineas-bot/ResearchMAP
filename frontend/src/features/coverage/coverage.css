@@ -1,0 +1,134 @@
+.coverage-page {
+  gap: var(--space-5);
+}
+
+.coverage-controls {
+  padding: var(--space-5);
+}
+
+.coverage-controls__heading,
+.coverage-results__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.coverage-controls__heading h2,
+.coverage-results__heading h2,
+.coverage-detail h2 {
+  margin: 0;
+}
+
+.coverage-controls__heading p {
+  margin: var(--space-1) 0 0;
+}
+
+.coverage-controls__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+
+.coverage-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.coverage-results,
+.coverage-detail {
+  padding: var(--space-5);
+}
+
+.coverage-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.coverage-total__value {
+  color: var(--color-text);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}
+
+.coverage-rows {
+  margin: var(--space-5) calc(-1 * var(--space-5)) 0;
+  border-block: 1px solid var(--color-border);
+}
+
+.coverage-rows__head,
+.coverage-row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) 8rem 9rem;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) var(--space-5);
+}
+
+.coverage-rows__head {
+  color: var(--color-text-muted);
+  background: var(--color-sunken);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.coverage-rows ul,
+.coverage-detail__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coverage-row + .coverage-row,
+.coverage-detail__list li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.coverage-provenance {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-sm);
+}
+
+.coverage-detail > p {
+  margin: var(--space-3) 0;
+}
+
+.coverage-detail__list li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+}
+
+@media (max-width: 54rem) {
+  .coverage-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 36rem) {
+  .coverage-controls__heading,
+  .coverage-results__heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .coverage-total {
+    align-items: flex-start;
+  }
+
+  .coverage-rows__head {
+    display: none;
+  }
+
+  .coverage-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .coverage-row > :last-child {
+    grid-column: 1 / -1;
+  }
+}
