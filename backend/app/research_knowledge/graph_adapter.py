@@ -25,6 +25,8 @@ _NODE_MERGE_QUERIES: dict[str, LiteralString] = {
     "{kind: $kind, pg_id: $pg_id}) SET n = $properties",
     "ResearchOutput": "MERGE (n:ResearchMAPProjection:ResearchOutput "
     "{kind: $kind, pg_id: $pg_id}) SET n = $properties",
+    "ResearchArea": "MERGE (n:ResearchMAPProjection:ResearchArea "
+    "{kind: $kind, pg_id: $pg_id}) SET n = $properties",
 }
 _RELATIONSHIP_MERGE_QUERIES: dict[str, LiteralString] = {
     "CONTRIBUTED_TO": "MATCH (a:ResearchMAPProjection {kind: $start_kind, pg_id: $start_id}) "
@@ -39,6 +41,18 @@ _RELATIONSHIP_MERGE_QUERIES: dict[str, LiteralString] = {
     "PRODUCED": "MATCH (a:ResearchMAPProjection {kind: $start_kind, pg_id: $start_id}) "
     "MATCH (b:ResearchMAPProjection {kind: $end_kind, pg_id: $end_id}) "
     "MERGE (a)-[r:PRODUCED {research_work_id: $work_id}]->(b) SET r = $properties",
+    "BELONGS_TO": "MATCH (a:ResearchMAPProjection {kind: $start_kind, pg_id: $start_id}) "
+    "MATCH (b:ResearchMAPProjection {kind: $end_kind, pg_id: $end_id}) "
+    "MERGE (a)-[r:BELONGS_TO {research_work_id: $work_id}]->(b) SET r = $properties",
+    "RELATED_TO": "MATCH (a:ResearchMAPProjection {kind: $start_kind, pg_id: $start_id}) "
+    "MATCH (b:ResearchMAPProjection {kind: $end_kind, pg_id: $end_id}) "
+    "MERGE (a)-[r:RELATED_TO {research_work_id: $work_id}]->(b) SET r = $properties",
+    "EXTENDS": "MATCH (a:ResearchMAPProjection {kind: $start_kind, pg_id: $start_id}) "
+    "MATCH (b:ResearchMAPProjection {kind: $end_kind, pg_id: $end_id}) "
+    "MERGE (a)-[r:EXTENDS {research_work_id: $work_id}]->(b) SET r = $properties",
+    "INSPIRED_BY": "MATCH (a:ResearchMAPProjection {kind: $start_kind, pg_id: $start_id}) "
+    "MATCH (b:ResearchMAPProjection {kind: $end_kind, pg_id: $end_id}) "
+    "MERGE (a)-[r:INSPIRED_BY {research_work_id: $work_id}]->(b) SET r = $properties",
 }
 
 
@@ -62,6 +76,15 @@ class GraphStore(GraphProjector, Protocol):
     def work_ids(self) -> tuple[UUID, ...]: ...
 
     def inventory(self) -> ManagedGraphInventory: ...
+
+    def authorized_relationships(
+        self,
+        allowed_work_ids: Sequence[UUID],
+        relationship_types: Sequence[str],
+        *,
+        source_work_id: UUID | None = None,
+        area_id: UUID | None = None,
+    ) -> tuple[GraphRelationship, ...]: ...
 
     def replace_all(self, snapshots: Sequence[GraphSnapshot]) -> None: ...
 
@@ -98,7 +121,7 @@ class Neo4jGraphAdapter:
             "pg_id": str(node.pg_id),
             "projection_version": GRAPH_SCHEMA_VERSION,
         }
-        if node.label in {"ResearchWork", "ResearchOutput"}:
+        if node.label == "ResearchOutput":
             values["research_work_id"] = str(work_id)
         return values
 
@@ -148,6 +171,10 @@ class Neo4jGraphAdapter:
             "MATCH (n:ResearchMAPProjection:Researcher) "
             "WHERE NOT (n)-[{researchmap_managed: true}]->() DETACH DELETE n"
         ).consume()
+        transaction.run(
+            "MATCH (n:ResearchMAPProjection:ResearchArea) "
+            "WHERE NOT ()-[{researchmap_managed: true}]->(n) DETACH DELETE n"
+        ).consume()
 
     def project(self, snapshot: GraphSnapshot) -> None:
         try:
@@ -178,9 +205,8 @@ class Neo4jGraphAdapter:
                 node_result = session.run(
                     "MATCH (n:ResearchMAPProjection) "
                     "WHERE (n:ResearchWork AND n.pg_id = $work_id) "
-                    "OR (n:ResearchOutput AND n.research_work_id = $work_id) "
-                    "OR (n:Researcher AND EXISTS { MATCH (n)-[r]->(:ResearchWork "
-                    "{pg_id: $work_id}) WHERE r.researchmap_managed = true }) "
+                    "OR EXISTS { MATCH (n)-[r]-() WHERE r.researchmap_managed = true "
+                    "AND r.research_work_id = $work_id } "
                     "RETURN n.kind AS kind, n.pg_id AS pg_id, properties(n) AS properties",
                     work_id=str(work_id),
                 )
@@ -216,6 +242,57 @@ class Neo4jGraphAdapter:
                 nodes=nodes,
                 relationships=relationships,
             )
+        except GraphAdapterUnavailable:
+            raise
+        except Exception:
+            raise GraphAdapterUnavailable from None
+
+    def authorized_relationships(
+        self,
+        allowed_work_ids: Sequence[UUID],
+        relationship_types: Sequence[str],
+        *,
+        source_work_id: UUID | None = None,
+        area_id: UUID | None = None,
+    ) -> tuple[GraphRelationship, ...]:
+        """Traverse only the PostgreSQL-authorized work set supplied by the caller."""
+        requested = tuple(dict.fromkeys(relationship_types))
+        if not set(requested).issubset(RELATIONSHIP_TYPES):
+            raise ValueError("unsupported graph relationship type")
+        if not allowed_work_ids or not requested:
+            return ()
+        try:
+            with self._driver.session() as session:
+                records = session.run(
+                    "MATCH (a:ResearchMAPProjection)-[r]->(b:ResearchMAPProjection) "
+                    "WHERE r.researchmap_managed = true AND type(r) IN $relationship_types "
+                    "AND ((type(r) = 'BELONGS_TO' AND a.kind = 'ResearchWork' "
+                    "AND a.pg_id IN $allowed_work_ids AND b.kind = 'ResearchArea' "
+                    "AND ($area_id IS NULL OR b.pg_id = $area_id)) "
+                    "OR (type(r) <> 'BELONGS_TO' AND a.kind = 'ResearchWork' "
+                    "AND b.kind = 'ResearchWork' AND a.pg_id IN $allowed_work_ids "
+                    "AND b.pg_id IN $allowed_work_ids "
+                    "AND ($source_work_id IS NULL OR a.pg_id = $source_work_id "
+                    "OR b.pg_id = $source_work_id))) "
+                    "RETURN type(r) AS relationship_type, a.kind AS start_kind, "
+                    "a.pg_id AS start_id, b.kind AS end_kind, b.pg_id AS end_id, "
+                    "properties(r) AS properties ORDER BY relationship_type, start_id, end_id",
+                    relationship_types=list(requested),
+                    allowed_work_ids=[str(item) for item in allowed_work_ids],
+                    source_work_id=None if source_work_id is None else str(source_work_id),
+                    area_id=None if area_id is None else str(area_id),
+                )
+                return tuple(
+                    GraphRelationship(
+                        str(record["relationship_type"]),
+                        str(record["start_kind"]),
+                        UUID(str(record["start_id"])),
+                        str(record["end_kind"]),
+                        UUID(str(record["end_id"])),
+                        self._visible_properties(dict(record["properties"])),
+                    )
+                    for record in records
+                )
         except GraphAdapterUnavailable:
             raise
         except Exception:

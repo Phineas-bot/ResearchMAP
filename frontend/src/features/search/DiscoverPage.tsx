@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { type FormEvent, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -15,6 +15,9 @@ import { RESEARCH_TYPE_LABELS } from "../proposals/api";
 import {
   type SearchFacet,
   type SearchRequest,
+  getAreaGraph,
+  getLineage,
+  getRelatedWork,
   searchKeys,
   searchResearch,
 } from "./api";
@@ -101,9 +104,19 @@ function Facets({
   );
 }
 
-function SearchResultCard({ result }: { result: SearchPageResult }) {
+function SearchResultCard({
+  result,
+  selected,
+  onExplore,
+}: {
+  result: SearchPageResult;
+  selected: boolean;
+  onExplore: () => void;
+}) {
   return (
-    <li className="panel discover-result">
+    <li
+      className={`panel discover-result${selected ? " discover-result--selected" : ""}`}
+    >
       <div className="discover-result__head">
         <div>
           <Link to={result.research_work_url}>{result.title}</Link>
@@ -130,6 +143,14 @@ function SearchResultCard({ result }: { result: SearchPageResult }) {
           <Badge tone="info">Semantic relevance</Badge>
         )}
       </div>
+      <Button
+        size="sm"
+        variant={selected ? "primary" : "secondary"}
+        aria-pressed={selected}
+        onClick={onExplore}
+      >
+        {selected ? "Relationships selected" : "Explore relationships"}
+      </Button>
     </li>
   );
 }
@@ -138,11 +159,230 @@ type SearchPageResult = Awaited<
   ReturnType<typeof searchResearch>
 >["items"][number];
 
+function relationshipLabel(value: string) {
+  return value.toLowerCase().replaceAll("_", " ");
+}
+
+function RelationshipPanel({
+  work,
+  areaId,
+  onArea,
+  onClose,
+}: {
+  work: SearchPageResult;
+  areaId: string;
+  onArea: (areaId: string) => void;
+  onClose: () => void;
+}) {
+  const related = useQuery({
+    queryKey: searchKeys.related(work.research_work_id),
+    queryFn: ({ signal }) => getRelatedWork(work.research_work_id, signal),
+  });
+  const lineage = useQuery({
+    queryKey: searchKeys.lineage(work.research_work_id),
+    queryFn: ({ signal }) => getLineage(work.research_work_id, signal),
+  });
+  const area = useQuery({
+    queryKey: searchKeys.area(areaId),
+    queryFn: ({ signal }) => getAreaGraph(areaId, signal),
+    enabled: Boolean(areaId),
+  });
+  const nodes = new Map(
+    lineage.data?.nodes.map((node) => [node.research_work_id, node]) ?? [],
+  );
+
+  return (
+    <aside
+      className="panel discover-detail"
+      aria-labelledby="discover-detail-title"
+    >
+      <div className="discover-detail__head">
+        <div>
+          <p className="eyebrow">Selected research</p>
+          <h2 id="discover-detail-title">{work.title}</h2>
+        </div>
+        <Button size="sm" variant="ghost" onClick={onClose}>
+          Close
+        </Button>
+      </div>
+      <p className="muted">
+        Every relationship below is restricted to research your active role can
+        open.
+      </p>
+
+      {lineage.isPending || related.isPending ? (
+        <Skeleton label="Loading relationships…" rows={3} />
+      ) : null}
+      {lineage.isError ? (
+        <ProblemNotice
+          error={lineage.error}
+          fallback="Lineage could not be loaded."
+          onRetry={() => void lineage.refetch()}
+        />
+      ) : null}
+      {related.isError ? (
+        <ProblemNotice
+          error={related.error}
+          fallback="Related research could not be loaded."
+          onRetry={() => void related.refetch()}
+        />
+      ) : null}
+
+      {lineage.data ? (
+        <section aria-labelledby="lineage-title">
+          <div className="discover-detail__section-head">
+            <h3 id="lineage-title">Lineage</h3>
+            <span className="muted">Verified relationships</span>
+          </div>
+          {lineage.data.edges.length ? (
+            <>
+              <div className="lineage-visual" aria-hidden="true">
+                <span className="lineage-visual__node">{work.title}</span>
+                {lineage.data.edges.map((edge) => {
+                  const otherId =
+                    edge.source_id === work.research_work_id
+                      ? edge.target_id
+                      : edge.source_id;
+                  return (
+                    <div
+                      className="lineage-visual__step"
+                      key={`${edge.relationship_type}-${otherId}`}
+                    >
+                      <span>{relationshipLabel(edge.relationship_type)}</span>
+                      <span className="lineage-visual__node">
+                        {nodes.get(otherId)?.title ?? "Authorized research"}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              <ol className="relationship-list" aria-label="Lineage as a list">
+                {lineage.data.edges.map((edge) => {
+                  const otherId =
+                    edge.source_id === work.research_work_id
+                      ? edge.target_id
+                      : edge.source_id;
+                  const node = nodes.get(otherId);
+                  if (!node) return null;
+                  return (
+                    <li key={`${edge.relationship_type}-${otherId}`}>
+                      <Link to={node.research_work_url}>{node.title}</Link>
+                      <span className="muted">
+                        {relationshipLabel(edge.relationship_type)} ·{" "}
+                        {relationshipLabel(edge.basis)}
+                      </span>
+                      <Badge tone="success">Recorded</Badge>
+                    </li>
+                  );
+                })}
+              </ol>
+            </>
+          ) : (
+            <p className="muted">
+              No verified lineage is recorded for this work.
+            </p>
+          )}
+          {lineage.data.areas.length ? (
+            <div className="discover-areas">
+              <span className="muted">Research areas</span>
+              {lineage.data.areas.map((item) => (
+                <Button
+                  key={item.research_area_id}
+                  size="sm"
+                  variant={
+                    areaId === item.research_area_id ? "primary" : "secondary"
+                  }
+                  onClick={() => onArea(item.research_area_id)}
+                >
+                  {item.name}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {areaId ? (
+        <section aria-labelledby="area-graph-title">
+          <h3 id="area-graph-title">Research area</h3>
+          {area.isPending ? (
+            <Skeleton label="Loading research area…" rows={2} />
+          ) : null}
+          {area.isError ? (
+            <ProblemNotice
+              error={area.error}
+              fallback="The research area could not be loaded."
+              onRetry={() => void area.refetch()}
+            />
+          ) : null}
+          {area.data ? (
+            <>
+              <p>
+                <strong>{area.data.area.name}</strong>
+                <span className="muted">
+                  {" "}
+                  · {area.data.total} visible works
+                </span>
+              </p>
+              <ol
+                className="relationship-list"
+                aria-label="Research area works"
+              >
+                {area.data.nodes.map((node) => (
+                  <li key={node.research_work_id}>
+                    <Link to={node.research_work_url}>{node.title}</Link>
+                    <span className="muted">{node.department_name}</span>
+                  </li>
+                ))}
+              </ol>
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
+      {related.data ? (
+        <section aria-labelledby="related-title">
+          <div className="discover-detail__section-head">
+            <h3 id="related-title">Related work</h3>
+            <span className="muted">{related.data.total} visible</span>
+          </div>
+          {related.data.items.length ? (
+            <ol className="relationship-list">
+              {related.data.items.map((item) => (
+                <li key={item.research_work_id}>
+                  <Link to={item.research_work_url}>{item.title}</Link>
+                  <span className="muted">
+                    {relationshipLabel(item.relationship.basis)}
+                  </span>
+                  <Badge
+                    tone={
+                      item.relationship.kind === "RECORDED" ? "success" : "info"
+                    }
+                  >
+                    {item.relationship.kind === "RECORDED"
+                      ? "Recorded"
+                      : "Suggested"}
+                  </Badge>
+                  {item.snippet ? <p>{item.snippet}</p> : null}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="muted">No authorized related work is available.</p>
+          )}
+        </section>
+      ) : null}
+    </aside>
+  );
+}
+
 export function DiscoverPage() {
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const researchTypes = params.getAll("research_type");
   const departmentIds = params.getAll("department_id");
+  const selectedWorkId = params.get("work") ?? "";
+  const selectedAreaId = params.get("area") ?? "";
   const request: SearchRequest = { query, researchTypes, departmentIds };
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -161,6 +401,9 @@ export function DiscoverPage() {
   });
   const first = results.data?.pages[0];
   const items = results.data?.pages.flatMap((page) => page.items) ?? [];
+  const selectedWork = items.find(
+    (item) => item.research_work_id === selectedWorkId,
+  );
 
   const applyFilters = (types: string[], departments: string[]) => {
     const next = new URLSearchParams({ q: query });
@@ -235,7 +478,9 @@ export function DiscoverPage() {
         </Notice>
       ) : null}
       {first ? (
-        <div className="discover-layout">
+        <div
+          className={`discover-layout${selectedWork ? " discover-layout--detail" : ""}`}
+        >
           <aside className="discover-filters" aria-label="Search filters">
             <Facets
               title="Research type"
@@ -276,7 +521,17 @@ export function DiscoverPage() {
                 aria-label="Research search results"
               >
                 {items.map((item) => (
-                  <SearchResultCard key={item.research_work_id} result={item} />
+                  <SearchResultCard
+                    key={item.research_work_id}
+                    result={item}
+                    selected={item.research_work_id === selectedWorkId}
+                    onExplore={() => {
+                      const next = new URLSearchParams(params);
+                      next.set("work", item.research_work_id);
+                      next.delete("area");
+                      setParams(next);
+                    }}
+                  />
                 ))}
               </ol>
             )}
@@ -290,6 +545,23 @@ export function DiscoverPage() {
               </Button>
             ) : null}
           </section>
+          {selectedWork ? (
+            <RelationshipPanel
+              work={selectedWork}
+              areaId={selectedAreaId}
+              onArea={(value) => {
+                const next = new URLSearchParams(params);
+                next.set("area", value);
+                setParams(next);
+              }}
+              onClose={() => {
+                const next = new URLSearchParams(params);
+                next.delete("work");
+                next.delete("area");
+                setParams(next);
+              }}
+            />
+          ) : null}
         </div>
       ) : null}
     </div>

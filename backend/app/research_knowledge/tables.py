@@ -275,6 +275,79 @@ research_search_states = Table(
     Index("ix_research_search_states_work", "research_work_id", "status"),
 )
 
+# Authoritative governed classifications and explicitly validated work-to-work
+# relationships (RM-052). Candidate AI/similarity suggestions are never written
+# here; they remain advisory read-time evidence.
+research_areas = Table(
+    "research_areas",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("code", String(80), nullable=False, unique=True),
+    Column("name", String(160), nullable=False),
+    Column("active", Boolean(), nullable=False),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    CheckConstraint("length(code) BETWEEN 2 AND 80", name="code_length"),
+    CheckConstraint("length(name) BETWEEN 2 AND 160", name="name_length"),
+)
+
+research_work_areas = Table(
+    "research_work_areas",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("research_work_id", Uuid(), ForeignKey("research_works.id"), nullable=False),
+    Column("research_area_id", Uuid(), ForeignKey("research_areas.id"), nullable=False),
+    Column("source_type", String(50), nullable=False),
+    Column("source_record_id", Uuid(), nullable=False),
+    Column("validation_state", String(20), nullable=False),
+    Column("validated_by", Uuid(), ForeignKey("users.id")),
+    Column("validated_at", _TIMESTAMP),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    UniqueConstraint("research_work_id", "research_area_id"),
+    CheckConstraint(
+        "validation_state IN ('UNVERIFIED', 'VERIFIED', 'REJECTED')",
+        name="validation_state",
+    ),
+    CheckConstraint(
+        "(validation_state = 'VERIFIED') = (validated_at IS NOT NULL AND validated_by IS NOT NULL)",
+        name="verified_evidence",
+    ),
+    Index("ix_research_work_areas_area", "research_area_id", "validation_state"),
+)
+
+research_relationships = Table(
+    "research_relationships",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("source_work_id", Uuid(), ForeignKey("research_works.id"), nullable=False),
+    Column("target_work_id", Uuid(), ForeignKey("research_works.id"), nullable=False),
+    Column("relationship_type", String(30), nullable=False),
+    Column("basis", String(60), nullable=False),
+    Column("source_type", String(50), nullable=False),
+    Column("source_record_id", Uuid(), nullable=False),
+    Column("confidence", Float()),
+    Column("validation_state", String(20), nullable=False),
+    Column("validated_by", Uuid(), ForeignKey("users.id")),
+    Column("validated_at", _TIMESTAMP),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    UniqueConstraint("source_work_id", "target_work_id", "relationship_type"),
+    CheckConstraint("source_work_id <> target_work_id", name="distinct_works"),
+    CheckConstraint(
+        "relationship_type IN ('RELATED_TO', 'EXTENDS', 'INSPIRED_BY')",
+        name="relationship_type",
+    ),
+    CheckConstraint(
+        "validation_state IN ('UNVERIFIED', 'VERIFIED', 'REJECTED')",
+        name="validation_state",
+    ),
+    CheckConstraint(
+        "(validation_state = 'VERIFIED') = (validated_at IS NOT NULL AND validated_by IS NOT NULL)",
+        name="verified_evidence",
+    ),
+    CheckConstraint("confidence IS NULL OR confidence BETWEEN 0 AND 1", name="confidence"),
+    Index("ix_research_relationships_source", "source_work_id", "validation_state"),
+    Index("ix_research_relationships_target", "target_work_id", "validation_state"),
+)
+
 # PostgreSQL-owned status for the rebuildable RM-051 Neo4j projection. The desired digest
 # changes with authoritative facts; the last projected digest remains visible while lagged.
 graph_projection_states = Table(
