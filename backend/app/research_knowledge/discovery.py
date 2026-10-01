@@ -205,12 +205,25 @@ def _latest_search_documents(
     return latest
 
 
+def _float_vector(value: object) -> list[float] | None:
+    if not isinstance(value, list):
+        return None
+    values: list[float] = []
+    for item in cast(list[object], value):
+        if not isinstance(item, (int, float)):
+            return None
+        values.append(float(item))
+    return values
+
+
 def _cosine(left: object, right: object) -> float | None:
-    if not isinstance(left, list) or not isinstance(right, list) or len(left) != len(right):
+    left_values = _float_vector(left)
+    right_values = _float_vector(right)
+    if left_values is None or right_values is None or len(left_values) != len(right_values):
         return None
     return max(
         0.0,
-        min(1.0, sum(float(a) * float(b) for a, b in zip(left, right, strict=True))),
+        min(1.0, sum(a * b for a, b in zip(left_values, right_values, strict=True))),
     )
 
 

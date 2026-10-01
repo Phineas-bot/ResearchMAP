@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from api_support import API, body
+from conftest import AppFactory
 from research_support import Actor, approved_work, department_of, grant
 from sqlalchemy import Engine
 from test_graph_projection import MemoryGraph
@@ -90,7 +91,7 @@ def _verified_graph_facts(
 
 
 def test_hidden_graph_facts_leave_no_nodes_edges_counts_or_navigation(
-    app_factory,
+    app_factory: AppFactory,
     database: Engine,
     people: dict[str, UUID],
 ) -> None:
@@ -144,7 +145,7 @@ def test_hidden_graph_facts_leave_no_nodes_edges_counts_or_navigation(
 
 
 def test_recorded_related_work_uses_only_visible_verified_edges(
-    app_factory,
+    app_factory: AppFactory,
     database: Engine,
     people: dict[str, UUID],
 ) -> None:
