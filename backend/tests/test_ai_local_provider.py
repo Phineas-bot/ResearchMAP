@@ -1,6 +1,8 @@
 """The local LLM adapter, its configuration, and the app's tolerance of a missing model."""
 
 import json
+import re
+from pathlib import Path
 from typing import Any
 from urllib.error import URLError
 from urllib.request import Request
@@ -256,3 +258,24 @@ def test_application_starts_with_ai_disabled_by_default() -> None:
     app = create_app()
 
     assert app.state.ai_gateway.health().state == "disabled"
+
+
+def test_compose_and_env_example_forward_every_ai_setting() -> None:
+    """Compose passes only mapped variables into the API container (no ``env_file``)."""
+    repository = Path(__file__).resolve().parents[2]
+    compose = repository / "compose.yaml"
+    if not compose.exists():
+        pytest.skip("compose.yaml is outside this checkout (backend-only image)")
+    from app.integrations import ai_settings
+
+    read = set(re.findall(r'"(AI_[A-Z_]+)"', Path(ai_settings.__file__).read_text("utf-8")))
+    api_service = re.search(r"(?ms)^  api:\n(.*?)(?=^  \S)", compose.read_text("utf-8"))
+    assert api_service is not None
+    forwarded = set(re.findall(r"(?m)^\s+(AI_[A-Z_]+):", api_service.group(1)))
+    documented = set(
+        re.findall(r"(?m)^(AI_[A-Z_]+)=", (repository / ".env.example").read_text("utf-8"))
+    )
+
+    assert read
+    assert read - forwarded == set()
+    assert read - documented == set()
