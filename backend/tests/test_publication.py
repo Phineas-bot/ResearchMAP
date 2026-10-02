@@ -243,6 +243,7 @@ def test_request_authorization_eligibility_and_request_idempotency(
     visible_but_not_participant = request_publication(
         Actor(app_factory(), "coordinator").act_as("department_coordinator"),
         output_id,
+        rights_basis="",
     )
     assert visible_but_not_participant.status_code == 403
     assert body(visible_but_not_participant)["error"]["code"] == (
@@ -325,9 +326,7 @@ def test_rejection_creates_no_projection_and_terminal_evidence_is_immutable(
 
     forbidden_queue = Actor(app_factory(), "admin").client.get(f"{API}/publication-requests")
     research_admin = Actor(app_factory(), "coordinator").act_as("research_administrator")
-    forbidden_research_admin_queue = research_admin.client.get(
-        f"{API}/publication-requests"
-    )
+    forbidden_research_admin_queue = research_admin.client.get(f"{API}/publication-requests")
     coordinator = Actor(app_factory(), "coordinator").act_as("department_coordinator")
     forbidden_decision = coordinator.client.post(
         f"{API}/publication-requests/{request['id']}/decisions",
@@ -488,7 +487,7 @@ def test_publication_migration_round_trip_and_guarded_rollback(
     config = Config(str(BACKEND_ROOT / "alembic.ini"))
     config.set_main_option("sqlalchemy.url", os.environ["TEST_DATABASE_URL"].replace("%", "%%"))
     monkeypatch.setenv("RESEARCHMAP_ENV", "test")
-    command.downgrade(config, "20261013_0022_collaboration_recognition")
+    command.downgrade(config, "20261013_0022")
     command.upgrade(config, "head")
     with database.connect() as connection:
         assert (

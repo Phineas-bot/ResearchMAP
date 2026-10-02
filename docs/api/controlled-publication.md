@@ -16,7 +16,7 @@ An internal `ResearchOutput` never becomes public by itself. RM-070 records a go
 | Method and path | Purpose |
 | --- | --- |
 | `POST /api/v1/research-outputs/{id}/publication-requests` | Create the frozen request with `metadata_fields`, `public_summary`, `rights_basis`, `full_text_permission`, `source_submission_version_id` and `embargo`. Requires `Idempotency-Key` and `X-CSRF-Token`; returns `201`, or `200` for an exact retry. |
-| `GET /api/v1/research-outputs/{id}/publication-requests` | Requests for an output, visible to its requesting researcher or the owning faculty reviewer. |
+| `GET /api/v1/research-outputs/{id}/publication-requests` | The current researcher's requests for an output. Faculty reviewers use the scoped review queue. |
 | `GET /api/v1/publication-requests?state=PENDING\|DECIDED` | Faculty-scoped review queue. |
 | `GET /api/v1/publication-requests/{id}` | Frozen request, terminal decision and projection provenance, when visible. |
 | `POST /api/v1/publication-requests/{id}/decisions` | Record `APPROVED` or `REJECTED` with a 102,000-character rationale. Requires `Idempotency-Key` and `X-CSRF-Token`; returns `201`, or `200` for an exact retry or the identical terminal decision. |

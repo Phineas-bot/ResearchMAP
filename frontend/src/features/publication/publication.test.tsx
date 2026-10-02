@@ -172,6 +172,7 @@ describe("governed publication", () => {
     );
 
     await screen.findByText("Publication request recorded");
+    expect(await seriousViolations()).toEqual([]);
     const post = calls.find((call) =>
       call.key.endsWith("/publication-requests"),
     );
@@ -241,6 +242,7 @@ describe("governed publication", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reject publication" }));
 
     await screen.findByText("Publication decision recorded");
+    expect(await seriousViolations()).toEqual([]);
     const post = calls.find((call) => call.key.endsWith("/decisions"));
     expect(header(post?.init, "Idempotency-Key")).toBeTruthy();
     expect(JSON.parse(String(post?.init?.body))).toEqual({

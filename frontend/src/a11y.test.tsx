@@ -1282,4 +1282,82 @@ describe("accessibility of the restyled screens", () => {
     );
     expect(await seriousViolations()).toEqual([]);
   });
+
+  it("publication review queue and decision form", async () => {
+    const facultyRole: RoleAssignment = {
+      ...role(
+        "faculty_administrator",
+        "Faculty Administrator / Dean",
+        "a-publication",
+      ),
+      scope: {
+        level: "faculty",
+        faculty: { id: "sci", code: "SCI", name: "Faculty of Science" },
+        department: null,
+      },
+    };
+    const asFaculty = () =>
+      json(
+        200,
+        me({
+          active_role: facultyRole,
+          roles: [facultyRole],
+          capabilities: ["workspace.faculty", "users.read_scoped"],
+        }),
+      );
+    const request = {
+      id: "publication-1",
+      state: "PENDING",
+      output: {
+        id: "output-1",
+        title: "Campus occupancy dataset",
+        output_type: "DATASET",
+      },
+      research_work: {
+        id: "work-1",
+        research_type: "BSC_PROJECT",
+        faculty: "Faculty of Science",
+        department: "Computer Science",
+      },
+      requested_by: { id: "u1", display_name: "Rui Researcher" },
+      requested_at: "2026-10-01T10:00:00Z",
+      metadata_fields: ["TITLE", "PUBLIC_SUMMARY"],
+      public_summary: "An approved public summary.",
+      rights_basis:
+        "The research team owns this dataset and permits institutional release.",
+      eligibility: {
+        eligible: true,
+        work_status: "completed",
+        reason: "ELIGIBLE_COMPLETED_OR_ARCHIVED",
+      },
+      file_intent: {
+        full_text_permission: false,
+        source_submission_version: null,
+      },
+      embargo: { scope: "NONE", until: null },
+      decision: null,
+      publication_record: null,
+    };
+    mockApi({
+      "GET /api/v1/me": [asFaculty, asFaculty],
+      "GET /api/v1/publication-requests": () => json(200, { items: [request] }),
+      "GET /api/v1/publication-requests/publication-1": () =>
+        json(200, request),
+    });
+
+    renderAt("/publication-requests");
+    await screen.findByRole("list", { name: "Publication requests" });
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/publication-requests/publication-1");
+    const decision = await screen.findByRole("region", { name: "Decision" });
+    fireEvent.click(
+      within(decision).getByRole("button", { name: "Approve publication" }),
+    );
+    expect(await within(decision).findByRole("alert")).toHaveTextContent(
+      "Explain the decision in at least 10 characters.",
+    );
+    expect(await seriousViolations()).toEqual([]);
+  });
 });

@@ -11,8 +11,8 @@ from uuid import UUID, uuid4
 from sqlalchemy import Connection, RowMapping, exists, select
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 
-from app.documents_submissions.outputs import OutputRuleError
 from app.documents_submissions.public import (
+    OutputRuleError,
     PublicationVersionSource,
     lock_publication_output,
     publication_version_source,
@@ -340,13 +340,6 @@ def create_request(
         output, access = lock_publication_output(connection, principal, output_id, now=now)
     except OutputRuleError as error:
         raise _not_found() from error
-    selected, summary = _validate_fields(metadata_fields, public_summary)
-    rights = _clean(rights_basis)
-    if rights is None or not 10 <= len(rights) <= 2000:
-        raise _invalid(
-            "body.rights_basis",
-            "Explain the rights basis in 10 to 2,000 characters.",
-        )
     if not access.as_participant:
         raise PublicationRuleError(
             "forbidden",
@@ -359,14 +352,19 @@ def create_request(
             "publication_not_eligible",
             "Publication can be requested only after the ResearchWork is completed.",
         )
+    selected, summary = _validate_fields(metadata_fields, public_summary)
+    rights = _clean(rights_basis)
+    if rights is None or not 10 <= len(rights) <= 2000:
+        raise _invalid(
+            "body.rights_basis",
+            "Explain the rights basis in 10 to 2,000 characters.",
+        )
     if embargo_scope not in EMBARGO_SCOPES:
         raise _invalid("body.embargo.scope", "Choose a supported embargo scope.")
     if embargo_scope == "NONE" and embargo_until is not None:
         raise _invalid("body.embargo.until", "Remove the embargo date when no embargo applies.")
     if embargo_scope != "NONE" and (
-        embargo_until is None
-        or embargo_until.utcoffset() != timedelta(0)
-        or embargo_until <= now
+        embargo_until is None or embargo_until.utcoffset() != timedelta(0) or embargo_until <= now
     ):
         raise _invalid("body.embargo.until", "Choose a future UTC embargo release time.")
     if embargo_scope == "FULL_TEXT" and not full_text_permission:
@@ -558,7 +556,10 @@ def requests_for_output(
         )
     rows = connection.execute(
         select(publication_requests)
-        .where(publication_requests.c.research_output_id == output.id)
+        .where(
+            publication_requests.c.research_output_id == output.id,
+            publication_requests.c.requested_by == principal.user_id,
+        )
         .order_by(publication_requests.c.requested_at.desc())
     ).mappings()
     return [_request(connection, row) for row in rows]

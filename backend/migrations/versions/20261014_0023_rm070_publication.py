@@ -1,7 +1,7 @@
 """Governed publication requests, decisions, and allowlisted projections.
 
-Revision ID: 20261014_0023_rm070
-Revises: 20261013_0022_collaboration_recognition
+Revision ID: 20261014_0023
+Revises: 20261013_0022
 """
 
 import os
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "20261014_0023_rm070"
-down_revision = "20261013_0022_collaboration_recognition"
+revision = "20261014_0023"
+down_revision = "20261013_0022"
 branch_labels = None
 depends_on = None
 
@@ -82,8 +82,8 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "jsonb_typeof(metadata_fields) = 'array' "
             "AND metadata_fields <@ "
-            "'[\"TITLE\", \"PUBLIC_SUMMARY\", \"RESEARCH_TYPE\", \"OUTPUT_TYPE\", "
-            "\"FACULTY\", \"DEPARTMENT\"]'::jsonb "
+            '\'["TITLE", "PUBLIC_SUMMARY", "RESEARCH_TYPE", "OUTPUT_TYPE", '
+            '"FACULTY", "DEPARTMENT"]\'::jsonb '
             "AND metadata_fields @> '[\"TITLE\"]'::jsonb",
             name=op.f("ck_publication_requests_metadata_allowlist"),
         ),
@@ -212,8 +212,8 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "jsonb_typeof(metadata_fields) = 'array' "
             "AND metadata_fields <@ "
-            "'[\"TITLE\", \"PUBLIC_SUMMARY\", \"RESEARCH_TYPE\", \"OUTPUT_TYPE\", "
-            "\"FACULTY\", \"DEPARTMENT\"]'::jsonb "
+            '\'["TITLE", "PUBLIC_SUMMARY", "RESEARCH_TYPE", "OUTPUT_TYPE", '
+            '"FACULTY", "DEPARTMENT"]\'::jsonb '
             "AND metadata_fields @> '[\"TITLE\"]'::jsonb",
             name=op.f("ck_publication_records_metadata_allowlist"),
         ),

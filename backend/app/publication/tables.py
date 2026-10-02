@@ -89,8 +89,8 @@ publication_requests = Table(
     CheckConstraint(
         "jsonb_typeof(metadata_fields) = 'array' "
         "AND metadata_fields <@ "
-        "'[\"TITLE\", \"PUBLIC_SUMMARY\", \"RESEARCH_TYPE\", \"OUTPUT_TYPE\", "
-        "\"FACULTY\", \"DEPARTMENT\"]'::jsonb "
+        '\'["TITLE", "PUBLIC_SUMMARY", "RESEARCH_TYPE", "OUTPUT_TYPE", '
+        '"FACULTY", "DEPARTMENT"]\'::jsonb '
         "AND metadata_fields @> '[\"TITLE\"]'::jsonb",
         name="metadata_allowlist",
     ),
@@ -169,8 +169,8 @@ publication_records = Table(
     CheckConstraint(
         "jsonb_typeof(metadata_fields) = 'array' "
         "AND metadata_fields <@ "
-        "'[\"TITLE\", \"PUBLIC_SUMMARY\", \"RESEARCH_TYPE\", \"OUTPUT_TYPE\", "
-        "\"FACULTY\", \"DEPARTMENT\"]'::jsonb "
+        '\'["TITLE", "PUBLIC_SUMMARY", "RESEARCH_TYPE", "OUTPUT_TYPE", '
+        '"FACULTY", "DEPARTMENT"]\'::jsonb '
         "AND metadata_fields @> '[\"TITLE\"]'::jsonb",
         name="metadata_allowlist",
     ),
