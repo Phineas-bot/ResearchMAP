@@ -41,3 +41,17 @@ reject changes to a profile, to a frozen version, to activations, and to a termi
 its findings.
 Migration 20261006_0015 may be removed only in a development or test environment, and
 only while every one of its tables is empty.
+
+## RM-061 collaboration requests and recognition
+
+collaboration_recognition owns collaboration_requests (work, optional output, department,
+kind, requester, recipient, status, current revision, clarification rounds and a version
+counting transitions), collaboration_request_revisions (immutable structured content per
+revision), collaboration_request_transitions (append-only state history with actor, role,
+note and idempotency key) and recognitions (category, title, awarding body, achievement
+date, evidence, verifier and a single revocation). A partial unique index allows one open
+request per requester and work; unique keys make every command idempotent per actor.
+Triggers keep revisions and transitions append-only, let a request change only its state
+columns, and let a recognition change only to record its revocation once.
+Migration 20261013_0022 may be removed only in a development or test environment, and only
+while every one of its tables is empty.

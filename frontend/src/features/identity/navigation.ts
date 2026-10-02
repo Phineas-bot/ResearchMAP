@@ -31,6 +31,12 @@ export const NAVIGATION: readonly NavigationItem[] = [
   // Every role with research works opens the same portfolio, filtered by the server.
   { to: "/research", label: "Research", capability: "workspace.research" },
   { to: "/discover", label: "Discover", capability: SEARCH_CAPABILITIES },
+  // Requests are sent and answered only while acting as a researcher (RM-061).
+  {
+    to: "/collaboration",
+    label: "Collaboration",
+    capability: "workspace.research",
+  },
   { to: "/coverage", label: "Coverage", capability: COVERAGE_CAPABILITIES },
   {
     to: "/research-reviews",

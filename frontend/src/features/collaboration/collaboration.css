@@ -1,0 +1,153 @@
+/* Collaboration requests (RM-061): layout only; colours, type and radii come from tokens. */
+.rows--requests {
+  --rows-columns: minmax(0, 1fr) 11rem 7rem;
+}
+
+.rows--eligible {
+  --rows-columns: minmax(0, 1fr) 11rem 7rem;
+}
+
+.request-row--selected {
+  background: var(--color-accent-soft);
+}
+
+.request-row__text,
+.eligible-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.request-row__direction {
+  color: var(--color-text-muted);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.request-row__link {
+  color: var(--color-text);
+  font-weight: var(--weight-regular);
+  text-decoration: none;
+}
+
+.request-row__link:hover {
+  text-decoration: underline;
+}
+
+.request-row__change {
+  font-size: var(--text-sm);
+}
+
+.request-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.request-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.request-panel__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.request-panel__title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.request-panel__person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.request-panel__person > span:last-child {
+  display: flex;
+  flex-direction: column;
+}
+
+.request-panel__small {
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.request-facts {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-sunken);
+}
+
+.request-panel__actions,
+.request-decision {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.request-decision__actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.request-panel__visibility {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.request-quote {
+  margin: 0;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--color-border);
+  color: var(--color-text);
+  white-space: pre-line;
+}
+
+.request-compose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Narrow screens: the row's text spans the card, with its status and time below. */
+@media (max-width: 900px) {
+  .request-row,
+  .eligible-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "text text"
+      "status change";
+    gap: var(--space-3);
+  }
+
+  .request-row__text,
+  .eligible-row__text {
+    grid-area: text;
+  }
+
+  .request-row__status,
+  .eligible-row__kind {
+    grid-area: status;
+  }
+
+  .request-row__change,
+  .eligible-row__action {
+    grid-area: change;
+  }
+}

@@ -6,6 +6,7 @@
   may see a version: that stays in ``versions``.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -115,6 +116,40 @@ def graph_outputs(connection: Connection, research_work_id: UUID) -> tuple[Graph
         .order_by(research_outputs.c.id)
     )
     return tuple(GraphOutputSource(row.id, row.output_type) for row in rows)
+
+
+@dataclass(frozen=True, slots=True)
+class OutputSummary:
+    """A recorded output's type and title, without its description or files (RM-061)."""
+
+    id: UUID
+    research_work_id: UUID
+    output_type: str
+    title: str
+
+
+def output_summaries(
+    connection: Connection, research_work_ids: Sequence[UUID]
+) -> dict[UUID, tuple[OutputSummary, ...]]:
+    """Recorded outputs of works the caller has already authorized, oldest first."""
+    if not research_work_ids:
+        return {}
+    rows = connection.execute(
+        select(
+            research_outputs.c.id,
+            research_outputs.c.research_work_id,
+            research_outputs.c.output_type,
+            research_outputs.c.title,
+        )
+        .where(research_outputs.c.research_work_id.in_(set(research_work_ids)))
+        .order_by(research_outputs.c.created_at, research_outputs.c.id)
+    )
+    found: dict[UUID, list[OutputSummary]] = {}
+    for row in rows:
+        found.setdefault(row.research_work_id, []).append(
+            OutputSummary(row.id, row.research_work_id, row.output_type, row.title)
+        )
+    return {work_id: tuple(items) for work_id, items in found.items()}
 
 
 @dataclass(frozen=True, slots=True)

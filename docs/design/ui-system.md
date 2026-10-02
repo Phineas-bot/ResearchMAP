@@ -119,7 +119,7 @@ These images are the approved Ledger mockups, rendered from the design canvas. T
 | Related-work report, as a coordinator sees it | [desktop-related-work-report](screens/desktop-related-work-report.png) | [phone-related-work-report](screens/phone-related-work-report.png) | Yes (RM-022), as the Evidence tab of the proposal and review pages |
 | Related-work check states and queue pills | [desktop-related-work-states](screens/desktop-related-work-states.png) | | Yes (RM-022) |
 | Discover | [desktop-discover](screens/desktop-discover.png) | | No: RM-050 (#29), RM-052 (#31) |
-| Collaboration requests | [desktop-collaboration](screens/desktop-collaboration.png) | | No: RM-061 (#33) |
+| Collaboration requests | [desktop-collaboration](screens/desktop-collaboration.png) | | Yes (RM-061), with a New request page built from the list toolbar, row list and form patterns |
 
 Shown in the images but not built yet:
 
@@ -129,6 +129,7 @@ Shown in the images but not built yet:
 - **Evidence:** the editor's Edit, History and Evidence tabs are built as a detail page (Current revision, Full history and Evidence tabs) with a separate edit page. The related-work check panel sits beside the revision trail (RM-022).
 - **Keywords:** the images show keyword chips; the built form uses one comma-separated field.
 - **Review queue:** the proposal reviewer column, "Assign reviewer" and the preview panel beside the list are not built: V1 policy has the coordinator decide proposals, and reviewer assignment for submissions comes with RM-041. The Decided tab lists all decided proposals rather than "this term". Each queued proposal opens on its own read-only page instead of the preview panel. The Related work column shows the check's state; "Ready" replaces the image's "4 related" until an evaluated threshold exists.
+- **Collaboration:** the request panel shows the other person's name without their study level or department, which the API does not expose. Its closing line says the decision is recorded and shown to the other person; it does not promise a notification until RM-072 (#37) delivers them. Recognition is recorded through the API only; its management screen and the ResearchWork Recognition tab need an approved design.
 - **Sign-in:** the Help link and the footer links (accessibility statement, privacy notice, service status) wait for those pages to exist.
 
 ## Components
