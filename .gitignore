@@ -20,6 +20,8 @@ node_modules/
 coverage/
 !frontend/src/features/coverage/
 !frontend/src/features/coverage/**
+!frontend/src/features/publication/
+!frontend/src/features/publication/**
 *.tsbuildinfo
 frontend/dist/
 

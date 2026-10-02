@@ -70,6 +70,11 @@ export const NAVIGATION: readonly NavigationItem[] = [
   },
   { to: "/standards", label: "Standards", capability: "workspace.faculty" },
   {
+    to: "/publication-requests",
+    label: "Publication requests",
+    capability: "workspace.faculty",
+  },
+  {
     to: "/research",
     label: "Research portfolio",
     capability: "workspace.research_administration",

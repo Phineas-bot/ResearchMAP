@@ -490,6 +490,25 @@ describe("Deliverables", () => {
 });
 
 describe("Outputs", () => {
+  it("offers publication only to a participant on completed work", async () => {
+    page({
+      "GET /api/v1/research-works/w1": () =>
+        json(200, researchWork({ status: "completed", audience: "owner" })),
+      "GET /api/v1/research-works/w1/outputs": () =>
+        json(200, {
+          items: [dataset],
+          allowed_types: allowed,
+          can_create: false,
+        }),
+    });
+    renderAt("/research-works/w1");
+
+    const section = await screen.findByRole("region", { name: "Outputs" });
+    expect(
+      await within(section).findByRole("link", { name: "Request publication" }),
+    ).toHaveAttribute("href", "/research-outputs/o1/publication-request");
+  });
+
   it("adds an output of an allowed type with an idempotency key", async () => {
     const calls = page({
       "GET /api/v1/research-works/w1/outputs": [
@@ -578,6 +597,9 @@ describe("Outputs", () => {
     const section = await screen.findByRole("region", { name: "Outputs" });
     expect(await within(section).findByText("Occupancy dataset")).toBeVisible();
     expect(within(section).queryByRole("button")).toBeNull();
+    expect(
+      within(section).queryByRole("link", { name: "Request publication" }),
+    ).toBeNull();
     expect(section).toHaveTextContent(
       "Publishing one needs a separate approval.",
     );

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { isApiProblemError } from "../../api/client";
 import { Button } from "../../ui/Button";
@@ -195,7 +196,15 @@ function AddOutputForm({
  * What the work produces: articles, datasets, software and more. Internal records with
  * the work's visibility; publishing one needs the separate publication approval.
  */
-export function OutputsSection({ me, workId }: { me: Me; workId: string }) {
+export function OutputsSection({
+  me,
+  workId,
+  canRequestPublication,
+}: {
+  me: Me;
+  workId: string;
+  canRequestPublication: boolean;
+}) {
   const titleId = useId();
   const outputs = useOutputs(workId);
   const [adding, setAdding] = useState(false);
@@ -254,6 +263,21 @@ export function OutputsSection({ me, workId }: { me: Me; workId: string }) {
                     Added by {output.created_by.display_name},{" "}
                     <When value={output.created_at} />
                   </span>
+                  {canRequestPublication ? (
+                    <div className="output-list__actions">
+                      <Button asChild size="sm" variant="secondary">
+                        <Link
+                          to={
+                            "/research-outputs/" +
+                            output.id +
+                            "/publication-request"
+                          }
+                        >
+                          Request publication
+                        </Link>
+                      </Button>
+                    </div>
+                  ) : null}
                   {output.output_type === "SOFTWARE" ? (
                     <GitHubRepositoryPanel me={me} output={output} />
                   ) : null}

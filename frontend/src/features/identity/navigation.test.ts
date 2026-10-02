@@ -38,6 +38,7 @@ describe("role-aware navigation", () => {
       "Research portfolio",
       "Research reviews",
       "Standards",
+      "Publication requests",
     ]);
   });
 
