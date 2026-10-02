@@ -30,6 +30,11 @@ import { AppShell } from "./AppShell";
 import { DashboardPage } from "./DashboardPage";
 import { StandardsPage } from "../features/standards/StandardsPage";
 import { CoveragePage } from "../features/coverage/CoveragePage";
+import { CollaborationPage } from "../features/collaboration/CollaborationPage";
+import {
+  NewRequestPage,
+  ReviseRequestPage,
+} from "../features/collaboration/RequestPages";
 
 function WorkspaceArea({ label }: { label: string }) {
   return (
@@ -89,6 +94,12 @@ function AuthenticatedApp({ me }: { me: Me }) {
         <Route path="standards" element={<StandardsPage me={me} />} />
         <Route path="discover" element={<DiscoverPage />} />
         <Route path="coverage" element={<CoveragePage me={me} />} />
+        <Route path="collaboration" element={<CollaborationPage me={me} />} />
+        <Route path="collaboration/new" element={<NewRequestPage me={me} />} />
+        <Route
+          path="collaboration/requests/:requestId/revise"
+          element={<ReviseRequestPage me={me} />}
+        />
         <Route
           path="research-works/:researchWorkId"
           element={<ResearchWorkPage me={me} />}
@@ -105,6 +116,7 @@ function AuthenticatedApp({ me }: { me: Me }) {
               "/standards",
               "/discover",
               "/coverage",
+              "/collaboration",
             ].includes(item.to),
         ).map((item) => (
           <Route

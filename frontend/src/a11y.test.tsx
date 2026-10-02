@@ -1187,4 +1187,99 @@ describe("accessibility of the restyled screens", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("3 problems");
     expect(await seriousViolations()).toEqual([]);
   });
+
+  it("collaboration requests with one open, and a new request after a failed submit", async () => {
+    const daniel = { id: "u2", display_name: "Daniel Mensah" };
+    const request = {
+      id: "r1",
+      kind: "CONTINUATION",
+      status: "PENDING",
+      direction: "RECEIVED",
+      visibility: "PARTIES_ONLY",
+      research_work_id: "w1",
+      work_title: "Accessible bus timetables for low-vision riders",
+      research_type: "BSC_PROJECT",
+      output: null,
+      requester: daniel,
+      recipient: { id: "u1", display_name: "Rui" },
+      revision: {
+        number: 1,
+        summary: "Continue your research as my final-year project",
+        plan: "Add real-time arrival announcements and test them with riders.",
+        asks_for: "Your survey questions and interview guide",
+        created_at: "2026-09-30T10:00:00Z",
+      },
+      clarification_rounds: 0,
+      max_clarification_rounds: 2,
+      created_at: "2026-09-30T10:00:00Z",
+      updated_at: "2026-09-30T10:00:00Z",
+      history: [
+        {
+          sequence: 1,
+          action: "REQUESTED",
+          from_status: null,
+          to_status: "PENDING",
+          revision_number: 1,
+          note: null,
+          actor: daniel,
+          occurred_at: "2026-09-30T10:00:00Z",
+        },
+      ],
+      can_decide: true,
+      can_request_clarification: true,
+      can_withdraw: false,
+      can_revise: false,
+    };
+    mockApi({
+      "GET /api/v1/me": () => json(200, me()),
+      "GET /api/v1/collaboration-requests": () =>
+        json(200, {
+          box: "all",
+          counts: { all: 1, received: 1, sent: 0, needs_decision: 1 },
+          items: [{ ...request, history: [] }],
+          next_cursor: null,
+        }),
+      "GET /api/v1/collaboration-requests/r1": () => json(200, request),
+    });
+    renderAt("/collaboration");
+    const panel = await screen.findByRole("region", {
+      name: "Continue: Accessible bus timetables for low-vision riders",
+    });
+    fireEvent.click(
+      within(panel).getByRole("button", { name: "Ask for clarification" }),
+    );
+    expect(await within(panel).findByRole("alert")).toBeVisible();
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+    vi.unstubAllGlobals();
+
+    mockApi({
+      "GET /api/v1/me": () => json(200, me()),
+      "GET /api/v1/collaboration/eligible-works": () =>
+        json(200, {
+          items: [
+            {
+              research_work_id: "w3",
+              title: "Low-power LoRa sensor mesh for smart buildings",
+              research_type: "BSC_PROJECT",
+              status: "active",
+              kind: "CONTRIBUTION",
+              registered_year: 2026,
+              lead: { id: "u3", display_name: "Kofi Boateng" },
+              outputs: [],
+            },
+          ],
+          next_cursor: null,
+        }),
+    });
+    renderAt("/collaboration/new?work=w3");
+    const form = await screen.findByRole("region", {
+      name: "Contribute: Low-power LoRa sensor mesh for smart buildings",
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Send request" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "3 problems",
+    );
+    expect(await seriousViolations()).toEqual([]);
+  });
 });
