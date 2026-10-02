@@ -17,6 +17,49 @@ depends_on = None
 
 
 def upgrade() -> None:
+    is_postgres = op.get_bind().dialect.name == "postgresql"
+    json_type = postgresql.JSONB() if is_postgres else sa.JSON()
+    request_json_constraints = (
+        (
+            sa.CheckConstraint(
+                "(metadata_fields ? 'PUBLIC_SUMMARY') = (public_summary IS NOT NULL)",
+                name=op.f("ck_publication_requests_public_summary_selection"),
+            ),
+            sa.CheckConstraint(
+                "jsonb_typeof(metadata_fields) = 'array' "
+                "AND metadata_fields <@ "
+                '\'["TITLE", "PUBLIC_SUMMARY", "RESEARCH_TYPE", "OUTPUT_TYPE", '
+                '"FACULTY", "DEPARTMENT"]\'::jsonb '
+                "AND metadata_fields @> '[\"TITLE\"]'::jsonb",
+                name=op.f("ck_publication_requests_metadata_allowlist"),
+            ),
+        )
+        if is_postgres
+        else ()
+    )
+    record_json_constraints = (
+        (
+            sa.CheckConstraint(
+                "jsonb_typeof(metadata_fields) = 'array' "
+                "AND metadata_fields <@ "
+                '\'["TITLE", "PUBLIC_SUMMARY", "RESEARCH_TYPE", "OUTPUT_TYPE", '
+                '"FACULTY", "DEPARTMENT"]\'::jsonb '
+                "AND metadata_fields @> '[\"TITLE\"]'::jsonb",
+                name=op.f("ck_publication_records_metadata_allowlist"),
+            ),
+            sa.CheckConstraint(
+                "(metadata_fields ? 'TITLE') = (title IS NOT NULL) "
+                "AND (metadata_fields ? 'PUBLIC_SUMMARY') = (public_summary IS NOT NULL) "
+                "AND (metadata_fields ? 'RESEARCH_TYPE') = (research_type IS NOT NULL) "
+                "AND (metadata_fields ? 'OUTPUT_TYPE') = (output_type IS NOT NULL) "
+                "AND (metadata_fields ? 'FACULTY') = (faculty_name IS NOT NULL) "
+                "AND (metadata_fields ? 'DEPARTMENT') = (department_name IS NOT NULL)",
+                name=op.f("ck_publication_records_selected_values"),
+            ),
+        )
+        if is_postgres
+        else ()
+    )
     op.create_table(
         "publication_requests",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -27,7 +70,7 @@ def upgrade() -> None:
         sa.Column("requested_by", sa.Uuid(), nullable=False),
         sa.Column("idempotency_key", sa.String(100), nullable=False),
         sa.Column("request_digest", sa.String(64), nullable=False),
-        sa.Column("metadata_fields", postgresql.JSONB(), nullable=False),
+        sa.Column("metadata_fields", json_type, nullable=False),
         sa.Column("output_title", sa.String(300), nullable=False),
         sa.Column("public_summary", sa.Text()),
         sa.Column("research_type", sa.String(40), nullable=False),
@@ -75,18 +118,7 @@ def upgrade() -> None:
             "AND source_storage_id IS NULL)",
             name=op.f("ck_publication_requests_full_text_source"),
         ),
-        sa.CheckConstraint(
-            "(metadata_fields ? 'PUBLIC_SUMMARY') = (public_summary IS NOT NULL)",
-            name=op.f("ck_publication_requests_public_summary_selection"),
-        ),
-        sa.CheckConstraint(
-            "jsonb_typeof(metadata_fields) = 'array' "
-            "AND metadata_fields <@ "
-            '\'["TITLE", "PUBLIC_SUMMARY", "RESEARCH_TYPE", "OUTPUT_TYPE", '
-            '"FACULTY", "DEPARTMENT"]\'::jsonb '
-            "AND metadata_fields @> '[\"TITLE\"]'::jsonb",
-            name=op.f("ck_publication_requests_metadata_allowlist"),
-        ),
+        *request_json_constraints,
         sa.ForeignKeyConstraint(
             ["department_id"],
             ["departments.id"],
@@ -182,7 +214,7 @@ def upgrade() -> None:
         sa.Column("source_submission_version_id", sa.Uuid()),
         sa.Column("source_storage_id", sa.String(32)),
         sa.Column("source_sha256", sa.String(64)),
-        sa.Column("metadata_fields", postgresql.JSONB(), nullable=False),
+        sa.Column("metadata_fields", json_type, nullable=False),
         sa.Column("title", sa.String(300)),
         sa.Column("public_summary", sa.Text()),
         sa.Column("research_type", sa.String(40)),
@@ -209,23 +241,7 @@ def upgrade() -> None:
             "AND source_storage_id IS NULL AND source_sha256 IS NULL)",
             name=op.f("ck_publication_records_full_text_source"),
         ),
-        sa.CheckConstraint(
-            "jsonb_typeof(metadata_fields) = 'array' "
-            "AND metadata_fields <@ "
-            '\'["TITLE", "PUBLIC_SUMMARY", "RESEARCH_TYPE", "OUTPUT_TYPE", '
-            '"FACULTY", "DEPARTMENT"]\'::jsonb '
-            "AND metadata_fields @> '[\"TITLE\"]'::jsonb",
-            name=op.f("ck_publication_records_metadata_allowlist"),
-        ),
-        sa.CheckConstraint(
-            "(metadata_fields ? 'TITLE') = (title IS NOT NULL) "
-            "AND (metadata_fields ? 'PUBLIC_SUMMARY') = (public_summary IS NOT NULL) "
-            "AND (metadata_fields ? 'RESEARCH_TYPE') = (research_type IS NOT NULL) "
-            "AND (metadata_fields ? 'OUTPUT_TYPE') = (output_type IS NOT NULL) "
-            "AND (metadata_fields ? 'FACULTY') = (faculty_name IS NOT NULL) "
-            "AND (metadata_fields ? 'DEPARTMENT') = (department_name IS NOT NULL)",
-            name=op.f("ck_publication_records_selected_values"),
-        ),
+        *record_json_constraints,
         sa.ForeignKeyConstraint(
             ["publication_decision_id"],
             ["publication_decisions.id"],
@@ -266,18 +282,19 @@ def upgrade() -> None:
         ),
     )
     op.create_index("ix_publication_records_created", "publication_records", ["created_at"])
-    op.execute("""
-        CREATE FUNCTION forbid_publication_evidence_change() RETURNS trigger AS $$
-        BEGIN
-            RAISE EXCEPTION 'publication evidence is immutable';
-        END;
-        $$ LANGUAGE plpgsql
-    """)
-    for table in ("publication_requests", "publication_decisions", "publication_records"):
-        op.execute(
-            f"CREATE TRIGGER trg_{table}_immutable BEFORE UPDATE OR DELETE ON {table} "
-            "FOR EACH ROW EXECUTE FUNCTION forbid_publication_evidence_change()"
-        )
+    if is_postgres:
+        op.execute("""
+            CREATE FUNCTION forbid_publication_evidence_change() RETURNS trigger AS $$
+            BEGIN
+                RAISE EXCEPTION 'publication evidence is immutable';
+            END;
+            $$ LANGUAGE plpgsql
+        """)
+        for table in ("publication_requests", "publication_decisions", "publication_records"):
+            op.execute(
+                f"CREATE TRIGGER trg_{table}_immutable BEFORE UPDATE OR DELETE ON {table} "
+                "FOR EACH ROW EXECUTE FUNCTION forbid_publication_evidence_change()"
+            )
 
 
 def downgrade() -> None:
@@ -287,9 +304,10 @@ def downgrade() -> None:
     for table in ("publication_records", "publication_decisions", "publication_requests"):
         if connection.execute(sa.text(f"SELECT EXISTS (SELECT 1 FROM {table})")).scalar_one():
             raise RuntimeError("RM-070 schema removal requires an empty development/test database")
-    for table in ("publication_records", "publication_decisions", "publication_requests"):
-        op.execute(f"DROP TRIGGER trg_{table}_immutable ON {table}")
-    op.execute("DROP FUNCTION forbid_publication_evidence_change()")
+    if connection.dialect.name == "postgresql":
+        for table in ("publication_records", "publication_decisions", "publication_requests"):
+            op.execute(f"DROP TRIGGER trg_{table}_immutable ON {table}")
+        op.execute("DROP FUNCTION forbid_publication_evidence_change()")
     op.drop_index("ix_publication_records_created", table_name="publication_records")
     op.drop_table("publication_records")
     op.drop_index("ix_publication_decisions_time", table_name="publication_decisions")
