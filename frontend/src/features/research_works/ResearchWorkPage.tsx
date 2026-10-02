@@ -214,7 +214,15 @@ export function ResearchWorkPage({ me }: { me: Me }) {
                 }
               />
               <MetadataSection me={me} workId={data.id} />
-              <OutputsSection me={me} workId={data.id} />
+              <OutputsSection
+                me={me}
+                workId={data.id}
+                canRequestPublication={
+                  (data.status === "completed" || data.status === "archived") &&
+                  (data.audience === "owner" ||
+                    data.audience === "co_researcher")
+                }
+              />
               <TeamPanel me={me} workId={data.id} />
               <section className="section" aria-labelledby={historyId}>
                 <h2 id={historyId} className="section__title">

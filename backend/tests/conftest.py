@@ -90,7 +90,8 @@ def database(postgres_engine: Engine) -> Engine:
         # row triggers that keep workflow history and template versions immutable.
         connection.execute(
             text(
-                "TRUNCATE graph_projection_states, research_relationships, "
+                "TRUNCATE publication_records, publication_decisions, "
+                "publication_requests, graph_projection_states, research_relationships, "
                 "research_work_technologies, technologies, "
                 "research_work_areas, research_areas, research_search_states, "
                 "research_search_documents, "

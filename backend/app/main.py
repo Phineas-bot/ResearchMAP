@@ -16,6 +16,7 @@ from app.integrations.public import GitHubRepositoryProvider, RepositoryProvider
 from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
 from app.intelligence.model import BASELINE_MODEL, ModelSpec
 from app.organization.routes import router as organization_router
+from app.publication.routes import router as publication_router
 from app.quality_integrity.routes import router as quality_integrity_router
 from app.quality_integrity.similarity_routes import router as similarity_router
 from app.research_knowledge.coverage_routes import router as research_coverage_router
@@ -92,6 +93,7 @@ def create_app(
     app.include_router(identity_router, prefix="/api/v1", tags=["identity"])
     app.include_router(identity_admin_router, prefix="/api/v1", tags=["identity administration"])
     app.include_router(organization_router, prefix="/api/v1", tags=["organization"])
+    app.include_router(publication_router, prefix="/api/v1", tags=["publication"])
     app.include_router(research_lifecycle_router, prefix="/api/v1", tags=["proposals"])
     app.include_router(research_knowledge_router, prefix="/api/v1", tags=["related work"])
     app.include_router(research_search_router, prefix="/api/v1", tags=["research search"])

@@ -30,6 +30,11 @@ import { AppShell } from "./AppShell";
 import { DashboardPage } from "./DashboardPage";
 import { StandardsPage } from "../features/standards/StandardsPage";
 import { CoveragePage } from "../features/coverage/CoveragePage";
+import {
+  PublicationQueuePage,
+  PublicationRequestPage,
+  PublicationReviewPage,
+} from "../features/publication/PublicationPages";
 
 function WorkspaceArea({ label }: { label: string }) {
   return (
@@ -90,6 +95,15 @@ function AuthenticatedApp({ me }: { me: Me }) {
         <Route path="discover" element={<DiscoverPage />} />
         <Route path="coverage" element={<CoveragePage me={me} />} />
         <Route
+          path="research-outputs/:outputId/publication-request"
+          element={<PublicationRequestPage me={me} />}
+        />
+        <Route path="publication-requests" element={<PublicationQueuePage />} />
+        <Route
+          path="publication-requests/:requestId"
+          element={<PublicationReviewPage me={me} />}
+        />
+        <Route
           path="research-works/:researchWorkId"
           element={<ResearchWorkPage me={me} />}
         />
@@ -105,6 +119,7 @@ function AuthenticatedApp({ me }: { me: Me }) {
               "/standards",
               "/discover",
               "/coverage",
+              "/publication-requests",
             ].includes(item.to),
         ).map((item) => (
           <Route

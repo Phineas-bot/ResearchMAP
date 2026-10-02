@@ -12,7 +12,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, func, select
 
-from app.documents_submissions.outputs import OutputRuleError, get_output
+from app.documents_submissions.outputs import OutputRuleError, ResearchOutput, get_output
 from app.documents_submissions.tables import (
     document_processing_runs,
     extracted_references,
@@ -53,6 +53,58 @@ class GraphOutputSource:
 
     output_id: UUID
     output_type: str
+
+
+@dataclass(frozen=True, slots=True)
+class PublicationVersionSource:
+    """An exact immutable file a visible publication request may bind."""
+
+    submission_version_id: UUID
+    research_work_id: UUID
+    version_number: int
+    storage_id: str
+    original_filename: str
+    media_type: str
+    sha256: str
+    scan_status: str
+
+
+def publication_version_source(
+    connection: Connection,
+    principal: Principal,
+    version_id: UUID,
+    *,
+    now: datetime,
+) -> PublicationVersionSource | None:
+    """Return source provenance only when the principal may see the exact version."""
+    try:
+        version, _access = visible_version(connection, principal, version_id, now=now)
+    except SubmissionRuleError:
+        return None
+    return PublicationVersionSource(
+        submission_version_id=version.id,
+        research_work_id=version.research_work_id,
+        version_number=version.version_number,
+        storage_id=version.storage_id,
+        original_filename=version.original_filename,
+        media_type=version.media_type,
+        sha256=version.sha256,
+        scan_status=version.scan_status,
+    )
+
+
+def lock_publication_output(
+    connection: Connection,
+    principal: Principal,
+    output_id: UUID,
+    *,
+    now: datetime,
+) -> tuple[ResearchOutput, WorkAccess]:
+    """Serialize publication requests for one output, then enforce its visibility."""
+    connection.execute(
+        select(research_outputs.c.id).where(research_outputs.c.id == output_id).with_for_update()
+    ).first()
+    return get_output(connection, principal, output_id, now=now)
 
 
 def graph_outputs(connection: Connection, research_work_id: UUID) -> tuple[GraphOutputSource, ...]:
@@ -525,6 +577,7 @@ __all__ = [
     "SearchSource",
     "RepositoryOutputTarget",
     "GraphOutputSource",
+    "PublicationVersionSource",
     "ReviewSource",
     "SubmissionRuleError",
     "bind_version",
@@ -532,6 +585,8 @@ __all__ = [
     "compliance_source",
     "repository_output_target",
     "graph_outputs",
+    "lock_publication_output",
+    "publication_version_source",
     "review_source_at_revision",
     "submission_access",
     "submission_version_access",
