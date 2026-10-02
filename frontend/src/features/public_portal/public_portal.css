@@ -1,0 +1,155 @@
+/* Public portal (RM-071): Ledger components and tokens, approved as the interim public
+   design on issue #36. Layout only; colours, type and radii come from tokens. */
+
+.public {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.public__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  min-height: 60px;
+  padding: var(--space-2) var(--page-gutter);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.public__header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.public__main {
+  flex: 1;
+}
+
+.public__main:focus {
+  outline: none;
+}
+
+.public-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 16rem) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.public-search .field {
+  min-width: 0;
+}
+
+.public-visibility {
+  margin-top: calc(-1 * var(--space-3));
+}
+
+.public-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.public-results,
+.public-results__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.public-results h2 {
+  font-size: var(--text-lg);
+}
+
+.public-results__list {
+  list-style: none;
+}
+
+.public-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  min-width: 0;
+}
+
+.public-result__head,
+.public-result__meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.public-result__meta {
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.public-result__head h3 {
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+.public-result__summary,
+.public-record__summary {
+  color: var(--color-text-body);
+  overflow-wrap: anywhere;
+}
+
+.public-record__summary {
+  font-size: var(--text-writing);
+  line-height: var(--leading-writing);
+}
+
+.public-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.public-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--aside-width);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.public-record__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.public-links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  list-style: none;
+}
+
+.public .facts dd {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 960px) {
+  .public-record {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .public-search {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

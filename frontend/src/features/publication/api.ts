@@ -21,9 +21,28 @@ export interface PublicationRecord {
   output_type: string | null;
   faculty: string | null;
   department: string | null;
+  authors: string[];
+  research_areas: string[];
   full_text_permitted: boolean;
   embargo: { scope: EmbargoScope; until: string | null };
+  embargo_released_at: string | null;
+  withdrawal: {
+    id: string;
+    rationale: string;
+    withdrawn_by: { id: string; display_name: string };
+    withdrawn_as_role: string;
+    withdrawn_at: string;
+  } | null;
   created_at: string;
+}
+
+export interface PublicationOptions {
+  authors: {
+    id: string;
+    display_name: string;
+    contribution_role: "lead" | "co_researcher";
+  }[];
+  research_areas: { id: string; name: string }[];
 }
 
 export interface PublicationRequest {
@@ -67,6 +86,8 @@ export interface PublicationRequest {
     decided_at: string;
   } | null;
   publication_record: PublicationRecord | null;
+  authors: { id: string; display_name: string }[];
+  research_areas: { id: string; name: string }[];
 }
 
 export interface DecisionResult {
@@ -83,6 +104,7 @@ export const publicationKeys = {
     ["publication-requests", state] as const,
   detail: (id: string) => ["publication-requests", id] as const,
   output: (id: string) => ["research-outputs", id] as const,
+  options: (id: string) => ["publication-options", id] as const,
   submissions: (workId: string) =>
     ["publication-source-versions", workId] as const,
 };
@@ -111,6 +133,8 @@ export function createPublicationRequest(
     full_text_permission: boolean;
     source_submission_version_id: string | null;
     embargo: { scope: EmbargoScope; until: string | null };
+    author_user_ids: string[];
+    research_area_ids: string[];
   },
 ) {
   return requestJson<PublicationRequest>(
@@ -151,6 +175,32 @@ export function decidePublication(
 ) {
   return requestJson<DecisionResult>(
     API + "/publication-requests/" + requestId + "/decisions",
+    {
+      method: "POST",
+      headers: {
+        "X-CSRF-Token": token,
+        "Idempotency-Key": idempotencyKey,
+      },
+      body,
+    },
+  );
+}
+
+export function getPublicationOptions(outputId: string, signal?: AbortSignal) {
+  return requestJson<PublicationOptions>(
+    API + "/research-outputs/" + outputId + "/publication-options",
+    { signal },
+  );
+}
+
+export function withdrawPublication(
+  token: string,
+  recordId: string,
+  idempotencyKey: string,
+  body: { rationale: string },
+) {
+  return requestJson<{ publication_record: PublicationRecord }>(
+    API + "/publication-records/" + recordId + "/withdrawals",
     {
       method: "POST",
       headers: {

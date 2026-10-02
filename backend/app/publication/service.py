@@ -20,14 +20,27 @@ from app.documents_submissions.public import (
 from app.governance_audit.public import record_audit
 from app.identity.public import Principal
 from app.organization.public import get_department, get_faculty
-from app.publication.events import publication_decided, publication_requested
+from app.publication.events import (
+    PUBLICATION_WITHDRAWN,
+    publication_decided,
+    publication_record_changed,
+    publication_requested,
+)
 from app.publication.tables import (
     EMBARGO_SCOPES,
     METADATA_FIELDS,
     publication_decisions,
+    publication_embargo_releases,
+    publication_record_authors,
+    publication_record_research_areas,
     publication_records,
+    publication_request_authors,
+    publication_request_research_areas,
     publication_requests,
+    publication_withdrawals,
 )
+from app.research_knowledge.public import verified_research_areas
+from app.research_lifecycle.public import publication_author_candidates
 from app.system.observability import current_correlation_id
 from app.system.work import append_outbox_event
 
@@ -70,6 +83,15 @@ class PublicationDecision:
 
 
 @dataclass(frozen=True, slots=True)
+class PublicationWithdrawal:
+    id: UUID
+    rationale: str
+    withdrawn_by: UUID
+    withdrawn_as_role: str
+    withdrawn_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
 class PublicationRecord:
     id: UUID
     public_identifier: str
@@ -85,6 +107,23 @@ class PublicationRecord:
     embargo_scope: str
     embargo_until: datetime | None
     created_at: datetime
+    # RM-071: approved display values, the audited embargo release and any withdrawal.
+    authors: tuple[str, ...] = ()
+    research_areas: tuple[str, ...] = ()
+    embargo_released_at: datetime | None = None
+    withdrawal: PublicationWithdrawal | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SelectedAuthor:
+    user_id: UUID
+    display_name: str
+
+
+@dataclass(frozen=True, slots=True)
+class SelectedArea:
+    id: UUID
+    name: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +156,8 @@ class PublicationRequest:
     requested_at: datetime
     decision: PublicationDecision | None
     publication_record: PublicationRecord | None
+    authors: tuple[SelectedAuthor, ...] = ()
+    research_areas: tuple[SelectedArea, ...] = ()
 
     @property
     def state(self) -> str:
@@ -180,10 +221,48 @@ def _decision(row: RowMapping | None) -> PublicationDecision | None:
     )
 
 
-def _record(row: RowMapping | None) -> PublicationRecord | None:
+def _record(connection: Connection, row: RowMapping | None) -> PublicationRecord | None:
     if row is None:
         return None
+    authors = connection.execute(
+        select(publication_record_authors.c.display_name)
+        .where(publication_record_authors.c.publication_record_id == row["id"])
+        .order_by(publication_record_authors.c.position)
+    ).scalars()
+    areas = connection.execute(
+        select(publication_record_research_areas.c.name)
+        .where(publication_record_research_areas.c.publication_record_id == row["id"])
+        .order_by(publication_record_research_areas.c.position)
+    ).scalars()
+    released_at = connection.execute(
+        select(publication_embargo_releases.c.released_at).where(
+            publication_embargo_releases.c.publication_record_id == row["id"]
+        )
+    ).scalar_one_or_none()
+    withdrawn = (
+        connection.execute(
+            select(publication_withdrawals).where(
+                publication_withdrawals.c.publication_record_id == row["id"]
+            )
+        )
+        .mappings()
+        .first()
+    )
     return PublicationRecord(
+        authors=tuple(authors),
+        research_areas=tuple(areas),
+        embargo_released_at=released_at,
+        withdrawal=(
+            None
+            if withdrawn is None
+            else PublicationWithdrawal(
+                id=withdrawn["id"],
+                rationale=withdrawn["rationale"],
+                withdrawn_by=withdrawn["withdrawn_by"],
+                withdrawn_as_role=withdrawn["withdrawn_as_role"],
+                withdrawn_at=withdrawn["withdrawn_at"],
+            )
+        ),
         id=row["id"],
         public_identifier=row["public_identifier"],
         request_id=row["publication_request_id"],
@@ -248,7 +327,23 @@ def _request(connection: Connection, row: RowMapping) -> PublicationRequest:
         work_status=row["work_status"],
         requested_at=row["requested_at"],
         decision=_decision(decision_row),
-        publication_record=_record(record_row),
+        publication_record=_record(connection, record_row),
+        authors=tuple(
+            SelectedAuthor(author.user_id, author.display_name)
+            for author in connection.execute(
+                select(publication_request_authors)
+                .where(publication_request_authors.c.publication_request_id == row["id"])
+                .order_by(publication_request_authors.c.position)
+            )
+        ),
+        research_areas=tuple(
+            SelectedArea(area.research_area_id, area.name)
+            for area in connection.execute(
+                select(publication_request_research_areas)
+                .where(publication_request_research_areas.c.publication_request_id == row["id"])
+                .order_by(publication_request_research_areas.c.position)
+            )
+        ),
     )
 
 
@@ -321,6 +416,83 @@ def _validate_source(
     return source
 
 
+MAX_AUTHORS = 50
+MAX_AREAS = 20
+
+
+def _validate_selection(
+    connection: Connection,
+    research_work_id: UUID,
+    author_user_ids: Sequence[UUID],
+    research_area_ids: Sequence[UUID],
+) -> tuple[tuple[SelectedAuthor, ...], tuple[SelectedArea, ...]]:
+    """Authors must be active participants; areas must be verified for this work."""
+    if len(author_user_ids) > MAX_AUTHORS or len(set(author_user_ids)) != len(author_user_ids):
+        raise _invalid("body.author_user_ids", "Choose each author once, at most 50.")
+    candidates = {
+        candidate.user_id: candidate
+        for candidate in publication_author_candidates(connection, research_work_id)
+    }
+    if any(user_id not in candidates for user_id in author_user_ids):
+        raise _invalid(
+            "body.author_user_ids",
+            "Authors must be the lead researcher or an active co-researcher of this work.",
+        )
+    if len(research_area_ids) > MAX_AREAS or len(set(research_area_ids)) != len(research_area_ids):
+        raise _invalid("body.research_area_ids", "Choose each research area once, at most 20.")
+    verified = {area.id: area for area in verified_research_areas(connection, research_work_id)}
+    if any(area_id not in verified for area_id in research_area_ids):
+        raise _invalid(
+            "body.research_area_ids",
+            "Choose only research areas that have been verified for this work.",
+        )
+    return (
+        tuple(
+            SelectedAuthor(user_id, candidates[user_id].display_name) for user_id in author_user_ids
+        ),
+        tuple(SelectedArea(area_id, verified[area_id].name) for area_id in research_area_ids),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class AuthorOption:
+    user_id: UUID
+    display_name: str
+    contribution_role: str
+
+
+@dataclass(frozen=True, slots=True)
+class PublicationOptions:
+    authors: tuple[AuthorOption, ...]
+    research_areas: tuple[SelectedArea, ...]
+
+
+def publication_options(
+    connection: Connection, principal: Principal, output_id: UUID, *, now: datetime
+) -> PublicationOptions:
+    """The authors and research areas a requester may select for this output."""
+    try:
+        _, access = lock_publication_output(connection, principal, output_id, now=now)
+    except OutputRuleError as error:
+        raise _not_found() from error
+    if not access.as_participant:
+        raise PublicationRuleError(
+            "forbidden",
+            "publication_request_not_permitted",
+            "Only an active researcher on this work may request publication.",
+        )
+    return PublicationOptions(
+        authors=tuple(
+            AuthorOption(item.user_id, item.display_name, item.contribution_role)
+            for item in publication_author_candidates(connection, access.research_work_id)
+        ),
+        research_areas=tuple(
+            SelectedArea(area.id, area.name)
+            for area in verified_research_areas(connection, access.research_work_id)
+        ),
+    )
+
+
 def create_request(
     connection: Connection,
     principal: Principal,
@@ -335,6 +507,8 @@ def create_request(
     embargo_until: datetime | None,
     idempotency_key: str,
     now: datetime,
+    author_user_ids: Sequence[UUID] = (),
+    research_area_ids: Sequence[UUID] = (),
 ) -> tuple[PublicationRequest, bool]:
     try:
         output, access = lock_publication_output(connection, principal, output_id, now=now)
@@ -380,6 +554,9 @@ def create_request(
         source_submission_version_id=source_submission_version_id,
         now=now,
     )
+    authors, areas = _validate_selection(
+        connection, access.research_work_id, author_user_ids, research_area_ids
+    )
     department = get_department(connection, access.department_id)
     faculty = get_faculty(connection, access.faculty_id)
     assert department is not None and faculty is not None
@@ -395,6 +572,11 @@ def create_request(
         "embargo_scope": embargo_scope,
         "embargo_until": None if embargo_until is None else embargo_until.isoformat(),
     }
+    # Added only when chosen, so RM-070 request digests and their retries are unchanged.
+    if authors:
+        normalized["author_user_ids"] = [str(author.user_id) for author in authors]
+    if areas:
+        normalized["research_area_ids"] = [str(area.id) for area in areas]
     request_digest = _digest(normalized)
     existing_row = (
         connection.execute(
@@ -500,6 +682,32 @@ def create_request(
                 "This idempotency key was already used for another request.",
             )
         return _request(connection, raced), False
+    if authors:
+        connection.execute(
+            publication_request_authors.insert(),
+            [
+                {
+                    "publication_request_id": request_id,
+                    "position": position,
+                    "user_id": author.user_id,
+                    "display_name": author.display_name,
+                }
+                for position, author in enumerate(authors, start=1)
+            ],
+        )
+    if areas:
+        connection.execute(
+            publication_request_research_areas.insert(),
+            [
+                {
+                    "publication_request_id": request_id,
+                    "position": position,
+                    "research_area_id": area.id,
+                    "name": area.name,
+                }
+                for position, area in enumerate(areas, start=1)
+            ],
+        )
     record_audit(
         connection,
         action="publication.requested",
@@ -514,6 +722,8 @@ def create_request(
             "metadata_fields": list(selected),
             "full_text_permission": full_text_permission,
             "embargo_scope": embargo_scope,
+            "author_count": len(authors),
+            "research_area_ids": [str(area.id) for area in areas],
         },
     )
     append_outbox_event(
@@ -713,6 +923,27 @@ def decide_request(
                 created_at=now,
             )
         )
+        # Display values only: the public projection holds no user or area identifiers.
+        if request.authors:
+            connection.execute(
+                publication_record_authors.insert(),
+                [
+                    {
+                        "publication_record_id": record_id,
+                        "position": position,
+                        "display_name": author.display_name,
+                    }
+                    for position, author in enumerate(request.authors, start=1)
+                ],
+            )
+        if request.research_areas:
+            connection.execute(
+                publication_record_research_areas.insert(),
+                [
+                    {"publication_record_id": record_id, "position": position, "name": area.name}
+                    for position, area in enumerate(request.research_areas, start=1)
+                ],
+            )
     action = "publication.approved" if outcome == "APPROVED" else "publication.rejected"
     record_audit(
         connection,
@@ -744,3 +975,132 @@ def decide_request(
     recorded = _by_id(connection, request.id)
     assert recorded is not None
     return recorded, True
+
+
+def _record_scope(
+    connection: Connection, record_id: UUID, *, lock: bool = False
+) -> tuple[RowMapping, UUID] | None:
+    statement = select(publication_records).where(publication_records.c.id == record_id)
+    if lock:
+        # Serializes withdrawal with embargo release. Row locks fire no update trigger.
+        statement = statement.with_for_update()
+    row = connection.execute(statement).mappings().first()
+    if row is None:
+        return None
+    faculty_id = connection.execute(
+        select(publication_requests.c.faculty_id).where(
+            publication_requests.c.id == row["publication_request_id"]
+        )
+    ).scalar_one()
+    return row, faculty_id
+
+
+def withdraw_record(
+    connection: Connection,
+    principal: Principal,
+    record_id: UUID,
+    *,
+    rationale: str,
+    idempotency_key: str,
+    now: datetime,
+) -> tuple[PublicationRecord, bool]:
+    """Remove a record from public access at once. The record and its history are kept."""
+    scoped = _record_scope(connection, record_id, lock=True)
+    if scoped is None or not _is_reviewer(principal, scoped[1]):
+        raise _not_found()
+    row = scoped[0]
+    cleaned = _clean(rationale)
+    if cleaned is None or not 10 <= len(cleaned) <= 2000:
+        raise PublicationRuleError(
+            "invalid",
+            "publication_withdrawal_invalid",
+            "The withdrawal contains invalid fields.",
+            {
+                "field_errors": [
+                    {
+                        "field": "body.rationale",
+                        "message": "Explain the withdrawal in 10 to 2,000 characters.",
+                    }
+                ]
+            },
+        )
+    digest = _digest({"publication_record_id": str(record_id), "rationale": cleaned})
+    keyed = (
+        connection.execute(
+            select(publication_withdrawals).where(
+                publication_withdrawals.c.withdrawn_by == principal.user_id,
+                publication_withdrawals.c.idempotency_key == idempotency_key,
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if keyed is not None and (
+        keyed["publication_record_id"] != record_id or keyed["withdrawal_digest"] != digest
+    ):
+        raise PublicationRuleError(
+            "conflict",
+            "idempotency_key_reused",
+            "This idempotency key was already used for another withdrawal.",
+        )
+    existing = _record(connection, row)
+    assert existing is not None
+    if existing.withdrawal is not None:
+        if keyed is not None or existing.withdrawal.rationale == cleaned:
+            return existing, False
+        raise PublicationRuleError(
+            "conflict",
+            "publication_already_withdrawn",
+            "This publication has already been withdrawn.",
+        )
+    withdrawal_id = uuid4()
+    connection.execute(
+        publication_withdrawals.insert().values(
+            id=withdrawal_id,
+            publication_record_id=record_id,
+            rationale=cleaned,
+            withdrawn_by=principal.user_id,
+            withdrawn_as_role=_actor(principal),
+            idempotency_key=idempotency_key,
+            withdrawal_digest=digest,
+            withdrawn_at=now,
+        )
+    )
+    record_audit(
+        connection,
+        action="publication.withdrawn",
+        resource_type="publication_record",
+        resource_id=record_id,
+        actor_user_id=principal.user_id,
+        actor_role=_actor(principal),
+        occurred_at=now,
+        details={
+            "publication_withdrawal_id": str(withdrawal_id),
+            "publication_request_id": str(row["publication_request_id"]),
+        },
+    )
+    append_outbox_event(
+        connection,
+        publication_record_changed(
+            record_id,
+            event_type=PUBLICATION_WITHDRAWN,
+            actor=_actor(principal),
+            correlation_id=_correlation_id(),
+            fact_id=withdrawal_id,
+        ),
+        now=now,
+    )
+    withdrawn = _record(connection, row)
+    assert withdrawn is not None
+    return withdrawn, True
+
+
+def reviewable_record(
+    connection: Connection, principal: Principal, record_id: UUID
+) -> PublicationRecord:
+    scoped = _record_scope(connection, record_id)
+    if scoped is None or not _is_reviewer(principal, scoped[1]):
+        raise _not_found()
+    record = _record(connection, scoped[0])
+    assert record is not None
+    return record

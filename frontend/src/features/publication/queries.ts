@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import {
   getOutput,
+  getPublicationOptions,
   getPublicationQueue,
   getPublicationRequest,
   getSourceVersions,
@@ -36,5 +37,13 @@ export function usePublicationRequest(requestId: string) {
     queryKey: publicationKeys.detail(requestId),
     queryFn: ({ signal }) => getPublicationRequest(requestId, signal),
     enabled: Boolean(requestId),
+  });
+}
+
+export function usePublicationOptions(outputId: string) {
+  return useQuery({
+    queryKey: publicationKeys.options(outputId),
+    queryFn: ({ signal }) => getPublicationOptions(outputId, signal),
+    enabled: Boolean(outputId),
   });
 }

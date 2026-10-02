@@ -9,10 +9,16 @@ import { EmptyState, Notice, ProblemNotice, Skeleton } from "../../ui/States";
 import { ExactTime, Rev } from "../../ui/When";
 import type { Me } from "../identity/api";
 import { OUTPUT_TYPE_LABELS } from "../submissions/api";
-import type { MetadataField, PublicationRequest } from "./api";
+import type {
+  MetadataField,
+  PublicationRecord,
+  PublicationRequest,
+} from "./api";
 import { PublicationDecisionForm } from "./PublicationDecisionForm";
 import { PublicationRequestForm } from "./PublicationRequestForm";
+import { PublicationWithdrawalForm } from "./PublicationWithdrawalForm";
 import {
+  usePublicationOptions,
   usePublicationOutput,
   usePublicationQueue,
   usePublicationRequest,
@@ -49,8 +55,12 @@ export function PublicationRequestPage({ me }: { me: Me }) {
   const { outputId = "" } = useParams();
   const output = usePublicationOutput(outputId);
   const sources = usePublicationSources(output.data?.research_work_id);
-  const loading = output.isPending || (output.isSuccess && sources.isPending);
-  const error = output.error ?? sources.error;
+  const options = usePublicationOptions(outputId);
+  const loading =
+    output.isPending ||
+    options.isPending ||
+    (output.isSuccess && sources.isPending);
+  const error = output.error ?? sources.error ?? options.error;
 
   return (
     <div className="page publication-page">
@@ -77,9 +87,10 @@ export function PublicationRequestPage({ me }: { me: Me }) {
           onRetry={() => {
             void output.refetch();
             void sources.refetch();
+            void options.refetch();
           }}
         />
-      ) : output.data && sources.data ? (
+      ) : output.data && sources.data && options.data ? (
         <>
           <section className="panel" aria-labelledby="publication-output-title">
             <div className="panel__head">
@@ -101,6 +112,7 @@ export function PublicationRequestPage({ me }: { me: Me }) {
             me={me}
             output={output.data}
             sources={sources.data}
+            options={options.data}
           />
         </>
       ) : null}
@@ -283,6 +295,20 @@ export function PublicationReviewPage({ me }: { me: Me }) {
             {item.public_summary ? (
               <blockquote>{item.public_summary}</blockquote>
             ) : null}
+            <dl className="facts">
+              <dt>Public authors</dt>
+              <dd>
+                {item.authors.length
+                  ? item.authors.map((author) => author.display_name).join(", ")
+                  : "None selected"}
+              </dd>
+              <dt>Research areas</dt>
+              <dd>
+                {item.research_areas.length
+                  ? item.research_areas.map((area) => area.name).join(", ")
+                  : "None selected"}
+              </dd>
+            </dl>
           </div>
         </section>
       </div>
@@ -365,9 +391,91 @@ export function PublicationReviewPage({ me }: { me: Me }) {
           ) : null}
         </Notice>
       ) : null}
+      {item.publication_record ? (
+        <PublicRecordPanel
+          me={me}
+          requestId={item.id}
+          record={item.publication_record}
+        />
+      ) : null}
       <p className="muted publication-return-link">
         <Link to={QUEUE.to}>Return to publication requests</Link>
       </p>
     </div>
+  );
+}
+
+function publicStatus(record: PublicationRecord): string {
+  if (record.withdrawal) return "Withdrawn: not public";
+  if (record.embargo.scope === "ALL_CONTENT" && !record.embargo_released_at) {
+    return "Embargoed: not public until the release is recorded";
+  }
+  if (record.embargo.scope === "FULL_TEXT" && !record.embargo_released_at) {
+    return "Public metadata; full text embargoed";
+  }
+  return "Public";
+}
+
+/** RM-071: the approved record's public state, and withdrawal for the Dean. */
+function PublicRecordPanel({
+  me,
+  requestId,
+  record,
+}: {
+  me: Me;
+  requestId: string;
+  record: PublicationRecord;
+}) {
+  return (
+    <section className="panel" aria-labelledby="publication-record-title">
+      <div className="panel__head">
+        <h2 id="publication-record-title" className="panel__title">
+          Public record
+        </h2>
+        <span className="panel__note">Faculty governance</span>
+      </div>
+      <dl className="panel__body facts">
+        <dt>Public identifier</dt>
+        <dd className="mono">{record.public_identifier}</dd>
+        <dt>Public access</dt>
+        <dd>{publicStatus(record)}</dd>
+        {record.embargo_released_at ? (
+          <>
+            <dt>Embargo released</dt>
+            <dd>
+              <ExactTime value={record.embargo_released_at} />
+            </dd>
+          </>
+        ) : null}
+        {!record.withdrawal ? (
+          <>
+            <dt>Public page</dt>
+            <dd>
+              <Link to={"/public/research/" + record.public_identifier}>
+                Open the public page
+              </Link>
+            </dd>
+          </>
+        ) : null}
+      </dl>
+      {record.withdrawal ? (
+        <div className="panel__body">
+          <Notice tone="warning" title="Publication withdrawn">
+            <p>{record.withdrawal.rationale}</p>
+            <p>
+              Recorded by {record.withdrawal.withdrawn_by.display_name} at{" "}
+              <ExactTime value={record.withdrawal.withdrawn_at} />. It is kept
+              as internal history.
+            </p>
+          </Notice>
+        </div>
+      ) : (
+        <PublicationWithdrawalForm
+          me={me}
+          requestId={requestId}
+          recordId={record.id}
+        />
+      )}
+    </section>
   );
 }

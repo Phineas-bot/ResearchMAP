@@ -20,6 +20,7 @@ import "./features/search/search.css";
 import "./features/coverage/coverage.css";
 import "./features/publication/publication.css";
 import "./features/collaboration/collaboration.css";
+import "./features/public_portal/public_portal.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";

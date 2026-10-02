@@ -179,8 +179,12 @@ def test_approval_atomically_creates_one_allowlisted_projection_and_retry_is_ide
         "output_type": "DATASET",
         "faculty": "Faculty of Science",
         "department": "Computer Science",
+        "authors": [],
+        "research_areas": [],
         "full_text_permitted": False,
         "embargo": {"scope": "NONE", "until": None},
+        "embargo_released_at": None,
+        "withdrawal": None,
         "created_at": result["publication_record"]["created_at"],
     }
 

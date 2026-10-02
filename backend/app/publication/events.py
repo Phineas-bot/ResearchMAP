@@ -57,3 +57,26 @@ def publication_decided(
         correlation_id=correlation_id,
         payload=payload,
     )
+
+
+PUBLICATION_WITHDRAWN = "PUBLICATION_WITHDRAWN"
+PUBLICATION_EMBARGO_RELEASED = "PUBLICATION_EMBARGO_RELEASED"
+
+
+def publication_record_changed(
+    record_id: UUID,
+    *,
+    event_type: str,
+    actor: str,
+    correlation_id: UUID,
+    fact_id: UUID,
+) -> OutboxMessage:
+    """Withdrawal or embargo release (RM-071). Identifiers only: never the rationale."""
+    return OutboxMessage(
+        event_type=event_type,
+        aggregate_type="PublicationRecord",
+        aggregate_id=record_id,
+        actor=actor,
+        correlation_id=correlation_id,
+        payload={"publication_record_id": str(record_id), "fact_id": str(fact_id)},
+    )

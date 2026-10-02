@@ -9,11 +9,13 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from uuid import UUID
 
 from sqlalchemy import Connection, func, select
 
 from app.documents_submissions.outputs import OutputRuleError, ResearchOutput, get_output
+from app.documents_submissions.storage import SubmissionFileStore, file_sha256, read_chunks
 from app.documents_submissions.tables import (
     document_processing_runs,
     extracted_references,
@@ -603,7 +605,27 @@ def submission_version_access(
     return access
 
 
+class StoredFileIntegrityError(Exception):
+    """The stored file is missing or no longer matches its recorded checksum."""
+
+
+def verified_clean_file(store: SubmissionFileStore, storage_id: str, sha256: str) -> Path:
+    """The clean stored file, only while it still matches the checksum recorded for it.
+
+    Publication (RM-071) serves an approved file through this; it never sees storage paths
+    or quarantined files otherwise.
+    """
+    path = store.path(storage_id, "clean")
+    if not path.is_file() or file_sha256(path) != sha256:
+        raise StoredFileIntegrityError
+    return path
+
+
 __all__ = [
+    "StoredFileIntegrityError",
+    "SubmissionFileStore",
+    "read_chunks",
+    "verified_clean_file",
     "AdvisorySpan",
     "Binding",
     "ComplianceSource",

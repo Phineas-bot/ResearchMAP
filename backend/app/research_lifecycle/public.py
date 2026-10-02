@@ -891,6 +891,8 @@ def perform_submission_review_step(
 
 __all__ = [
     "NEXT_STATUS",
+    "PublicationAuthorCandidate",
+    "publication_author_candidates",
     "SubmittedStep",
     "WorkflowRuleError",
     "submit_workflow_step",
@@ -933,3 +935,39 @@ __all__ = [
     "revision_references",
     "revision_texts",
 ]
+
+
+@dataclass(frozen=True, slots=True)
+class PublicationAuthorCandidate:
+    """An active participant who may be named as a public author (RM-071)."""
+
+    user_id: UUID
+    display_name: str
+    contribution_role: str
+
+
+def publication_author_candidates(
+    connection: Connection, research_work_id: UUID
+) -> tuple[PublicationAuthorCandidate, ...]:
+    """The lead, then active co-researchers in joining order. Supervisors and examiners
+    are not authors of the work, so they are never candidates."""
+    rows = connection.execute(
+        select(
+            research_participants.c.user_id,
+            research_participants.c.contribution_role,
+        )
+        .where(
+            research_participants.c.research_work_id == research_work_id,
+            research_participants.c.ended_at.is_(None),
+        )
+        .order_by(
+            (research_participants.c.contribution_role != "lead"),
+            research_participants.c.started_at,
+            research_participants.c.user_id,
+        )
+    ).all()
+    names = display_names(connection, [row.user_id for row in rows])
+    return tuple(
+        PublicationAuthorCandidate(row.user_id, names.get(row.user_id, ""), row.contribution_role)
+        for row in rows
+    )

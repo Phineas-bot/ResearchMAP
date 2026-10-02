@@ -21,6 +21,7 @@ import {
   createPublicationRequest,
   type MetadataField,
   publicationKeys,
+  type PublicationOptions,
   type PublicationRequest,
 } from "./api";
 
@@ -50,6 +51,8 @@ const schema = z
     sourceVersionId: z.string(),
     embargoScope: z.enum(["NONE", "FULL_TEXT", "ALL_CONTENT"]),
     embargoUntil: z.string(),
+    authorIds: z.array(z.string()),
+    areaIds: z.array(z.string()),
   })
   .superRefine((value, context) => {
     if (!value.metadataFields.includes("TITLE")) {
@@ -109,12 +112,16 @@ export function PublicationRequestForm({
   me,
   output,
   sources,
+  options,
 }: {
   me: Me;
   output: ResearchOutput;
   sources: SubmissionList;
+  options: PublicationOptions;
 }) {
   const metadataId = useId();
+  const authorsId = useId();
+  const areasId = useId();
   const summaryId = useId();
   const rightsId = useId();
   const fullTextId = useId();
@@ -136,6 +143,8 @@ export function PublicationRequestForm({
       sourceVersionId: "",
       embargoScope: "NONE",
       embargoUntil: "",
+      authorIds: options.authors.map((author) => author.id),
+      areaIds: options.research_areas.map((area) => area.id),
     },
   });
   const fields = [
@@ -175,6 +184,18 @@ export function PublicationRequestForm({
       label: "Embargo release (UTC)",
       server: "embargo",
     },
+    {
+      name: "authorIds" as const,
+      id: authorsId,
+      label: "Public authors",
+      server: "author_user_ids",
+    },
+    {
+      name: "areaIds" as const,
+      id: areasId,
+      label: "Research areas",
+      server: "research_area_ids",
+    },
   ];
   const values = useWatch({ control: form.control });
   const summaryField = form.register("publicSummary");
@@ -207,6 +228,13 @@ export function PublicationRequestForm({
             scope: input.embargoScope,
             until: embargoDate?.toISOString() ?? null,
           },
+          // Listed order: the lead first, then co-researchers.
+          author_user_ids: options.authors
+            .filter((author) => input.authorIds.includes(author.id))
+            .map((author) => author.id),
+          research_area_ids: options.research_areas
+            .filter((area) => input.areaIds.includes(area.id))
+            .map((area) => area.id),
         },
       );
     },
@@ -289,6 +317,85 @@ export function PublicationRequestForm({
         {form.formState.errors.metadataFields?.message ? (
           <p className="field__error" id={metadataId + "-error"}>
             {form.formState.errors.metadataFields.message}
+          </p>
+        ) : null}
+      </fieldset>
+      <fieldset
+        className="publication-fields"
+        id={authorsId}
+        aria-describedby={
+          form.formState.errors.authorIds ? authorsId + "-error" : undefined
+        }
+      >
+        <legend>Public authors</legend>
+        <p className="field__hint">
+          The lead researcher and current co-researchers. Only their display
+          names are published, never contact details or account identifiers.
+        </p>
+        {options.authors.map((author) => (
+          <label key={author.id}>
+            <input
+              type="checkbox"
+              value={author.id}
+              {...form.register("authorIds")}
+              onChange={(event) => {
+                void form.register("authorIds").onChange(event);
+                changed();
+              }}
+            />
+            <span>
+              {author.display_name}
+              <span className="muted">
+                {author.contribution_role === "lead"
+                  ? " · Lead researcher"
+                  : " · Co-researcher"}
+              </span>
+            </span>
+          </label>
+        ))}
+        {form.formState.errors.authorIds?.message ? (
+          <p className="field__error" id={authorsId + "-error"}>
+            {form.formState.errors.authorIds.message}
+          </p>
+        ) : null}
+      </fieldset>
+      <fieldset
+        className="publication-fields"
+        id={areasId}
+        aria-describedby={
+          form.formState.errors.areaIds ? areasId + "-error" : undefined
+        }
+      >
+        <legend>Research areas</legend>
+        {options.research_areas.length ? (
+          <>
+            <p className="field__hint">
+              Only areas a person has verified for this work can be published.
+            </p>
+            {options.research_areas.map((area) => (
+              <label key={area.id}>
+                <input
+                  type="checkbox"
+                  value={area.id}
+                  {...form.register("areaIds")}
+                  onChange={(event) => {
+                    void form.register("areaIds").onChange(event);
+                    changed();
+                  }}
+                />
+                <span>{area.name}</span>
+              </label>
+            ))}
+          </>
+        ) : (
+          <p className="field__hint">
+            No research area has been verified for this work, so none will be
+            published.
+          </p>
+        )}
+        {form.formState.errors.areaIds?.message ? (
+          <p className="field__error" id={areasId + "-error"}>
+            {form.formState.errors.areaIds.message}
           </p>
         ) : null}
       </fieldset>
