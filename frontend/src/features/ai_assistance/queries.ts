@@ -66,7 +66,8 @@ export function useMetadataSuggestion(
     const claim = report.claims.find(
       (item) => item.field === field && item.support === "SUPPORTED",
     );
-    return claim ? { reportId: report.id, claim } : null;
+    // A newer report without a cited value for this field doesn't hide an older one.
+    if (claim) return { reportId: report.id, claim };
   }
   return null;
 }

@@ -470,4 +470,6 @@ ai_assistance_reports = Table(
     ),
     Index("ix_ai_assistance_reports_version", "submission_version_id", "requested_at"),
     Index("ix_ai_assistance_reports_work", "research_work_id", "requested_by", "requested_at"),
+    # The newest provider outcome, for the shared assistance state.
+    Index("ix_ai_assistance_reports_completed", "completed_at"),
 )

@@ -316,8 +316,8 @@ describe("AI suggestions in metadata validation", () => {
     });
   });
 
-  it("never offers an unsupported or out-of-date suggestion for copying", async () => {
-    mockApi({
+  function abstractPage(items: ReturnType<typeof assistanceReport>[]) {
+    return mockApi({
       "GET /api/v1/me": () => json(200, me()),
       ...workWithVersions([]),
       "GET /api/v1/research-works/w1/metadata": () =>
@@ -364,36 +364,86 @@ describe("AI suggestions in metadata validation", () => {
         }),
       "GET /api/v1/ai-assistance/status": assistanceOn,
       "GET /api/v1/submission-versions/v1/ai-assistance": () =>
-        json(200, {
-          state: "available",
-          items: [
-            assistanceReport({
-              id: "ai-meta",
-              task: "METADATA",
-              claims: [
-                claim({
-                  kind: "METADATA",
-                  field: "ABSTRACT",
-                  text: "Buildings on campus consume most energy.",
-                  support: "UNSUPPORTED",
-                  unsupported_reason: "VALUE_NOT_IN_CITED_PASSAGE",
-                  evidence: [],
-                }),
-              ],
-            }),
-          ],
-        }),
+        json(200, { state: "available", items }),
     });
-    renderAt("/research-works/w1");
+  }
 
+  const unsupportedAbstract = assistanceReport({
+    id: "ai-new",
+    task: "METADATA",
+    claims: [
+      claim({
+        kind: "METADATA",
+        field: "ABSTRACT",
+        text: "Buildings on campus consume most energy.",
+        support: "UNSUPPORTED",
+        unsupported_reason: "VALUE_NOT_IN_CITED_PASSAGE",
+        evidence: [],
+      }),
+    ],
+  });
+
+  async function openDecision() {
     const panel = await screen.findByRole("region", {
       name: "Suggested abstract",
     });
     fireEvent.click(within(panel).getByRole("button", { name: "Validate" }));
     await within(panel).findByRole("button", { name: "Accept suggestion" });
+    return panel;
+  }
+
+  it("never offers an unsupported or out-of-date suggestion for copying", async () => {
+    abstractPage([
+      unsupportedAbstract,
+      assistanceReport({
+        id: "ai-stale",
+        task: "METADATA",
+        stale: true,
+        stale_reasons: ["MODEL_CHANGED"],
+        claims: [
+          claim({
+            kind: "METADATA",
+            field: "ABSTRACT",
+            text: "Campus buildings use most of the energy.",
+          }),
+        ],
+      }),
+    ]);
+    renderAt("/research-works/w1");
+
+    const panel = await openDecision();
     expect(
       within(panel).queryByRole("button", { name: "Use AI suggestion" }),
     ).toBeNull();
+  });
+
+  it("offers the newest cited suggestion even when a newer report has none", async () => {
+    abstractPage([
+      unsupportedAbstract,
+      assistanceReport({
+        id: "ai-old",
+        task: "METADATA",
+        claims: [
+          claim({
+            kind: "METADATA",
+            field: "ABSTRACT",
+            text: "Campus buildings use most of the energy.",
+          }),
+        ],
+      }),
+    ]);
+    renderAt("/research-works/w1");
+
+    const panel = await openDecision();
+    fireEvent.click(
+      await within(panel).findByRole("button", { name: "Use AI suggestion" }),
+    );
+    expect(within(panel).getByLabelText("Corrected abstract")).toHaveValue(
+      "Campus buildings use most of the energy.",
+    );
+    expect(within(panel).getByLabelText("Note (optional)")).toHaveValue(
+      "Corrected using AI assistance report ai-old.",
+    );
   });
 });
 

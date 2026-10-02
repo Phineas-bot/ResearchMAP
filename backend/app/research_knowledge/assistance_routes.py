@@ -205,10 +205,12 @@ def _views(connection: Connection, reports: list[AssistanceReport]) -> list[Repo
 
 
 @router.get("/ai-assistance/status", response_model=StatusView)
-def status_route(principal: Viewer, gateway: Gateway) -> StatusView:
+def status_route(principal: Viewer, engine: EngineDependency, gateway: Gateway) -> StatusView:
     del principal
     health = gateway.health()
-    return StatusView(state=assistance_state(gateway), provider=health.provider, model=health.model)
+    with engine.connect() as connection:
+        state = assistance_state(connection, gateway, now=utc_now())
+    return StatusView(state=state, provider=health.provider, model=health.model)
 
 
 @router.post(
@@ -250,7 +252,10 @@ def version_reports_route(
 ) -> ReportList:
     with _transaction(engine, write=False) as connection:
         reports = version_reports(connection, principal, gateway, version_id, now=utc_now())
-        return ReportList(state=assistance_state(gateway), items=_views(connection, reports))
+        return ReportList(
+            state=assistance_state(connection, gateway, now=utc_now()),
+            items=_views(connection, reports),
+        )
 
 
 @router.post(
@@ -291,4 +296,7 @@ def related_work_reports_route(
 ) -> ReportList:
     with _transaction(engine, write=False) as connection:
         reports = related_work_reports(connection, principal, gateway, work_id, now=utc_now())
-        return ReportList(state=assistance_state(gateway), items=_views(connection, reports))
+        return ReportList(
+            state=assistance_state(connection, gateway, now=utc_now()),
+            items=_views(connection, reports),
+        )

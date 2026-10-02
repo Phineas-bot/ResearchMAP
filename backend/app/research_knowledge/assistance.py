@@ -24,12 +24,14 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
+from difflib import SequenceMatcher
 from typing import Any, Literal, cast
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel
 from sqlalchemy import Connection, RowMapping, and_, select, update
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
 
 from app.documents_submissions.public import (
     compliance_source,
@@ -139,15 +141,48 @@ def _not_ready() -> AssistanceRuleError:
     )
 
 
-def assistance_state(gateway: AIGateway) -> AssistanceState:
-    state = gateway.health().state
-    if state == "disabled":
+# Outcomes that say whether the provider answered. Invalid output means it did answer.
+_PROVIDER_FAILURES = ("timeout", "provider_unavailable", "circuit_open")
+_PROVIDER_OUTCOMES = (*_PROVIDER_FAILURES, "invalid_output")
+
+
+def assistance_state(
+    connection: Connection, gateway: AIGateway, *, now: datetime
+) -> AssistanceState:
+    """Whether assistance is off, or how the provider last behaved for the worker.
+
+    Jobs run in the worker process, whose gateway circuit this process cannot see, so the
+    state comes from outcomes the worker recorded in PostgreSQL: the newest outcome that
+    involved the provider, if it was an outage within the circuit-reset period.
+    """
+    if gateway.health().state == "disabled":
         return "disabled"
-    return "unavailable" if state == "open" else "available"
+    reset = timedelta(seconds=gateway.configuration.circuit_reset_seconds)
+    latest = (
+        connection.execute(
+            select(ai_assistance_reports.c.unavailable_reason, ai_assistance_reports.c.completed_at)
+            .where(
+                ai_assistance_reports.c.completed_at.is_not(None),
+                (ai_assistance_reports.c.status == "COMPLETE")
+                | ai_assistance_reports.c.unavailable_reason.in_(_PROVIDER_OUTCOMES),
+            )
+            .order_by(ai_assistance_reports.c.completed_at.desc())
+            .limit(1)
+        )
+        .mappings()
+        .first()
+    )
+    if (
+        latest is not None
+        and latest["unavailable_reason"] in _PROVIDER_FAILURES
+        and latest["completed_at"] >= now - reset
+    ):
+        return "unavailable"
+    return "available"
 
 
 def _require_enabled(gateway: AIGateway) -> None:
-    if assistance_state(gateway) == "disabled":
+    if gateway.health().state == "disabled":
         raise AssistanceRuleError(
             "conflict",
             "ai_assistance_disabled",
@@ -353,20 +388,36 @@ def version_reports(
     *,
     now: datetime,
 ) -> list[AssistanceReport]:
-    """Assistance on this exact version, for anyone who may read it now."""
+    """Assistance on this exact version, for anyone who may read it now.
+
+    A summary of changes quotes both versions, so it is shown only to people who may
+    currently read the compared version as well.
+    """
     if submission_version_access(connection, principal, version_id, now=now) is None:
         raise _not_found()
-    rows = list(
-        connection.execute(
-            select(ai_assistance_reports)
-            .where(
-                ai_assistance_reports.c.submission_version_id == version_id,
-                ai_assistance_reports.c.visibility == "VERSION",
+    rows = connection.execute(
+        select(ai_assistance_reports)
+        .where(
+            ai_assistance_reports.c.submission_version_id == version_id,
+            ai_assistance_reports.c.visibility == "VERSION",
+        )
+        .order_by(ai_assistance_reports.c.requested_at.desc(), ai_assistance_reports.c.id)
+    ).mappings()
+    readable: dict[UUID, bool] = {}
+
+    def may_read(compared_id: UUID) -> bool:
+        if compared_id not in readable:
+            readable[compared_id] = (
+                submission_version_access(connection, principal, compared_id, now=now) is not None
             )
-            .order_by(ai_assistance_reports.c.requested_at.desc(), ai_assistance_reports.c.id)
-        ).mappings()
-    )
-    return _reports(connection, gateway, rows)
+        return readable[compared_id]
+
+    visible = [
+        row
+        for row in rows
+        if row["compared_version_id"] is None or may_read(row["compared_version_id"])
+    ]
+    return _reports(connection, gateway, visible)
 
 
 def related_work_reports(
@@ -440,11 +491,14 @@ def _insert(
     key: str,
     now: datetime,
     values: dict[str, Any],
-) -> UUID:
-    report_id = uuid4()
-    connection.execute(
-        ai_assistance_reports.insert().values(
-            id=report_id,
+    expected: Mapping[str, object],
+) -> tuple[UUID, bool]:
+    """Insert once per requester and key. A concurrent request with the same key waits on
+    the unique index, then returns the winner's report (or a key-reuse conflict)."""
+    inserted = connection.execute(
+        postgres_insert(ai_assistance_reports)
+        .values(
+            id=uuid4(),
             status="QUEUED",
             requested_by=principal.user_id,
             idempotency_key=key,
@@ -453,7 +507,20 @@ def _insert(
             limitations=[],
             **values,
         )
-    )
+        .on_conflict_do_nothing(
+            index_elements=[
+                ai_assistance_reports.c.requested_by,
+                ai_assistance_reports.c.idempotency_key,
+            ]
+        )
+        .returning(ai_assistance_reports.c.id)
+    ).scalar_one_or_none()
+    if inserted is None:
+        winner = _keyed(connection, principal, key)
+        assert winner is not None
+        _reused(winner, **expected)
+        return winner["id"], False
+    report_id: UUID = inserted
     enqueue_job(
         connection,
         kind=ASSISTANCE_JOB,
@@ -484,7 +551,7 @@ def _insert(
             ),
         },
     )
-    return report_id
+    return report_id, True
 
 
 def request_version_assistance(
@@ -541,7 +608,7 @@ def request_version_assistance(
     )
     if existing is not None:
         return existing, False
-    report_id = _insert(
+    return _insert(
         connection,
         principal,
         key=idempotency_key,
@@ -556,8 +623,12 @@ def request_version_assistance(
             "compared_processing_run_id": compared_run_id,
             "visibility": "VERSION",
         },
+        expected={
+            "task": task,
+            "submission_version_id": version_id,
+            "compared_version_id": compared_version_id,
+        },
     )
-    return report_id, True
 
 
 def request_related_work(
@@ -601,7 +672,7 @@ def request_related_work(
     )
     if existing is not None:
         return existing, False
-    report_id = _insert(
+    return _insert(
         connection,
         principal,
         key=idempotency_key,
@@ -620,8 +691,12 @@ def request_related_work(
             },
             "visibility": "REQUESTER",
         },
+        expected={
+            "task": "RELATED_WORK",
+            "research_work_id": work_id,
+            "related_work_id": related_work_id,
+        },
     )
-    return report_id, True
 
 
 # The worker
@@ -658,6 +733,31 @@ def _passages(
         )
         for index, row in enumerate(rows)
     ]
+
+
+def _changed_passages(
+    later: Sequence[Passage], earlier: Sequence[Passage]
+) -> tuple[list[Passage], list[Passage]]:
+    """Passages outside the longest in-order runs both versions share.
+
+    A sequence diff keeps order and multiplicity, so moved sections and a removed
+    duplicate are reported. When the text differs only outside the passages, every
+    passage of both versions is returned so the change still reaches the model.
+    """
+    matcher = SequenceMatcher(
+        a=[item.text_sha256 for item in earlier],
+        b=[item.text_sha256 for item in later],
+        autojunk=False,
+    )
+    changed_earlier: list[Passage] = []
+    changed_later: list[Passage] = []
+    for tag, earlier_start, earlier_end, later_start, later_end in matcher.get_opcodes():
+        if tag != "equal":
+            changed_earlier.extend(earlier[earlier_start:earlier_end])
+            changed_later.extend(later[later_start:later_end])
+    if not changed_earlier and not changed_later:
+        return list(later), list(earlier)
+    return changed_later, changed_earlier
 
 
 def _evidence(passage: Passage, start: int | None = None, end: int | None = None) -> dict[str, Any]:
@@ -946,11 +1046,9 @@ def run_assistance(
                 _number(connection, row["compared_version_id"]),
                 "earlier",
             )
-            earlier_hashes = {item.text_sha256 for item in earlier}
-            later_hashes = {item.text_sha256 for item in later}
-            changed_later = [item for item in later if item.text_sha256 not in earlier_hashes]
-            changed_earlier = [item for item in earlier if item.text_sha256 not in later_hashes]
-            if source.text_sha256 == compared.text_sha256 or not (changed_later or changed_earlier):
+            # Identical text is the only "no changes": a reordering or a removed duplicate
+            # passage is a real change, even when every passage also appears in the other.
+            if source.text_sha256 == compared.text_sha256:
                 _complete(
                     connection,
                     report_id,
@@ -961,6 +1059,7 @@ def run_assistance(
                     total=0,
                 )
                 return
+            changed_later, changed_earlier = _changed_passages(later, earlier)
             candidates = [*changed_later, *changed_earlier]
             sent = [*changed_later[:MAX_PAIR_PASSAGES], *changed_earlier[:MAX_PAIR_PASSAGES]]
         else:

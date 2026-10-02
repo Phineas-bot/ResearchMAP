@@ -131,6 +131,7 @@ def upgrade() -> None:
         "ai_assistance_reports",
         ["research_work_id", "requested_by", "requested_at"],
     )
+    op.create_index("ix_ai_assistance_reports_completed", "ai_assistance_reports", ["completed_at"])
 
 
 def downgrade() -> None:
@@ -141,6 +142,7 @@ def downgrade() -> None:
         sa.text("SELECT EXISTS (SELECT 1 FROM ai_assistance_reports)")
     ).scalar_one():
         raise RuntimeError("RM-081 schema removal requires an empty development/test database")
+    op.drop_index("ix_ai_assistance_reports_completed", table_name="ai_assistance_reports")
     op.drop_index("ix_ai_assistance_reports_work", table_name="ai_assistance_reports")
     op.drop_index("ix_ai_assistance_reports_version", table_name="ai_assistance_reports")
     op.drop_table("ai_assistance_reports")

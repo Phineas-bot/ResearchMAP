@@ -196,6 +196,10 @@ class AIGateway:
     def policy_version(self) -> str:
         return self._policy.version
 
+    @property
+    def configuration(self) -> GatewayConfiguration:
+        return self._configuration
+
     def health(self) -> ProviderHealth:
         provider = self._provider
         return ProviderHealth(

@@ -15,6 +15,7 @@ from api_support import API, body, csrf
 from conftest import AppFactory
 from research_support import Actor, department_of, grant
 from sqlalchemy import Engine, text
+from submission_support import submit
 from test_authorized_search import project_search, submitted_version
 from test_metadata_validation import (
     candidates,
@@ -630,4 +631,149 @@ def test_drafts_stay_with_their_researchers_and_keys_cannot_be_reused(
     assert body(reused)["error"]["code"] == "idempotency_key_reused"
     unknown = request(owner, str(uuid4()), "SUMMARY")
     assert unknown.status_code == 404
+    assert count(database, "ai_assistance_reports") == 1
+
+
+# Review regressions
+
+
+@pytest.mark.parametrize(
+    ("earlier_pages", "later_pages"),
+    [
+        (
+            ("Methods come first.", "Results come second."),
+            ("Results come second.", "Methods come first."),
+        ),
+        (("Repeated caveat.", "Repeated caveat.", "Results."), ("Repeated caveat.", "Results.")),
+    ],
+    ids=["reordered", "duplicate-removed"],
+)
+def test_reordered_or_deduplicated_text_is_a_change_not_no_changes(
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
+    earlier_pages: tuple[str, ...],
+    later_pages: tuple[str, ...],
+) -> None:
+    def changes_reply(call: ProviderCall) -> object:
+        return {
+            "summary": "The later version reorganises its passages.",
+            "source_references": [item.reference for item in call.inputs[:1]],
+        }
+
+    _, _, draft = started_work(app_factory, database)
+    provider = ScriptedProvider(changes_reply)
+    ai = gateway(provider)
+    owner = Actor(app_factory(ai_gateway=ai), "researcher")
+    earlier = processed_version(owner, database, submission_store, draft, pdf_text(*earlier_pages))
+    later = processed_version(owner, database, submission_store, draft, pdf_text(*later_pages))
+
+    assert request(owner, later, "VERSION_CHANGES", compared_version_id=earlier).status_code == 202
+    run_jobs(database, ai)
+
+    [report] = reports(owner, later)["items"]
+    assert report["status"] == "COMPLETE"
+    assert len(provider.calls) == 1
+    assert provider.calls[0].inputs
+
+
+def test_a_comparison_is_hidden_from_readers_of_only_one_version(
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
+) -> None:
+    def reply(call: ProviderCall) -> object:
+        return {
+            "summary": "Draft text quoted from both versions.",
+            "source_references": [item.reference for item in call.inputs[:1]],
+        }
+
+    _, _, draft = started_work(app_factory, database)
+    ai = gateway(ScriptedProvider(reply))
+    owner = Actor(app_factory(ai_gateway=ai), "researcher")
+    draft_only = processed_version(owner, database, submission_store, draft)
+    submitted = processed_version(
+        owner, database, submission_store, draft, pdf_text("A different final report.")
+    )
+    assert submit(owner, draft, submitted, "SUBMIT_DRAFT", 1).status_code == 201
+    assert request(owner, submitted, "SUMMARY").status_code == 202
+    assert (
+        request(owner, submitted, "VERSION_CHANGES", compared_version_id=draft_only).status_code
+        == 202
+    )
+    run_jobs(database, ai)
+    assert {item["task"] for item in reports(owner, submitted)["items"]} == {
+        "SUMMARY",
+        "VERSION_CHANGES",
+    }
+
+    # The coordinator may read the submitted version but not the unsubmitted draft, so
+    # the comparison, which quotes the draft, is not listed for them.
+    coordinator = Actor(app_factory(ai_gateway=ai), "coordinator").act_as(
+        "department_coordinator", "CS"
+    )
+    assert [item["task"] for item in reports(coordinator, submitted)["items"]] == ["SUMMARY"]
+
+
+def test_status_reflects_the_outcomes_the_worker_recorded(
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
+) -> None:
+    _, _, _, version_id = submitted_work(app_factory, database, submission_store)
+    # The API and the worker hold separate gateways, as in the Compose deployment.
+    api = Actor(app_factory(ai_gateway=gateway(ScriptedProvider(summary_reply))), "researcher")
+    failing = gateway(ScriptedProvider(replying(AIProviderError("unavailable"))))
+    healthy = gateway(ScriptedProvider(summary_reply))
+
+    assert body(api.client.get(f"{API}/ai-assistance/status"))["state"] == "available"
+    assert request(api, version_id, "SUMMARY").status_code == 202
+    run_jobs(database, failing)
+
+    assert body(api.client.get(f"{API}/ai-assistance/status"))["state"] == "unavailable"
+    assert reports(api, version_id)["state"] == "unavailable"
+
+    assert request(api, version_id, "SUMMARY").status_code == 202
+    run_jobs(database, healthy)
+    assert body(api.client.get(f"{API}/ai-assistance/status"))["state"] == "available"
+
+
+def test_a_concurrent_request_with_the_same_key_returns_the_winner(
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.research_knowledge import assistance
+
+    _, _, _, version_id = submitted_work(app_factory, database, submission_store)
+    ai = gateway(ScriptedProvider(summary_reply))
+    owner = Actor(app_factory(ai_gateway=ai), "researcher")
+    key = uuid4().hex
+    first = request(owner, version_id, "SUMMARY", key=key)
+    assert first.status_code == 202
+    # Completed, so the queued-request reuse can't answer for the racing request.
+    run_jobs(database, ai)
+
+    # The losing request checked for the key before the winner committed.
+    real_keyed = assistance._keyed  # pyright: ignore[reportPrivateUsage]
+    missed = {"done": False}
+
+    def keyed_after_race(*args: Any, **kwargs: Any) -> Any:
+        if not missed["done"]:
+            missed["done"] = True
+            return None
+        return real_keyed(*args, **kwargs)
+
+    monkeypatch.setattr(assistance, "_keyed", keyed_after_race)
+    raced = request(owner, version_id, "SUMMARY", key=key)
+    reused = request(owner, version_id, "METADATA", key=key)
+
+    assert raced.status_code == 200, raced.text
+    assert body(raced)["id"] == body(first)["id"]
+    assert reused.status_code == 409
     assert count(database, "ai_assistance_reports") == 1
