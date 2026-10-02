@@ -21,10 +21,12 @@ from app.integrations.public import (
     V1_EGRESS_POLICY,
     AIGateway,
     AIInput,
+    AIProvenance,
     AIProviderError,
     AIRequest,
     AISucceeded,
     AIUnavailable,
+    CallProvenance,
     ClassifyResearchAreaOutput,
     EgressApproval,
     EgressPolicy,
@@ -221,6 +223,8 @@ def test_disabled_gateway_returns_a_typed_unavailable_result() -> None:
     assert result.reason == "disabled"
     assert result.task == "summarize_document"
     assert result.attempts == 0
+    # No provider was contacted, so there is no call to record.
+    assert result.provenance is None
     assert ai.health().state == "disabled"
 
 
@@ -232,6 +236,80 @@ def test_timeouts_are_retried_then_reported_as_unavailable() -> None:
     assert isinstance(result, AIUnavailable)
     assert (result.reason, result.attempts) == ("timeout", 2)
     assert len(provider.calls) == 2
+
+
+@pytest.mark.parametrize(
+    ("reply", "reason"),
+    [
+        (AIProviderError("timeout"), "timeout"),
+        (RuntimeError("connection reset"), "provider_unavailable"),
+        ("not json", "invalid_output"),
+    ],
+)
+def test_a_failed_call_keeps_the_provenance_the_policy_requires(reply: object, reason: str) -> None:
+    # Policy §4: every permitted call records provider, model/service version, policy
+    # version, source references, purpose, time and result, whether or not it succeeds.
+    clock = Clock()
+    provider = FakeProvider([reply])
+    request = summary_request()
+
+    result = gateway(provider, clock=clock, max_attempts=2).run(request)
+
+    assert isinstance(result, AIUnavailable)
+    assert result.reason == reason
+    provenance = result.provenance
+    assert isinstance(provenance, CallProvenance)
+    # A failed call produced no accepted output, so it records no output digest.
+    assert not isinstance(provenance, AIProvenance)
+    assert provenance.task == "summarize_document"
+    assert provenance.purpose == request.purpose
+    assert (provenance.provider, provenance.provider_locality) == ("fake-local", "local")
+    assert provenance.adapter_version == "fake-v1"
+    assert (provenance.model, provenance.model_revision) == ("fake-model", "rev-1")
+    assert (provenance.prompt_template_id, provenance.prompt_template_version) == (
+        "summarize_document",
+        1,
+    )
+    instructions = provider.calls[0].instructions
+    assert provenance.prompt_template_sha256 == hashlib.sha256(instructions.encode()).hexdigest()
+    assert provenance.policy_version == V1_EGRESS_POLICY.version
+    assert provenance.egress == "institutional"
+    [source] = provenance.inputs
+    assert source.reference == "submission_version:7f1c/chunk:1"
+    assert source.sent_sha256 == hashlib.sha256(request.inputs[0].text.encode()).hexdigest()
+    assert provenance.output_schema == "SummarizeDocumentOutput"
+    assert provenance.attempts == result.attempts == len(provider.calls)
+    assert provenance.requested_at == provenance.completed_at == result.occurred_at
+
+
+def test_a_failed_approved_external_call_keeps_its_egress_record() -> None:
+    provider = external_provider(AIProviderError("unavailable"))
+    policy = EgressPolicy(
+        version="test-policy",
+        approvals=frozenset({EgressApproval("cloud-llm", "summarize_document", "public_record")}),
+    )
+    request = summary_request(
+        AIInput(
+            reference="publication_record:91ab",
+            data_class="public_record",
+            text="Write to ada.okafor@uni.example for the dataset.",
+        )
+    )
+
+    result = gateway(provider, policy=policy, max_attempts=1).run(request)
+
+    assert isinstance(result, AIUnavailable)
+    assert result.provenance is not None
+    assert (result.provenance.provider, result.provenance.egress) == (
+        "cloud-llm",
+        "approved_external",
+    )
+    assert result.provenance.policy_version == "test-policy"
+    [source] = result.provenance.inputs
+    assert source.redactions == {"email": 1}
+    assert source.sent_sha256 == (
+        hashlib.sha256(provider.calls[0].inputs[0].text.encode()).hexdigest()
+    )
 
 
 def test_a_transient_failure_is_retried_to_success() -> None:
@@ -294,6 +372,7 @@ def test_repeated_failure_opens_the_circuit_until_the_reset_period() -> None:
     assert isinstance(blocked, AIUnavailable)
     assert blocked.reason == "circuit_open"
     assert blocked.attempts == 0
+    assert blocked.provenance is None
     assert len(provider.calls) == 2
     health = ai.health()
     assert (health.state, health.consecutive_failures) == ("open", 2)
@@ -436,6 +515,7 @@ def test_v1_policy_denies_all_external_egress_by_default() -> None:
 
         assert isinstance(result, AIUnavailable)
         assert result.reason == "egress_denied"
+        assert result.provenance is None
         assert provider.calls == []
 
 
@@ -473,6 +553,7 @@ def test_approval_is_specific_to_provider_and_task() -> None:
         result = gateway(provider, policy=policy).run(request)
         assert isinstance(result, AIUnavailable)
         assert result.reason == "egress_denied"
+        assert result.provenance is None
         assert provider.calls == []
 
 

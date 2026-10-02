@@ -16,7 +16,7 @@ import time
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, cast
 
@@ -32,6 +32,7 @@ from app.integrations.ai_contract import (
     AIResult,
     AISucceeded,
     AIUnavailable,
+    CallProvenance,
     InputProvenance,
     ProviderCall,
     ProviderInput,
@@ -248,27 +249,16 @@ class AIGateway:
                 # Isolation: an adapter bug or unexpected provider error is one more outage,
                 # and its message, which may hold provider or secret text, is discarded.
                 failure = "provider_unavailable"
-        if reply is None:
-            self._circuit.failed(failure, counts=True)
-            return self._unavailable(request, failure, attempts=attempts)
-
-        output = self._validate(request, reply.content)
-        if output is None:
-            # The provider answered, so it is reachable: invalid output is reported in
-            # health but does not open the circuit.
-            self._circuit.failed("invalid_output", counts=False)
-            return self._unavailable(request, "invalid_output", attempts=attempts)
-
-        self._circuit.succeeded()
         record = configuration.as_record()
-        provenance = AIProvenance(
+        # The provider was contacted, so this call is recorded whatever its result.
+        called = CallProvenance(
             task=request.task,
             purpose=request.purpose,
             provider=provider.name,
             provider_locality=provider.locality,
             adapter_version=provider.adapter_version,
-            model=reply.model,
-            model_revision=reply.model_revision,
+            model=provider.model if reply is None else reply.model,
+            model_revision=provider.model_revision if reply is None else reply.model_revision,
             prompt_template_id=template.id,
             prompt_template_version=template.version,
             prompt_template_sha256=template.sha256,
@@ -287,10 +277,27 @@ class AIGateway:
             ),
             output_schema=schema.name,
             output_schema_version=schema.version,
-            output_sha256=_canonical_sha256(output.model_dump(mode="json")),
             attempts=attempts,
             requested_at=requested_at,
             completed_at=self._clock(),
+        )
+        if reply is None:
+            self._circuit.failed(failure, counts=True)
+            return self._unavailable(request, failure, attempts=attempts, provenance=called)
+
+        output = self._validate(request, reply.content)
+        if output is None:
+            # The provider answered, so it is reachable: invalid output is reported in
+            # health but does not open the circuit.
+            self._circuit.failed("invalid_output", counts=False)
+            return self._unavailable(
+                request, "invalid_output", attempts=attempts, provenance=called
+            )
+
+        self._circuit.succeeded()
+        provenance = AIProvenance(
+            **{item.name: getattr(called, item.name) for item in fields(called)},
+            output_sha256=_canonical_sha256(output.model_dump(mode="json")),
         )
         self._log(request, provider.name, "succeeded", attempts)
         return AISucceeded(task=request.task, output=output, provenance=provenance)
@@ -317,7 +324,12 @@ class AIGateway:
         return output
 
     def _unavailable(
-        self, request: AIRequest, reason: UnavailableReason, *, attempts: int
+        self,
+        request: AIRequest,
+        reason: UnavailableReason,
+        *,
+        attempts: int,
+        provenance: CallProvenance | None = None,
     ) -> AIUnavailable:
         provider = None if self._provider is None else self._provider.name
         self._log(request, provider, reason, attempts)
@@ -327,7 +339,8 @@ class AIGateway:
             provider=provider,
             policy_version=self._policy.version,
             attempts=attempts,
-            occurred_at=self._clock(),
+            occurred_at=self._clock() if provenance is None else provenance.completed_at,
+            provenance=provenance,
         )
 
     def _log(self, request: AIRequest, provider: str | None, outcome: str, attempts: int) -> None:

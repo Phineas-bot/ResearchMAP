@@ -179,7 +179,15 @@ class InputProvenance:
 
 
 @dataclass(frozen=True, slots=True)
-class AIProvenance:
+class CallProvenance:
+    """What a permitted provider call was, recorded whether or not it succeeded.
+
+    Policy §4 requires provider, model/service version, policy version, source
+    references, purpose, time and result for every permitted call. The result is the
+    enclosing ``AISucceeded`` or ``AIUnavailable``. When no reply arrived, ``model`` and
+    ``model_revision`` are the ones the provider is configured to serve.
+    """
+
     task: AITask
     purpose: str
     provider: str
@@ -197,10 +205,16 @@ class AIProvenance:
     inputs: tuple[InputProvenance, ...]
     output_schema: str
     output_schema_version: int
-    output_sha256: str
     attempts: int
     requested_at: datetime
     completed_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class AIProvenance(CallProvenance):
+    """A successful call, with the digest of the output it was accepted with."""
+
+    output_sha256: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -220,6 +234,10 @@ class AIUnavailable:
     policy_version: str
     attempts: int
     occurred_at: datetime
+    # Present when the provider was contacted (timeout, provider_unavailable,
+    # invalid_output). ``None`` when no call was made: disabled, egress_denied or
+    # circuit_open.
+    provenance: CallProvenance | None = None
     status: Literal["unavailable"] = "unavailable"
 
 

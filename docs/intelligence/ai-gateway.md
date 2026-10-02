@@ -13,13 +13,28 @@ The gateway lives in the `integrations` module, which owns LLM adapters under th
 ### Contract
 
 - **Request:** `AIRequest` names one of the seven supported tasks, a purpose, and one to 50 `AIInput`s. Each input has a unique source reference (such as `submission_version:<id>/chunk:3`), a data class (`public_record`, `internal_metadata`, `research_content` or `personal_data`) and its text.
-- **Result:** `AIGateway.run` never raises a provider failure. It returns `AISucceeded`, with output validated against the task's schema and full provenance, or `AIUnavailable`, with a stable reason: `disabled`, `egress_denied`, `circuit_open`, `timeout`, `provider_unavailable` or `invalid_output`. A caller treats any `AIUnavailable` as "no AI assistance" and continues its own workflow. Nothing is ever a fabricated empty or zero result.
+- **Result:** `AIGateway.run` never raises a provider failure. It returns `AISucceeded`, with output validated against the task's schema and full provenance, or `AIUnavailable`, with a stable reason (`disabled`, `egress_denied`, `circuit_open`, `timeout`, `provider_unavailable` or `invalid_output`) and, when the provider was contacted, the call's provenance. A caller treats any `AIUnavailable` as "no AI assistance" and continues its own workflow. Nothing is ever a fabricated empty or zero result.
 - **Output schemas:** each task has a strict, versioned schema. Unknown fields are rejected, so a model cannot add a decision such as `approved` or `plagiarised`. Every finding cites the input references it relies on, and a citation of anything the gateway did not supply is rejected. Confidence is a label (`explicit`, `inferred` or `uncertain`), never a score. Metadata candidates cover title, abstract and keywords, with `found` or `not_found`.
 - **Invalid output:** a non-JSON, oversized, schema-invalid or wrongly cited reply becomes `invalid_output`. It is discarded, not logged or returned.
 
 ### Provenance
 
-Every success records the task, purpose, provider, locality and adapter version, model and model revision, prompt template id, version and SHA-256, generation configuration and its SHA-256, policy version, egress basis, for each input its reference, data class, the SHA-256 of the text actually sent and the redactions applied, the output schema name and version, the SHA-256 of the canonical output, the number of attempts, and the request and completion times. Input text, prompts and output are not logged. Logs carry the task, provider, outcome code, attempts and input references only.
+Every call that reaches a provider is recorded as a `CallProvenance`, whether it succeeds or not, as policy §4 requires for every permitted call. It records:
+
+- the task and purpose;
+- the provider, its locality and adapter version;
+- the model and model revision;
+- the prompt template id, version and SHA-256;
+- the generation configuration and its SHA-256;
+- the policy version and egress basis;
+- for each input, its reference, data class, the SHA-256 of the text actually sent, and the redactions applied;
+- the requested output schema name and version;
+- the number of attempts; and
+- the request and completion times.
+
+The result is the enclosing outcome. `AISucceeded.provenance` is an `AIProvenance`, which adds the SHA-256 of the canonical output. `AIUnavailable.provenance` carries the `CallProvenance` for `timeout`, `provider_unavailable` and `invalid_output`. When no reply arrived, the model fields are the ones the provider is configured to serve. For `disabled`, `egress_denied` and `circuit_open` no call is made and `provenance` is `None`. Rejected output is never kept, not even as a digest.
+
+Input text, prompts and output are not logged. Logs carry the task, provider, outcome code, attempts and input references only. The returned provenance is the record a caller persists.
 
 ### Providers and isolation
 
