@@ -8,7 +8,7 @@ Sensitive documents are sent to an external provider only when institutional pol
 
 ## V1 implementation (RM-080)
 
-The gateway lives in the `integrations` module, which owns LLM adapters under the accepted module boundaries. Domain modules use it only through `app.integrations.public`. It has no database access: it returns advisory output with provenance, and the calling module decides what to store as an `AIAnalysisReport` or candidate, and who must validate it. No caller uses it yet; the first consuming task adds that storage.
+The gateway lives in the `integrations` module, which owns LLM adapters under the accepted module boundaries. Domain modules use it only through `app.integrations.public`. It has no database access: it returns advisory output with provenance, and the calling module decides what to store as an `AIAnalysisReport` or candidate, and who must validate it. [AI assistance](ai-assistance.md) (RM-081) is the first caller: it stores advisory reports in `research_knowledge`.
 
 ### Contract
 

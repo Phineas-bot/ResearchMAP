@@ -441,6 +441,52 @@ def compliance_source(connection: Connection, version_id: UUID) -> ComplianceSou
     )
 
 
+@dataclass(frozen=True, slots=True)
+class ProcessedVersion:
+    submission_version_id: UUID
+    version_number: int
+    processing_run_id: UUID
+
+
+def processed_versions(connection: Connection, submission_id: UUID) -> tuple[ProcessedVersion, ...]:
+    """A submission's versions with an active COMPLETE extraction, oldest first (RM-081).
+
+    Identity only: callers apply exact-version visibility before reading any text.
+    """
+    rows = connection.execute(
+        select(
+            submission_versions.c.id,
+            submission_versions.c.version_number,
+            document_processing_runs.c.id.label("processing_run_id"),
+        )
+        .join(
+            document_processing_runs,
+            document_processing_runs.c.submission_version_id == submission_versions.c.id,
+        )
+        .where(
+            submission_versions.c.submission_id == submission_id,
+            document_processing_runs.c.status == "COMPLETE",
+            document_processing_runs.c.active_for_retrieval.is_(True),
+        )
+        .order_by(submission_versions.c.version_number)
+    )
+    return tuple(
+        ProcessedVersion(row.id, row.version_number, row.processing_run_id) for row in rows
+    )
+
+
+def version_numbers(connection: Connection, version_ids: Sequence[UUID]) -> dict[UUID, int]:
+    """Version numbers for versions the caller has already authorized (RM-081)."""
+    if not version_ids:
+        return {}
+    rows = connection.execute(
+        select(submission_versions.c.id, submission_versions.c.version_number).where(
+            submission_versions.c.id.in_(set(version_ids))
+        )
+    )
+    return {row.id: row.version_number for row in rows}
+
+
 def visible_compliance_source(
     connection: Connection, principal: Principal, version_id: UUID, *, now: datetime
 ) -> tuple[ComplianceSource, WorkAccess] | None:
@@ -622,6 +668,9 @@ def verified_clean_file(store: SubmissionFileStore, storage_id: str, sha256: str
 
 
 __all__ = [
+    "ProcessedVersion",
+    "processed_versions",
+    "version_numbers",
     "StoredFileIntegrityError",
     "SubmissionFileStore",
     "read_chunks",

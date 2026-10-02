@@ -65,3 +65,8 @@ PROMPT_TEMPLATES: Mapping[AITask, PromptTemplate] = {
     task: PromptTemplate(id=task, version=1, text=f"{_SHARED}\nTask: {instruction}")
     for task, instruction in _TASKS.items()
 }
+
+
+def prompt_template_digest(task: AITask) -> str:
+    """The current template's SHA-256, to tell when stored output used an older prompt."""
+    return PROMPT_TEMPLATES[task].sha256

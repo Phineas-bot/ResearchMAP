@@ -5,6 +5,7 @@ import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { ProblemNotice, Skeleton } from "../../ui/States";
 import { When } from "../../ui/When";
+import { useMetadataSuggestion } from "../ai_assistance/queries";
 import type { Me } from "../identity/api";
 import type {
   MetadataCandidate,
@@ -67,6 +68,18 @@ function PendingCandidate({
   candidate: MetadataCandidate;
 }) {
   const [deciding, setDeciding] = useState(false);
+  const assisted = useMetadataSuggestion(
+    candidate.source.submission_version_id,
+    candidate.field,
+  );
+  const suggestion = assisted
+    ? {
+        reportId: assisted.reportId,
+        value: assisted.claim.keywords
+          ? assisted.claim.keywords.join(", ")
+          : (assisted.claim.text ?? ""),
+      }
+    : null;
   return (
     <AdvisoryPanel
       title={`Suggested ${FIELD_LABELS[candidate.field].toLowerCase()}`}
@@ -98,6 +111,7 @@ function PendingCandidate({
           me={me}
           workId={workId}
           candidate={candidate}
+          suggestion={suggestion}
           onDone={() => setDeciding(false)}
         />
       ) : null}

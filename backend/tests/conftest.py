@@ -17,6 +17,7 @@ from app.documents_submissions.tables import requirement_corrections, submission
 from app.identity.cli import seed_demo
 from app.identity.public import utc_now
 from app.identity.tables import users
+from app.integrations.public import AIGateway
 from app.intelligence.embeddings import EmbedderProvider, HashingEmbedder
 from app.main import create_app
 from app.research_knowledge.graph_adapter import GraphStore
@@ -90,7 +91,8 @@ def database(postgres_engine: Engine) -> Engine:
         # row triggers that keep workflow history and template versions immutable.
         connection.execute(
             text(
-                "TRUNCATE publication_embargo_releases, publication_withdrawals, "
+                "TRUNCATE ai_assistance_reports, "
+                "publication_embargo_releases, publication_withdrawals, "
                 "publication_record_research_areas, publication_record_authors, "
                 "publication_request_research_areas, publication_request_authors, "
                 "publication_records, publication_decisions, "
@@ -167,7 +169,9 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
     """Independent clients (separate cookie jars) against one migrated database."""
     clients: list[TestClient] = []
 
-    def make(*, graph_store: GraphStore | None = None) -> TestClient:
+    def make(
+        *, graph_store: GraphStore | None = None, ai_gateway: AIGateway | None = None
+    ) -> TestClient:
         client = TestClient(
             create_app(
                 readiness_service=ReadinessService(checkers=[]),
@@ -178,6 +182,7 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
                 processing_settings=TEST_PROCESSING_SETTINGS,
                 search_embedders=EmbedderProvider(lambda: TEST_EMBEDDER),
                 graph_store=graph_store,
+                ai_gateway=ai_gateway,
             )
         )
         clients.append(client)

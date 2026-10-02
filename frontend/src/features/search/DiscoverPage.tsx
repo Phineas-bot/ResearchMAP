@@ -11,6 +11,7 @@ import { Field } from "../../ui/Field";
 import { Icon } from "../../ui/Icon";
 import { PageHeader } from "../../ui/PageHeader";
 import { EmptyState, Notice, ProblemNotice, Skeleton } from "../../ui/States";
+import { RelatedWorkExplanation } from "../ai_assistance/RelatedWorkExplanation";
 import { RESEARCH_TYPE_LABELS } from "../proposals/api";
 import {
   type SearchFacet,
@@ -364,6 +365,11 @@ function RelationshipPanel({
                       : "Suggested"}
                   </Badge>
                   {item.snippet ? <p>{item.snippet}</p> : null}
+                  <RelatedWorkExplanation
+                    workId={work.research_work_id}
+                    relatedWorkId={item.research_work_id}
+                    relatedTitle={item.title}
+                  />
                 </li>
               ))}
             </ol>
