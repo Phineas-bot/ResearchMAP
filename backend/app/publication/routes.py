@@ -25,9 +25,11 @@ from app.publication.service import (
     PublicationRuleError,
     create_request,
     decide_request,
+    publication_options,
     requests_for_output,
     review_queue,
     visible_request,
+    withdraw_record,
 )
 from app.system.problems import ApplicationProblem
 
@@ -56,6 +58,9 @@ class PublicationRequestBody(BaseModel):
     full_text_permission: bool
     source_submission_version_id: UUID | None = None
     embargo: EmbargoRequest
+    # RM-071: approved public authors and research areas, in display order.
+    author_user_ids: list[UUID] = Field(default_factory=list[UUID], max_length=50)
+    research_area_ids: list[UUID] = Field(default_factory=list[UUID], max_length=20)
 
 
 class DecisionBody(BaseModel):
@@ -117,6 +122,14 @@ class DecisionView(BaseModel):
     decided_at: datetime
 
 
+class WithdrawalView(BaseModel):
+    id: UUID
+    rationale: str
+    withdrawn_by: PersonView
+    withdrawn_as_role: str
+    withdrawn_at: datetime
+
+
 class PublicationRecordView(BaseModel):
     id: UUID
     public_identifier: str
@@ -126,9 +139,42 @@ class PublicationRecordView(BaseModel):
     output_type: str | None
     faculty: str | None
     department: str | None
+    authors: list[str]
+    research_areas: list[str]
     full_text_permitted: bool
     embargo: EmbargoView
+    embargo_released_at: datetime | None
+    withdrawal: WithdrawalView | None
     created_at: datetime
+
+
+class SelectedAuthorView(BaseModel):
+    id: UUID
+    display_name: str
+
+
+class SelectedAreaView(BaseModel):
+    id: UUID
+    name: str
+
+
+class AuthorOptionView(SelectedAuthorView):
+    contribution_role: Literal["lead", "co_researcher"]
+
+
+class PublicationOptionsView(BaseModel):
+    authors: list[AuthorOptionView]
+    research_areas: list[SelectedAreaView]
+
+
+class WithdrawalBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rationale: str = Field(max_length=10_000)
+
+
+class WithdrawalResult(BaseModel):
+    publication_record: PublicationRecordView
 
 
 class PublicationRequestView(BaseModel):
@@ -146,6 +192,8 @@ class PublicationRequestView(BaseModel):
     embargo: EmbargoView
     decision: DecisionView | None
     publication_record: PublicationRecordView | None
+    authors: list[SelectedAuthorView]
+    research_areas: list[SelectedAreaView]
 
 
 class PublicationRequestList(BaseModel):
@@ -185,10 +233,34 @@ def _decision_view(
     )
 
 
-def _record_view(record: PublicationRecord | None) -> PublicationRecordView | None:
+def _record_view(
+    connection: Connection, record: PublicationRecord | None
+) -> PublicationRecordView | None:
     if record is None:
         return None
+    withdrawal = record.withdrawal
+    withdrawn_by = (
+        None
+        if withdrawal is None
+        else display_names(connection, [withdrawal.withdrawn_by]).get(withdrawal.withdrawn_by, "")
+    )
     return PublicationRecordView(
+        authors=list(record.authors),
+        research_areas=list(record.research_areas),
+        embargo_released_at=record.embargo_released_at,
+        withdrawal=(
+            None
+            if withdrawal is None
+            else WithdrawalView(
+                id=withdrawal.id,
+                rationale=withdrawal.rationale,
+                withdrawn_by=PersonView(
+                    id=withdrawal.withdrawn_by, display_name=withdrawn_by or ""
+                ),
+                withdrawn_as_role=withdrawal.withdrawn_as_role,
+                withdrawn_at=withdrawal.withdrawn_at,
+            )
+        ),
         id=record.id,
         public_identifier=record.public_identifier,
         title=record.title,
@@ -253,7 +325,14 @@ def _request_view(connection: Connection, item: PublicationRequest) -> Publicati
             until=item.embargo_until,
         ),
         decision=_decision_view(connection, item.decision),
-        publication_record=_record_view(item.publication_record),
+        publication_record=_record_view(connection, item.publication_record),
+        authors=[
+            SelectedAuthorView(id=author.user_id, display_name=author.display_name)
+            for author in item.authors
+        ],
+        research_areas=[
+            SelectedAreaView(id=area.id, name=area.name) for area in item.research_areas
+        ],
     )
 
 
@@ -284,6 +363,8 @@ def create_request_route(
             embargo_until=body.embargo.until,
             idempotency_key=idempotency_key,
             now=utc_now(),
+            author_user_ids=body.author_user_ids,
+            research_area_ids=body.research_area_ids,
         )
         view = _request_view(connection, item)
     if not created:
@@ -305,6 +386,61 @@ def output_requests_route(
                 for item in requests_for_output(connection, principal, output_id, now=utc_now())
             ]
         )
+
+
+@router.get(
+    "/research-outputs/{output_id}/publication-options",
+    response_model=PublicationOptionsView,
+)
+def publication_options_route(
+    output_id: UUID, principal: Viewer, engine: EngineDependency
+) -> PublicationOptionsView:
+    """The authors and verified research areas a requester may select (RM-071)."""
+    with _transaction(engine, write=False) as connection:
+        options = publication_options(connection, principal, output_id, now=utc_now())
+    return PublicationOptionsView(
+        authors=[
+            AuthorOptionView(
+                id=author.user_id,
+                display_name=author.display_name,
+                contribution_role=cast(Literal["lead", "co_researcher"], author.contribution_role),
+            )
+            for author in options.authors
+        ],
+        research_areas=[
+            SelectedAreaView(id=area.id, name=area.name) for area in options.research_areas
+        ],
+    )
+
+
+@router.post(
+    "/publication-records/{record_id}/withdrawals",
+    response_model=WithdrawalResult,
+    status_code=status.HTTP_201_CREATED,
+)
+def withdrawal_route(
+    record_id: UUID,
+    body: WithdrawalBody,
+    principal: Viewer,
+    engine: EngineDependency,
+    idempotency_key: IdempotencyKey,
+    response: Response,
+) -> WithdrawalResult:
+    """Withdraw a public record at once; the record and its history are kept (RM-071)."""
+    with _transaction(engine, write=True) as connection:
+        record, created = withdraw_record(
+            connection,
+            principal,
+            record_id,
+            rationale=body.rationale,
+            idempotency_key=idempotency_key,
+            now=utc_now(),
+        )
+        view = _record_view(connection, record)
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    assert view is not None
+    return WithdrawalResult(publication_record=view)
 
 
 @router.get("/publication-requests", response_model=PublicationRequestList)

@@ -185,3 +185,97 @@ publication_records = Table(
     ),
     Index("ix_publication_records_created", "created_at"),
 )
+
+
+# RM-071: the approved author and research-area selection, frozen with the request.
+publication_request_authors = Table(
+    "publication_request_authors",
+    metadata,
+    Column(
+        "publication_request_id",
+        Uuid(),
+        ForeignKey("publication_requests.id"),
+        primary_key=True,
+    ),
+    Column("position", Integer(), primary_key=True),
+    Column("user_id", Uuid(), ForeignKey("users.id"), nullable=False),
+    Column("display_name", String(200), nullable=False),
+    UniqueConstraint("publication_request_id", "user_id"),
+    CheckConstraint("position BETWEEN 1 AND 50", name="position"),
+)
+
+publication_request_research_areas = Table(
+    "publication_request_research_areas",
+    metadata,
+    Column(
+        "publication_request_id",
+        Uuid(),
+        ForeignKey("publication_requests.id"),
+        primary_key=True,
+    ),
+    Column("position", Integer(), primary_key=True),
+    Column("research_area_id", Uuid(), ForeignKey("research_areas.id"), nullable=False),
+    Column("name", String(160), nullable=False),
+    UniqueConstraint("publication_request_id", "research_area_id"),
+    CheckConstraint("position BETWEEN 1 AND 20", name="position"),
+)
+
+# The public projection keeps display values only: no user or area identifiers.
+publication_record_authors = Table(
+    "publication_record_authors",
+    metadata,
+    Column("publication_record_id", Uuid(), ForeignKey("publication_records.id"), primary_key=True),
+    Column("position", Integer(), primary_key=True),
+    Column("display_name", String(200), nullable=False),
+    CheckConstraint("position BETWEEN 1 AND 50", name="position"),
+)
+
+publication_record_research_areas = Table(
+    "publication_record_research_areas",
+    metadata,
+    Column("publication_record_id", Uuid(), ForeignKey("publication_records.id"), primary_key=True),
+    Column("position", Integer(), primary_key=True),
+    Column("name", String(160), nullable=False),
+    CheckConstraint("position BETWEEN 1 AND 20", name="position"),
+)
+
+# Withdrawal and embargo release are appended facts: the record itself never changes.
+publication_withdrawals = Table(
+    "publication_withdrawals",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column(
+        "publication_record_id",
+        Uuid(),
+        ForeignKey("publication_records.id"),
+        nullable=False,
+        unique=True,
+    ),
+    Column("rationale", Text(), nullable=False),
+    Column("withdrawn_by", Uuid(), ForeignKey("users.id"), nullable=False),
+    Column("withdrawn_as_role", String(60), nullable=False),
+    Column("idempotency_key", String(100), nullable=False),
+    Column("withdrawal_digest", String(64), nullable=False),
+    Column("withdrawn_at", _TIMESTAMP, nullable=False),
+    UniqueConstraint("withdrawn_by", "idempotency_key"),
+    CheckConstraint("length(rationale) BETWEEN 10 AND 2000", name="rationale"),
+    CheckConstraint("length(withdrawal_digest) = 64", name="withdrawal_digest"),
+)
+
+publication_embargo_releases = Table(
+    "publication_embargo_releases",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column(
+        "publication_record_id",
+        Uuid(),
+        ForeignKey("publication_records.id"),
+        nullable=False,
+        unique=True,
+    ),
+    Column("embargo_scope", String(20), nullable=False),
+    Column("embargo_until", _TIMESTAMP, nullable=False),
+    Column("released_at", _TIMESTAMP, nullable=False),
+    CheckConstraint("embargo_scope IN ('FULL_TEXT', 'ALL_CONTENT')", name="embargo_scope"),
+    CheckConstraint("released_at >= embargo_until", name="released_after_embargo"),
+)

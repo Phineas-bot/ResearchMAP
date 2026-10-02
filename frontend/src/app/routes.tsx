@@ -37,6 +37,11 @@ import {
 } from "../features/publication/PublicationPages";
 import { CollaborationPage } from "../features/collaboration/CollaborationPage";
 import {
+  PublicLayout,
+  PublicRecordPage,
+  PublicSearchPage,
+} from "../features/public_portal/PublicPortalPages";
+import {
   NewRequestPage,
   ReviseRequestPage,
 } from "../features/collaboration/RequestPages";
@@ -184,6 +189,13 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/sign-in" element={<SignInPage />} />
+      {/* RM-071: anonymous public research, outside the session check. */}
+      <Route path="/public" element={<PublicLayout />}>
+        <Route index element={<Navigate to="research" replace />} />
+        <Route path="research" element={<PublicSearchPage />} />
+        <Route path="research/:identifier" element={<PublicRecordPage />} />
+        <Route path="*" element={<Navigate to="research" replace />} />
+      </Route>
       <Route path="/*" element={<RequireSession />} />
     </Routes>
   );

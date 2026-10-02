@@ -78,6 +78,52 @@ const request = {
   embargo: { scope: "NONE", until: null },
   decision: null,
   publication_record: null,
+  authors: [
+    { id: "u1", display_name: "Rui Researcher" },
+    { id: "u3", display_name: "Cleo Coauthor" },
+  ],
+  research_areas: [{ id: "area1", name: "Building energy" }],
+};
+const options = {
+  authors: [
+    { id: "u1", display_name: "Rui Researcher", contribution_role: "lead" },
+    {
+      id: "u3",
+      display_name: "Cleo Coauthor",
+      contribution_role: "co_researcher",
+    },
+  ],
+  research_areas: [{ id: "area1", name: "Building energy" }],
+};
+const approvedRecord = {
+  id: "rec1",
+  public_identifier: "RM-0123456789ABCDEF0123456789ABCDEF",
+  title: output.title,
+  public_summary: "An approved public summary.",
+  research_type: "BSC_PROJECT",
+  output_type: "DATASET",
+  faculty: "Faculty of Science",
+  department: "Computer Science",
+  authors: ["Rui Researcher", "Cleo Coauthor"],
+  research_areas: ["Building energy"],
+  full_text_permitted: true,
+  embargo: { scope: "NONE", until: null },
+  embargo_released_at: null,
+  withdrawal: null,
+  created_at: "2026-10-01T11:00:00Z",
+};
+const approved = {
+  ...request,
+  state: "APPROVED",
+  decision: {
+    id: "pd1",
+    outcome: "APPROVED",
+    rationale: "Rights and eligibility evidence support the release.",
+    decided_by: { id: "u2", display_name: "Faculty Dean" },
+    decided_as_role: "faculty_administrator",
+    decided_at: "2026-10-01T11:00:00Z",
+  },
+  publication_record: approvedRecord,
 };
 
 function researcher(routes: Parameters<typeof mockApi>[0]) {
@@ -142,6 +188,8 @@ describe("governed publication", () => {
             allowed_types: ["pdf", "docx"],
           },
         }),
+      [`GET /api/v1/research-outputs/${output.id}/publication-options`]: () =>
+        json(200, options),
       [`POST /api/v1/research-outputs/${output.id}/publication-requests`]: () =>
         json(201, request),
     });
@@ -167,6 +215,20 @@ describe("governed publication", () => {
     fireEvent.change(screen.getByLabelText("Exact clean source version"), {
       target: { value: sourceVersion.id },
     });
+    const authors = screen.getByRole("group", { name: "Public authors" });
+    expect(
+      within(authors).getByRole("checkbox", { name: /Rui Researcher/ }),
+    ).toBeChecked();
+    // Leave the co-researcher out of the public record.
+    fireEvent.click(
+      within(authors).getByRole("checkbox", { name: /Cleo Coauthor/ }),
+    );
+    expect(
+      within(screen.getByRole("group", { name: "Research areas" })).getByRole(
+        "checkbox",
+        { name: "Building energy" },
+      ),
+    ).toBeChecked();
     fireEvent.click(
       screen.getByRole("button", { name: "Request publication" }),
     );
@@ -184,6 +246,66 @@ describe("governed publication", () => {
       full_text_permission: true,
       source_submission_version_id: sourceVersion.id,
       embargo: { scope: "NONE", until: null },
+      author_user_ids: ["u1"],
+      research_area_ids: ["area1"],
+    });
+  });
+
+  it("withdraws an approved record at once and shows the kept history", async () => {
+    const withdrawn = {
+      ...approvedRecord,
+      withdrawal: {
+        id: "wd1",
+        rationale: "The rights holder revoked permission for public release.",
+        withdrawn_by: { id: "u2", display_name: "Faculty Dean" },
+        withdrawn_as_role: "faculty_administrator",
+        withdrawn_at: "2026-10-02T09:00:00Z",
+      },
+    };
+    const calls = faculty({
+      [`GET /api/v1/publication-requests/${request.id}`]: [
+        () => json(200, approved),
+        () => json(200, { ...approved, publication_record: withdrawn }),
+      ],
+      [`POST /api/v1/publication-records/${approvedRecord.id}/withdrawals`]:
+        () => json(201, { publication_record: withdrawn }),
+    });
+    renderAt(`/publication-requests/${request.id}`);
+
+    const panel = await screen.findByRole("region", { name: "Public record" });
+    expect(panel).toHaveTextContent(approvedRecord.public_identifier);
+    expect(
+      within(panel).getByRole("link", { name: "Open the public page" }),
+    ).toHaveAttribute(
+      "href",
+      "/public/research/" + approvedRecord.public_identifier,
+    );
+    expect(screen.getByText("Rui Researcher, Cleo Coauthor")).toBeVisible();
+
+    fireEvent.click(
+      within(panel).getByRole("button", { name: "Withdraw publication" }),
+    );
+    expect(await within(panel).findByRole("alert")).toHaveTextContent(
+      "Explain the withdrawal in at least 10 characters.",
+    );
+    expect(await seriousViolations()).toEqual([]);
+    fireEvent.change(within(panel).getByLabelText("Rationale"), {
+      target: {
+        value: "The rights holder revoked permission for public release.",
+      },
+    });
+    fireEvent.click(
+      within(panel).getByRole("button", { name: "Withdraw publication" }),
+    );
+
+    await screen.findByText("Publication withdrawn");
+    expect(screen.queryByRole("link", { name: "Open the public page" })).toBe(
+      null,
+    );
+    const post = calls.find((call) => call.key.endsWith("/withdrawals"));
+    expect(header(post?.init, "Idempotency-Key")).toBeTruthy();
+    expect(JSON.parse(String(post?.init?.body))).toEqual({
+      rationale: "The rights holder revoked permission for public release.",
     });
   });
 

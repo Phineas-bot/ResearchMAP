@@ -14,6 +14,8 @@ from app.research_knowledge.tables import (
     document_chunk_embeddings,
     document_chunks,
     knowledge_index_versions,
+    research_areas,
+    research_work_areas,
 )
 
 
@@ -240,7 +242,33 @@ def compare_document_chunks(
     return ChunkComparison(index_id, tuple(compared[:limit]), template_exclusions)
 
 
+@dataclass(frozen=True, slots=True)
+class VerifiedResearchArea:
+    id: UUID
+    name: str
+
+
+def verified_research_areas(
+    connection: Connection, research_work_id: UUID
+) -> tuple[VerifiedResearchArea, ...]:
+    """Active areas a person has verified for this work. Unverified, rejected, AI and
+    similarity suggestions are never eligible for public use (RM-071)."""
+    rows = connection.execute(
+        select(research_areas.c.id, research_areas.c.name)
+        .join(research_work_areas, research_work_areas.c.research_area_id == research_areas.c.id)
+        .where(
+            research_work_areas.c.research_work_id == research_work_id,
+            research_work_areas.c.validation_state == "VERIFIED",
+            research_areas.c.active.is_(True),
+        )
+        .order_by(research_areas.c.name, research_areas.c.id)
+    )
+    return tuple(VerifiedResearchArea(row.id, row.name) for row in rows)
+
+
 __all__ = [
+    "VerifiedResearchArea",
+    "verified_research_areas",
     "ChunkComparison",
     "ChunkSimilarity",
     "DocumentChunk",

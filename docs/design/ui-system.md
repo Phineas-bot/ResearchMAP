@@ -3,7 +3,7 @@
 Ledger is the approved visual system for the ResearchMAP workspace. It is calm and plain on purpose: warm off-white surfaces, navy text, one teal accent, and colour used mainly for workflow status. Every screen is built from the tokens and components described here.
 
 - **Approved design:** the Ledger page of the design canvas, linked from issue #59 (RM-026). The canvas is private to its owner; rendered copies of its screens are in [`screens/`](screens/) and listed under [Reference screens](#reference-screens).
-- **Scope:** the authenticated workspace. The public portal gets its own styling later.
+- **Scope:** the authenticated workspace, and the public portal. The project owner approved Ledger as the interim public design on issue #36 (RM-071), so public pages use the same tokens and components. A dedicated public design may replace it later.
 
 ## Where things live
 
@@ -120,6 +120,7 @@ These images are the approved Ledger mockups, rendered from the design canvas. T
 | Related-work check states and queue pills | [desktop-related-work-states](screens/desktop-related-work-states.png) | | Yes (RM-022) |
 | Discover | [desktop-discover](screens/desktop-discover.png) | | No: RM-050 (#29), RM-052 (#31) |
 | Collaboration requests | [desktop-collaboration](screens/desktop-collaboration.png) | | Yes (RM-061), with a New request page built from the list toolbar, row list and form patterns |
+| Public research portal | | | Yes (RM-071), with no reference image: built from the Discover search, the result cards, PageHeader, solid panels with .facts, and the four data states, as the approved interim public design |
 
 Shown in the images but not built yet:
 
@@ -168,6 +169,8 @@ Shown in the images but not built yet:
 | Faculty standards | `features/standards/StandardsPage.tsx` | For a Faculty Administrator: one solid panel per exact scope (research type and mono requirement code) listing its versions newest first, each with a standing `Badge` (Draft, Validated, Scheduled, In force, Replaced), its activation time, rationale and rules. A draft opens an inline rules editor: each rule a bordered group with a `SelectInput` for the check and severity, a title and a parameter `Field`, in reporting order, with `ErrorSummary`. Validating asks for confirmation because it freezes the version. Activation takes a UTC time and a rationale with a character count (RM-040). |
 | Outputs | `features/submissions/OutputsSection.tsx` | A ResearchWork's outputs as a list, with an inline "Add output" form for participants: a type `SelectInput` limited to the allowed types, a title and an optional description with a character count. It states that outputs are internal. |
 | Next step panel | `features/research_works/NextStepPanel.tsx` | A ResearchWork's current stage, who acts next and the viewer's actions, laid out like the Decision panel: a `SegmentedControl` when there is more than one action, a comment `Field` with a character count, and `ErrorSummary`. A submission action names the exact version it will submit; until a clean version exists it says why and stays disabled. |
+| Public portal | `features/public_portal/PublicPortalPages.tsx` | Anonymous pages under `/public`: a light header (`Brand` and two links) instead of the workspace shell, a search `Field` with a research-area `SelectInput`, result cards, and a record page with Summary and Full text panels beside a Details panel. Every page states that only approved research appears. Unknown, embargoed and withdrawn records show the same "isn't publicly available" state. Embargo release times are shown in UTC, because the embargo was approved in UTC. |
+| Withdrawal | `features/publication/PublicationWithdrawalForm.tsx` | In the Public record panel of an approved request, for the Faculty Administrator / Dean: a rationale `Field` with a character count, `ErrorSummary`, a warning `Notice` that it takes effect at once, and a `danger` button. Afterwards the panel shows the recorded withdrawal (RM-071). |
 | `PageHeader` | `ui/PageHeader.tsx` | Breadcrumb, title, description, status line and actions. |
 | Checklist | `.checklist` in `ui.css` | Recorded or required items, each with a check or missing mark and a word saying which, for example the completeness check before submitting. |
 | List toolbar | `.list-toolbar` and `.search-input` in `ui.css` | A filter or count on the left and a labelled search box on the right, above a row list. |

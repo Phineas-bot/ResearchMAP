@@ -1337,6 +1337,8 @@ describe("accessibility of the restyled screens", () => {
       embargo: { scope: "NONE", until: null },
       decision: null,
       publication_record: null,
+      authors: [{ id: "u1", display_name: "Rui Researcher" }],
+      research_areas: [],
     };
     mockApi({
       "GET /api/v1/me": [asFaculty, asFaculty],
@@ -1358,6 +1360,50 @@ describe("accessibility of the restyled screens", () => {
     expect(await within(decision).findByRole("alert")).toHaveTextContent(
       "Explain the decision in at least 10 characters.",
     );
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("public research search, record page and unavailable record, signed out", async () => {
+    const record = {
+      identifier: "RM-0123456789ABCDEF0123456789ABCDEF",
+      title: "Campus occupancy dataset",
+      public_summary: "An approved public summary.",
+      research_type: "BSC_PROJECT",
+      output_type: "DATASET",
+      faculty: "Faculty of Science",
+      department: "Computer Science",
+      authors: ["Rui Researcher"],
+      research_areas: ["Building energy"],
+      published_on: "2026-10-01",
+      full_text: {
+        available: true,
+        media_type: "application/pdf",
+        available_from: null,
+      },
+    };
+    mockApi({
+      "GET /api/v1/public/research": () =>
+        json(200, { items: [record], total: 1, page: 1, page_size: 20 }),
+      "GET /api/v1/public/research-areas": () =>
+        json(200, { items: [{ name: "Building energy", count: 1 }] }),
+      [`GET /api/v1/public/research/${record.identifier}`]: () =>
+        json(200, record),
+      "GET /api/v1/public/research/RM-UNKNOWN": () =>
+        problem(404, "not_found", "Resource not found."),
+    });
+
+    renderAt("/public/research");
+    await screen.findByRole("list", { name: "Published research" });
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt(`/public/research/${record.identifier}`);
+    await screen.findByRole("link", { name: "Download full text (PDF)" });
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/public/research/RM-UNKNOWN");
+    await screen.findByText("This research isn't publicly available");
     expect(await seriousViolations()).toEqual([]);
   });
 });

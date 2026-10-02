@@ -23,6 +23,7 @@ from app.documents_submissions.storage import SubmissionFileStore
 from app.integrations.public import DocumentParser, MalwareScanner
 from app.integrations.sandboxed_documents import SandboxedDocumentParser
 from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
+from app.publication.embargo import release_due_embargoes
 from app.quality_integrity.jobs import compliance_job_handlers, compliance_outbox_handlers
 from app.quality_integrity.similarity_jobs import (
     similarity_job_handlers,
@@ -45,6 +46,7 @@ from app.system.work import (
     combine_outbox_handlers,
     relay_outbox,
     run_next_job,
+    utc_now,
 )
 
 logger = logging.getLogger("researchmap.worker")
@@ -88,7 +90,9 @@ def process_available_work(
     graph: GraphProjector,
 ) -> int:
     """Relay committed outbox events, then run eligible jobs from PostgreSQL."""
-    processed = relay_outbox(engine, worker_outbox_handlers(processing_settings))
+    # Audited embargo releases that are due (RM-071); their events relay next cycle.
+    processed = release_due_embargoes(engine, now=utc_now())
+    processed += relay_outbox(engine, worker_outbox_handlers(processing_settings))
     handlers = combine_job_handlers(
         job_handlers(storage),
         knowledge_job_handlers(embedders),
