@@ -660,6 +660,93 @@ def visible_work_coverage_query(
     ).where(visible_work_condition(principal))
 
 
+# RM-061 (approved decision D1): a researcher may send a collaboration or continuation
+# request about another person's work in their own department, and sees only a minimal
+# card of it. Active work takes contribution requests; completed or archived work takes
+# continuation requests. Nothing here widens search, discovery, graph, coverage or the
+# ResearchWork page.
+REQUEST_KIND_FOR_STATUS: dict[str, str] = {
+    "active": "CONTRIBUTION",
+    "completed": "CONTINUATION",
+    "archived": "CONTINUATION",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class RequestableWork:
+    """The minimal card of a work the principal may send a request about."""
+
+    research_work_id: UUID
+    owner_user_id: UUID
+    department_id: UUID
+    research_type: str
+    status: str
+    title: str
+    created_at: datetime
+
+
+def requestable_work_query(
+    principal: Principal,
+) -> Select[UUID, UUID, UUID, str, str, str, datetime]:
+    """Works the principal may send a request about, with only the card's columns.
+
+    The principal acts as a researcher in the work's department and is neither its lead
+    researcher nor an active co-researcher.
+    """
+    query = select(
+        research_works.c.id.label("research_work_id"),
+        research_works.c.owner_user_id,
+        research_works.c.department_id,
+        research_works.c.research_type,
+        research_works.c.status,
+        research_works.c.title,
+        research_works.c.created_at,
+    )
+    role = principal.active_role
+    if (
+        role is None
+        or role.scope.department_id is None
+        or not principal.can(Capability.WORKSPACE_RESEARCH)
+    ):
+        return query.where(false())
+    participates = exists(
+        select(research_participants.c.id).where(
+            research_participants.c.research_work_id == research_works.c.id,
+            research_participants.c.user_id == principal.user_id,
+            research_participants.c.ended_at.is_(None),
+        )
+    )
+    return query.where(
+        research_works.c.department_id == role.scope.department_id,
+        research_works.c.owner_user_id != principal.user_id,
+        ~participates,
+    )
+
+
+def requestable_work(
+    connection: Connection, principal: Principal, research_work_id: UUID
+) -> RequestableWork | None:
+    """The work's card when the principal may send a request about it."""
+    row = (
+        connection.execute(
+            requestable_work_query(principal).where(research_works.c.id == research_work_id)
+        )
+        .mappings()
+        .first()
+    )
+    if row is None:
+        return None
+    return RequestableWork(
+        research_work_id=row["research_work_id"],
+        owner_user_id=row["owner_user_id"],
+        department_id=row["department_id"],
+        research_type=row["research_type"],
+        status=row["status"],
+        title=row["title"],
+        created_at=row["created_at"],
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class ProgressStep:
     """One recorded workflow step: the start has no action and no source stage."""

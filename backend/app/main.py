@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from sqlalchemy import Engine
 
+from app.collaboration_recognition.collaboration_routes import router as collaboration_router
 from app.collaboration_recognition.routes import router as collaboration_recognition_router
 from app.documents_submissions.processing_routes import router as processing_router
 from app.documents_submissions.processing_settings import ProcessingSettings
@@ -117,6 +118,9 @@ def create_app(
         collaboration_recognition_router,
         prefix="/api/v1",
         tags=["repository integrations"],
+    )
+    app.include_router(
+        collaboration_router, prefix="/api/v1", tags=["collaboration and recognition"]
     )
     return app
 
