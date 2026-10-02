@@ -13,6 +13,13 @@ GitHub enrichment works for public repositories without credentials. Set the opt
 server-side `GITHUB_TOKEN` when private or higher-rate access is approved. The token is
 held only by the backend adapter and must never be exposed to the browser or logs.
 
+The AI Gateway is optional and disabled by default. Set `AI_GATEWAY_MODE=local` with
+`AI_LOCAL_ENDPOINT`, `AI_LOCAL_MODEL` and `AI_LOCAL_MODEL_REVISION` to use an
+OpenAI-compatible model server on institutional infrastructure; `AI_TIMEOUT_SECONDS`,
+`AI_MAX_ATTEMPTS`, `AI_CIRCUIT_FAILURE_THRESHOLD`, `AI_CIRCUIT_RESET_SECONDS` and
+`AI_MAX_OUTPUT_TOKENS` tune it. No setting permits external egress. See
+`docs/intelligence/ai-gateway.md`.
+
 Alembic owns the PostgreSQL migration history. With `DATABASE_URL` set, apply the current schema before starting a new environment:
 
 ```bash
