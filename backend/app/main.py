@@ -13,7 +13,13 @@ from app.documents_submissions.storage import SubmissionFileStore
 from app.documents_submissions.submission_routes import router as submission_versions_router
 from app.identity.admin_routes import router as identity_admin_router
 from app.identity.routes import router as identity_router
-from app.integrations.public import GitHubRepositoryProvider, RepositoryProvider
+from app.integrations.public import (
+    AIGateway,
+    AIGatewaySettings,
+    GitHubRepositoryProvider,
+    RepositoryProvider,
+    build_ai_gateway,
+)
 from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
 from app.intelligence.model import BASELINE_MODEL, ModelSpec
 from app.organization.routes import router as organization_router
@@ -51,6 +57,7 @@ def create_app(
     processing_settings: ProcessingSettings | None = None,
     search_embedders: EmbedderProvider | None = None,
     graph_store: GraphStore | None = None,
+    ai_gateway: AIGateway | None = None,
 ) -> FastAPI:
     runtime = settings or RuntimeSettings.from_environment()
     app = FastAPI(
@@ -90,6 +97,9 @@ def create_app(
     app.state.search_embedders = search_embedders or EmbedderProvider(
         lambda: SentenceTransformerEmbedder(Path(runtime.overlap_model_dir))
     )
+    # Optional and advisory (RM-080): disabled unless configured, and its provider is only
+    # contacted when a caller runs a task, so an absent model never blocks startup.
+    app.state.ai_gateway = ai_gateway or build_ai_gateway(AIGatewaySettings.from_environment())
     app.include_router(system_router, prefix="/api/v1/system", tags=["system"])
     app.include_router(identity_router, prefix="/api/v1", tags=["identity"])
     app.include_router(identity_admin_router, prefix="/api/v1", tags=["identity administration"])
