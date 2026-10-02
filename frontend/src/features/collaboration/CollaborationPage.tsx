@@ -82,7 +82,7 @@ function RequestRow({
           {requestSentence(request)}
         </Link>
       </div>
-      <div>
+      <div className="request-row__status">
         <Badge tone={status.tone}>{status.label}</Badge>
       </div>
       <div className="muted request-row__change">
@@ -316,8 +316,8 @@ function RequesterActions({
           tone="warning"
           title={`${request.recipient.display_name} asked for clarification`}
         >
-          <blockquote className="request-quote">{question.note}</blockquote>
-          <p>Answer by sending a revised request.</p>
+          Their question is in the history above. Answer it by sending a revised
+          request.
         </Notice>
       ) : null}
       <ProblemNotice
@@ -479,15 +479,17 @@ export function CollaborationPage({ me }: { me: Me }) {
 
       {inbox.isSuccess && !nothingAtAll ? (
         <>
-          <SegmentedControl
-            label="Show requests"
-            value={box}
-            onValueChange={(next) => setSearchParams({ box: next })}
-            options={BOXES.map((option) => ({
-              ...option,
-              count: counts?.[option.value],
-            }))}
-          />
+          <div className="list-toolbar">
+            <SegmentedControl
+              label="Show requests"
+              value={box}
+              onValueChange={(next) => setSearchParams({ box: next })}
+              options={BOXES.map((option) => ({
+                ...option,
+                count: counts?.[option.value],
+              }))}
+            />
+          </div>
           <div className="split">
             <div className="split__main">
               {items.length === 0 ? (

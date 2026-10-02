@@ -278,10 +278,10 @@ describe("collaboration requests", () => {
     expect(
       within(panel).getByText("Kofi Boateng asked for clarification"),
     ).toBeVisible();
-    // Both the waiting question and the history quote it.
+    // The history quotes the waiting question once.
     expect(
-      within(panel).getAllByText("Which transit feed will you use?"),
-    ).toHaveLength(2);
+      within(panel).getByText("Which transit feed will you use?"),
+    ).toBeVisible();
     expect(
       within(panel).getByRole("link", { name: "Revise request" }),
     ).toHaveAttribute("href", "/collaboration/requests/r2/revise");

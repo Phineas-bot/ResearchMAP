@@ -72,14 +72,14 @@ function EligibleRow({
           {work.lead.display_name}
         </span>
       </div>
-      <div>
+      <div className="eligible-row__kind">
         <Badge tone={work.kind === "CONTRIBUTION" ? "info" : "neutral"}>
           {work.kind === "CONTRIBUTION"
             ? "Active: contribute"
             : "Completed: continue"}
         </Badge>
       </div>
-      <div>
+      <div className="eligible-row__action">
         <Button
           size="sm"
           variant={selected ? "primary" : "secondary"}

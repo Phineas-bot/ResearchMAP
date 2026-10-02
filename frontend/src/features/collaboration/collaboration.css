@@ -124,3 +124,30 @@
   flex-direction: column;
   gap: var(--space-4);
 }
+
+/* Narrow screens: the row's text spans the card, with its status and time below. */
+@media (max-width: 900px) {
+  .request-row,
+  .eligible-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "text text"
+      "status change";
+    gap: var(--space-3);
+  }
+
+  .request-row__text,
+  .eligible-row__text {
+    grid-area: text;
+  }
+
+  .request-row__status,
+  .eligible-row__kind {
+    grid-area: status;
+  }
+
+  .request-row__change,
+  .eligible-row__action {
+    grid-area: change;
+  }
+}
