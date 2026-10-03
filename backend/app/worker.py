@@ -29,6 +29,7 @@ from app.integrations.public import (
 )
 from app.integrations.sandboxed_documents import SandboxedDocumentParser
 from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
+from app.notifications.public import notification_outbox_handlers
 from app.publication.embargo import release_due_embargoes
 from app.quality_integrity.jobs import compliance_job_handlers, compliance_outbox_handlers
 from app.quality_integrity.similarity_jobs import (
@@ -80,6 +81,7 @@ def worker_outbox_handlers(
         compliance_outbox_handlers(),
         similarity_outbox_handlers(),
         submission_review_outbox_handlers(),
+        notification_outbox_handlers(),
     )
 
 

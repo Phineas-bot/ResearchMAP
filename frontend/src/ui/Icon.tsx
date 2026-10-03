@@ -9,6 +9,12 @@ const PATHS = {
       <path d="M12 7.5v5.5M12 16.3v.2" />
     </>
   ),
+  bell: (
+    <>
+      <path d="M7 10a5 5 0 0 1 10 0c0 5 2 6 2 6H5s2-1 2-6" />
+      <path d="M10 19h4" />
+    </>
+  ),
   building: (
     <>
       <path d="M4 20.5h16" />

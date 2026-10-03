@@ -25,6 +25,13 @@ const COVERAGE_CAPABILITIES = [
   "workspace.research_administration",
 ] as const;
 
+const AUDIT_CAPABILITIES = [
+  "workspace.department",
+  "workspace.faculty",
+  "workspace.research_administration",
+  "identity.administration",
+] as const;
+
 export const NAVIGATION: readonly NavigationItem[] = [
   { to: "/", label: "Dashboard", capability: null },
   { to: "/proposals", label: "Proposals", capability: "workspace.research" },
@@ -38,6 +45,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
     capability: "workspace.research",
   },
   { to: "/coverage", label: "Coverage", capability: COVERAGE_CAPABILITIES },
+  { to: "/audit", label: "Audit", capability: AUDIT_CAPABILITIES },
   {
     to: "/research-reviews",
     label: "Supervision",

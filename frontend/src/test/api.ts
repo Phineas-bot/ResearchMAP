@@ -73,6 +73,14 @@ export const readiness = () => json(200, { status: "ready", dependencies: [] });
 export function mockApi(given: Record<string, Handler | Handler[]>) {
   // Shared screens ask for these; tests that don't care get the plain answers.
   const routes: Record<string, Handler | Handler[]> = {
+    "GET /api/v1/notifications": () =>
+      json(200, {
+        items: [],
+        page: 1,
+        page_size: 50,
+        total: 0,
+        unread_count: 0,
+      }),
     "GET /api/v1/research-works/summary": () => json(200, { views: [] }),
     "GET /api/v1/research-works/w1/team": () => json(200, teamOf()),
     "GET /api/v1/research-works/w1/submissions": () =>

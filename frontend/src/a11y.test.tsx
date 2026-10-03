@@ -1456,4 +1456,65 @@ describe("accessibility of the restyled screens", () => {
     await screen.findByRole("group", { name: "AI assistance for version 1" });
     expect(await seriousViolations()).toEqual([]);
   });
+
+  it("notification centre and governance audit", async () => {
+    const coordinator = role(
+      "department_coordinator",
+      "Department Coordinator",
+      "a-coordinate",
+    );
+    const asCoordinator = () =>
+      json(
+        200,
+        me({
+          active_role: coordinator,
+          roles: [coordinator],
+          capabilities: ["workspace.department", "users.read_scoped"],
+        }),
+      );
+    mockApi({
+      "GET /api/v1/me": [asCoordinator, asCoordinator],
+      "GET /api/v1/notifications": () =>
+        json(200, {
+          items: [
+            {
+              id: "notification-1",
+              type: "proposal_submitted",
+              title: "Proposal ready for review",
+              summary:
+                "A submitted proposal in your department is ready for review.",
+              action_url: "/review-queue/p1",
+              created_at: "2026-10-02T10:00:00Z",
+              read_at: null,
+            },
+          ],
+          page: 1,
+          page_size: 50,
+          total: 1,
+          unread_count: 1,
+        }),
+      "GET /api/v1/notification-preferences": () =>
+        json(200, {
+          in_app_enabled: true,
+          email_available: false,
+          email_enabled: false,
+        }),
+      "GET /api/v1/audit-records": () =>
+        json(200, {
+          items: [],
+          page: 1,
+          page_size: 50,
+          total: 0,
+        }),
+    });
+
+    renderAt("/notifications");
+    await screen.findByRole("list", { name: "Notifications" });
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/audit");
+    await screen.findByRole("heading", { name: "No audit records found" });
+    expect(await seriousViolations()).toEqual([]);
+  });
 });

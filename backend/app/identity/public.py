@@ -124,14 +124,20 @@ def display_names(connection: Connection, user_ids: Iterable[UUID]) -> dict[UUID
     return {row.id: row.display_name for row in rows}
 
 
-def role_holders(role_code: str, *, now: datetime) -> Select[UUID, UUID | None, str]:
+def role_holders(role_code: str, *, now: datetime) -> Select[UUID, UUID | None, UUID | None, str]:
     """Active users whose grant of this role is effective now, one row per grant.
 
-    Columns: ``user_id``, ``department_id`` (the grant's scope) and ``display_name``.
+    Columns: ``user_id``, ``faculty_id``, ``department_id`` (the grant's scope)
+    and ``display_name``.
     A query builder, so callers keep authorization, search and counts in one query.
     """
     return (
-        select(user_roles.c.user_id, user_roles.c.department_id, users.c.display_name)
+        select(
+            user_roles.c.user_id,
+            user_roles.c.faculty_id,
+            user_roles.c.department_id,
+            users.c.display_name,
+        )
         .join(roles, roles.c.id == user_roles.c.role_id)
         .join(users, users.c.id == user_roles.c.user_id)
         .where(
