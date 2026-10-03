@@ -68,8 +68,18 @@
           "cutoff": 1,
           "relevant": ["clinic-energy"],
           "candidates": [
-            {"id": "clinic-energy", "text": "solar microgrid energy planning for a rural clinic"},
-            {"id": "language-app", "text": "offline dictionary for minority language learners"}
+            {
+              "id": "clinic-energy",
+              "text": "solar microgrid energy planning for a rural clinic",
+              "text_rank": 0.65,
+              "fuzzy_rank": 0.2
+            },
+            {
+              "id": "language-app",
+              "text": "offline dictionary for minority language learners",
+              "text_rank": 0.0,
+              "fuzzy_rank": 0.0
+            }
           ]
         },
         {
@@ -80,8 +90,18 @@
           "cutoff": 1,
           "relevant": ["sim-swap"],
           "candidates": [
-            {"id": "sim-swap", "text": "subscriber identity replacement and unusual transfers"},
-            {"id": "card-fraud", "text": "fraud detection for card payments"}
+            {
+              "id": "sim-swap",
+              "text": "subscriber identity replacement and unusual transfers",
+              "text_rank": 0.0,
+              "fuzzy_rank": 0.0
+            },
+            {
+              "id": "card-fraud",
+              "text": "fraud detection for card payments",
+              "text_rank": 0.8,
+              "fuzzy_rank": 0.1
+            }
           ]
         }
       ]

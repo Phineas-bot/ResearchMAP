@@ -10,6 +10,11 @@ from sqlalchemy import Connection, select
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 
 from app.intelligence.embeddings import Embedder
+from app.research_knowledge.ranking import (
+    ChunkVector,
+    exclude_approved_template_chunks,
+    rank_chunk_vectors,
+)
 from app.research_knowledge.tables import (
     document_chunk_embeddings,
     document_chunks,
@@ -51,14 +56,6 @@ class ChunkComparison:
     index_version_id: UUID
     matches: tuple[ChunkSimilarity, ...]
     approved_template_exclusions: int
-
-
-def exclude_approved_template_chunks(
-    chunks: Sequence[StoredDocumentChunk], approved_hashes: frozenset[str]
-) -> tuple[list[StoredDocumentChunk], int]:
-    """Apply the versioned template allowlist without interpreting document text."""
-    kept = [item for item in chunks if item.text_sha256 not in approved_hashes]
-    return kept, len(chunks) - len(kept)
 
 
 def project_document_chunks(
@@ -217,31 +214,13 @@ def compare_document_chunks(
             .on_conflict_do_nothing(index_elements=["index_version_id", "chunk_id"])
         )
         stored[item.id] = vector
-    compared = [
-        ChunkSimilarity(
-            target=target_chunk,
-            source=source_chunk,
-            score=float(
-                sum(
-                    left * right
-                    for left, right in zip(
-                        stored[target_chunk.id], stored[source_chunk.id], strict=True
-                    )
-                )
-            ),
-        )
-        for target_chunk in target
-        for source_chunk in sources
-    ]
-    compared.sort(
-        key=lambda item: (
-            -item.score,
-            str(item.source.submission_version_id),
-            item.source.ordinal,
-            item.target.ordinal,
-        )
+    ranked = rank_chunk_vectors(
+        [ChunkVector(item, stored[item.id]) for item in target],
+        [ChunkVector(item, stored[item.id]) for item in sources],
+        limit=limit,
     )
-    return ChunkComparison(index_id, tuple(compared[:limit]), template_exclusions)
+    compared = tuple(ChunkSimilarity(item.target, item.source, item.score) for item in ranked)
+    return ChunkComparison(index_id, compared, template_exclusions)
 
 
 @dataclass(frozen=True, slots=True)
