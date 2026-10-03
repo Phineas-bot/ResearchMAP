@@ -13,6 +13,7 @@ def publication_requested(
     *,
     output_id: UUID,
     work_id: UUID,
+    requested_by: UUID,
     actor: str,
     correlation_id: UUID,
 ) -> OutboxMessage:
@@ -26,6 +27,7 @@ def publication_requested(
             "publication_request_id": str(request_id),
             "research_output_id": str(output_id),
             "research_work_id": str(work_id),
+            "requested_by": str(requested_by),
         },
     )
 
@@ -36,6 +38,8 @@ def publication_decided(
     decision_id: UUID,
     record_id: UUID | None,
     outcome: str,
+    work_id: UUID,
+    requested_by: UUID,
     occurred_at: datetime,
     actor: str,
     correlation_id: UUID,
@@ -46,6 +50,8 @@ def publication_decided(
         "publication_request_id": str(request_id),
         "publication_decision_id": str(decision_id),
         "outcome": outcome,
+        "research_work_id": str(work_id),
+        "requested_by": str(requested_by),
     }
     if record_id is not None:
         payload["publication_record_id"] = str(record_id)

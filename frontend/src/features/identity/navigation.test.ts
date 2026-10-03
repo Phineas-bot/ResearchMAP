@@ -22,6 +22,7 @@ describe("role-aware navigation", () => {
       "Dashboard",
       "Discover",
       "Coverage",
+      "Audit",
       "Review queue",
       "Research portfolio",
     ]);
@@ -35,6 +36,7 @@ describe("role-aware navigation", () => {
       "Dashboard",
       "Discover",
       "Coverage",
+      "Audit",
       "Research portfolio",
       "Research reviews",
       "Standards",
@@ -45,6 +47,7 @@ describe("role-aware navigation", () => {
   it("gives system administrators no academic workspace", () => {
     expect(labels(["identity.administration", "users.read_scoped"])).toEqual([
       "Dashboard",
+      "Audit",
       "User administration",
     ]);
   });

@@ -21,6 +21,8 @@ import "./features/search/search.css";
 import "./features/coverage/coverage.css";
 import "./features/publication/publication.css";
 import "./features/collaboration/collaboration.css";
+import "./features/notifications/notifications.css";
+import "./features/audit/audit.css";
 import "./features/public_portal/public_portal.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

@@ -43,3 +43,7 @@ playwright-report/
 test-results/
 .coverage
 htmlcov/
+
+# Browser-testing scratch and local verification output (screenshots, render harness)
+.playwright-cli/
+output/

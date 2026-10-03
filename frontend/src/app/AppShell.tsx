@@ -17,6 +17,7 @@ import { Brand } from "../ui/Brand";
 import { Icon } from "../ui/Icon";
 import { ProblemNotice } from "../ui/States";
 import { GlobalSearch } from "../features/search/DiscoverPage";
+import { NotificationBell } from "../features/notifications/NotificationBell";
 
 function AccountMenu({
   me,
@@ -156,6 +157,7 @@ export function AppShell({ me }: { me: Me }) {
               onSwitch={(assignmentId) => switchRole.mutate(assignmentId)}
               className="shell-header__role"
             />
+            <NotificationBell />
             <AccountMenu
               me={me}
               pending={signOut.isPending}

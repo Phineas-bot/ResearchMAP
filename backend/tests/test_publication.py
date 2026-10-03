@@ -222,6 +222,7 @@ def test_approval_atomically_creates_one_allowlisted_projection_and_retry_is_ide
             "publication_record_id",
             "research_output_id",
             "research_work_id",
+            "requested_by",
             "outcome",
         }
         for event in events

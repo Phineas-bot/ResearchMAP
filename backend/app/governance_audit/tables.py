@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, Column, DateTime, String, Table, Uuid
+from sqlalchemy import JSON, Column, DateTime, Index, String, Table, Uuid
 from sqlalchemy.dialects.postgresql import JSONB
 
 from app.system.database import metadata
@@ -17,4 +17,6 @@ audit_records = Table(
     Column("resource_id", Uuid(), index=True),
     Column("request_id", String(64)),
     Column("details", JSON().with_variant(JSONB(), "postgresql"), nullable=False),
+    Index("ix_audit_records_action_time", "action", "occurred_at"),
+    Index("ix_audit_records_request_id", "request_id"),
 )

@@ -11,6 +11,7 @@ from app.documents_submissions.routes import router as documents_submissions_rou
 from app.documents_submissions.settings import SubmissionSettings
 from app.documents_submissions.storage import SubmissionFileStore
 from app.documents_submissions.submission_routes import router as submission_versions_router
+from app.governance_audit.routes import router as governance_audit_router
 from app.identity.admin_routes import router as identity_admin_router
 from app.identity.routes import router as identity_router
 from app.integrations.public import (
@@ -22,6 +23,7 @@ from app.integrations.public import (
 )
 from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
 from app.intelligence.model import BASELINE_MODEL, ModelSpec
+from app.notifications.routes import router as notifications_router
 from app.organization.routes import router as organization_router
 from app.publication.public_routes import router as public_research_router
 from app.publication.routes import router as publication_router
@@ -104,6 +106,8 @@ def create_app(
     app.state.ai_gateway = ai_gateway or build_ai_gateway(AIGatewaySettings.from_environment())
     app.include_router(system_router, prefix="/api/v1/system", tags=["system"])
     app.include_router(identity_router, prefix="/api/v1", tags=["identity"])
+    app.include_router(notifications_router, prefix="/api/v1", tags=["notifications"])
+    app.include_router(governance_audit_router, prefix="/api/v1", tags=["governance audit"])
     app.include_router(identity_admin_router, prefix="/api/v1", tags=["identity administration"])
     app.include_router(organization_router, prefix="/api/v1", tags=["organization"])
     app.include_router(publication_router, prefix="/api/v1", tags=["publication"])

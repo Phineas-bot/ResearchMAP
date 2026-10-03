@@ -1,0 +1,37 @@
+.audit-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.audit-search__fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.audit-search__fields .error-summary,
+.audit-search__fields .form-actions {
+  grid-column: 1 / -1;
+}
+
+.audit-rows {
+  --rows-columns: minmax(13rem, 1.35fr) minmax(9rem, 1fr) minmax(11rem, 1fr)
+    7rem minmax(10rem, 1fr);
+}
+
+.audit-row__correlation {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .audit-row,
+  .audit-search__fields {
+    grid-template-columns: 1fr;
+  }
+
+  .audit-search__fields .error-summary,
+  .audit-search__fields .form-actions {
+    grid-column: auto;
+  }
+}
