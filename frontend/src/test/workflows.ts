@@ -72,6 +72,7 @@ export function researchWork(
     status: "active",
     department: { id: "cs", code: "CS", name: "Computer Science" },
     owner: { id: "u1", display_name: "Rui Researcher" },
+    origin: "PROPOSAL",
     proposal_id: "p1",
     proposal_version_id: "v1",
     proposal_version_number: 1,

@@ -23,6 +23,7 @@ describe("role-aware navigation", () => {
       "Discover",
       "Coverage",
       "Audit",
+      "Historical import",
       "Review queue",
       "Research portfolio",
     ]);
@@ -37,6 +38,7 @@ describe("role-aware navigation", () => {
       "Discover",
       "Coverage",
       "Audit",
+      "Historical import",
       "Research portfolio",
       "Research reviews",
       "Standards",

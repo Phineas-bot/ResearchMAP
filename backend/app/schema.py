@@ -7,6 +7,7 @@ from app.collaboration_recognition import tables as collaboration_recognition_ta
 from app.documents_submissions import tables as documents_submissions_tables
 from app.governance_audit import tables as governance_audit_tables
 from app.identity import tables as identity_tables
+from app.imports import tables as imports_tables
 from app.notifications import tables as notification_tables
 from app.organization import tables as organization_tables
 from app.publication import tables as publication_tables
@@ -23,6 +24,7 @@ REGISTERED_TABLE_MODULES = (
     governance_audit_tables,
     notification_tables,
     identity_tables,
+    imports_tables,
     organization_tables,
     publication_tables,
     quality_integrity_tables,

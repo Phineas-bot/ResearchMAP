@@ -19,7 +19,7 @@ from app.identity.public import Principal
 from app.research_lifecycle.events import research_work_created
 from app.research_lifecycle.proposals import FINAL_STATUSES, Proposal, versions_by_id
 from app.research_lifecycle.tables import research_proposals, research_works
-from app.research_lifecycle.team import add_lead
+from app.research_lifecycle.team import add_lead, insert_assignment, insert_participant
 from app.research_lifecycle.workflows import start_workflow
 from app.system.observability import current_correlation_id
 from app.system.work import append_outbox_event
@@ -35,9 +35,10 @@ NEXT_STATUS: dict[str, str] = {
 @dataclass(frozen=True, slots=True)
 class ResearchWork:
     id: UUID
-    proposal_id: UUID
-    proposal_version_id: UUID
-    decision_id: UUID
+    # None only for an imported work (origin IMPORT), which has no proposal (ADR-014).
+    proposal_id: UUID | None
+    proposal_version_id: UUID | None
+    decision_id: UUID | None
     owner_user_id: UUID
     department_id: UUID
     research_type: str
@@ -46,6 +47,8 @@ class ResearchWork:
     created_by: UUID
     created_at: datetime
     team_revision: int = 0
+    origin: str = "PROPOSAL"
+    import_reference: str | None = None
 
 
 def _research_work(row: RowMapping) -> ResearchWork:
@@ -62,6 +65,8 @@ def _research_work(row: RowMapping) -> ResearchWork:
         created_by=row["created_by"],
         created_at=row["created_at"],
         team_revision=row["team_revision"],
+        origin=row["origin"],
+        import_reference=row["import_reference"],
     )
 
 
@@ -217,3 +222,112 @@ def apply_decision(
         now=now,
     )
     return work
+
+
+@dataclass(frozen=True, slots=True)
+class ImportedWork:
+    """One validated, approved historical record to become a ResearchWork (RM-082)."""
+
+    import_reference: str
+    research_type: str
+    title: str
+    department_id: UUID
+    owner_user_id: UUID
+    status: Literal["completed", "archived"]
+    co_researcher_ids: tuple[UUID, ...]
+    supervisor_id: UUID | None
+
+
+def import_research_work(
+    connection: Connection,
+    record: ImportedWork,
+    *,
+    importer_id: UUID,
+    now: datetime,
+) -> UUID:
+    """Create an imported ResearchWork in the caller's transaction (ADR-014).
+
+    The work has no proposal, revision or decision: none was made, and none is invented.
+    It names its import record instead, and its workflow starts on the research type's
+    historical-import template at the stage the record reached, so it can still be
+    archived through the normal workflow. The unique import reference keeps a retried
+    commit to one work.
+    """
+    work_id = uuid4()
+    connection.execute(
+        research_works.insert().values(
+            id=work_id,
+            proposal_id=None,
+            proposal_version_id=None,
+            decision_id=None,
+            origin="IMPORT",
+            import_reference=record.import_reference,
+            owner_user_id=record.owner_user_id,
+            department_id=record.department_id,
+            research_type=record.research_type,
+            title=record.title,
+            status=record.status,
+            created_by=importer_id,
+            created_at=now,
+        )
+    )
+    add_lead(connection, work_id, record.owner_user_id, now=now)
+    for user_id in record.co_researcher_ids:
+        insert_participant(connection, work_id, user_id, actor=importer_id, now=now)
+    if record.supervisor_id is not None:
+        insert_assignment(
+            connection,
+            work_id,
+            record.supervisor_id,
+            "supervisor",
+            actor=importer_id,
+            replaces_id=None,
+            now=now,
+        )
+    template, _ = start_workflow(
+        connection,
+        research_work_id=work_id,
+        research_type=record.research_type,
+        actor_user_id=importer_id,
+        actor_role="research_administrator",
+        now=now,
+        purpose="HISTORICAL_IMPORT",
+        start_stage_code="COMPLETED" if record.status == "completed" else "ARCHIVED",
+    )
+    record_audit(
+        connection,
+        action="research_work.imported",
+        resource_type="research_work",
+        resource_id=work_id,
+        actor_user_id=importer_id,
+        actor_role="research_administrator",
+        occurred_at=now,
+        details={
+            "import_reference": record.import_reference,
+            "department_id": str(record.department_id),
+            "research_type": record.research_type,
+            "status": record.status,
+            "co_researchers": len(record.co_researcher_ids),
+            "supervisor": record.supervisor_id is not None,
+            "workflow_template_id": str(template.id),
+            "workflow_template_version": template.version,
+        },
+    )
+    append_outbox_event(
+        connection,
+        research_work_created(
+            research_work_id=work_id,
+            proposal_id=None,
+            version_id=None,
+            decision_id=None,
+            department_id=record.department_id,
+            research_type=record.research_type,
+            owner_user_id=record.owner_user_id,
+            actor_user_id=importer_id,
+            created_at=now,
+            correlation_id=_correlation_id(),
+            origin="IMPORT",
+        ),
+        now=now,
+    )
+    return work_id

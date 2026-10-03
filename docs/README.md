@@ -24,7 +24,7 @@ Code is evidence of implementation, not authority to redefine the product. See `
 | API | [API conventions](api/api-conventions.md) | Contract and error conventions |
 | Design | [Ledger UI system](design/ui-system.md) | Workspace tokens, components, design rules, reference screens and accessibility |
 | Security | [Threat surface](security/threat-surface.md) | Required controls and reviews |
-| Development | [Workflow](development/workflow.md) | Issue-to-merge process and agent handoffs |
+| Development | [Workflow](development/workflow.md), [historical pilot import](development/historical-import.md) | Issue-to-merge process, agent handoffs and the import runbook |
 | Agent harness | [Harness guide](../harness/README.md) | Issue-to-implementation flow, portable verification and risk-based gates |
 | Testing | [Test strategy](testing/test-strategy.md) | Test layers and critical scenarios |
 | Sprints | [Sprint map](sprints/README.md) | Delivery sequence |

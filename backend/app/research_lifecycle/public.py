@@ -34,10 +34,12 @@ from app.research_lifecycle.proposals import (
 )
 from app.research_lifecycle.research_works import (
     NEXT_STATUS,
+    ImportedWork,
     Outcome,
     ResearchWork,
     apply_decision,
     get_research_work,
+    import_research_work,
     research_work_for,
 )
 from app.research_lifecycle.tables import (
@@ -891,6 +893,10 @@ def perform_submission_review_step(
 
 __all__ = [
     "NEXT_STATUS",
+    "ImportedWork",
+    "WorkTitle",
+    "import_research_work",
+    "department_work_titles",
     "PublicationAuthorCandidate",
     "publication_author_candidates",
     "SubmittedStep",
@@ -971,3 +977,29 @@ def publication_author_candidates(
         PublicationAuthorCandidate(row.user_id, names.get(row.user_id, ""), row.contribution_role)
         for row in rows
     )
+
+
+@dataclass(frozen=True, slots=True)
+class WorkTitle:
+    """A department's work, by title, for import duplicate checks (RM-082)."""
+
+    research_work_id: UUID
+    title: str
+    origin: str
+    import_reference: str | None
+
+
+def department_work_titles(connection: Connection, department_id: UUID) -> tuple[WorkTitle, ...]:
+    """Every work's title in one department. Callers are import administrators, who
+    already see the department's records; titles only, no research content."""
+    rows = connection.execute(
+        select(
+            research_works.c.id,
+            research_works.c.title,
+            research_works.c.origin,
+            research_works.c.import_reference,
+        )
+        .where(research_works.c.department_id == department_id)
+        .order_by(research_works.c.id)
+    )
+    return tuple(WorkTitle(row.id, row.title, row.origin, row.import_reference) for row in rows)

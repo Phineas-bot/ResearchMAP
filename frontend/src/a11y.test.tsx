@@ -29,6 +29,7 @@ import {
   workWithVersions,
 } from "./test/assistance";
 import { check, latest, noChecks, report } from "./test/evidence";
+import { importBatch, importRecord } from "./test/imports";
 import {
   coResearcher,
   lead,
@@ -1515,6 +1516,64 @@ describe("accessibility of the restyled screens", () => {
 
     renderAt("/audit");
     await screen.findByRole("heading", { name: "No audit records found" });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("historical import list and a batch with a blocked record", async () => {
+    const administrator = role(
+      "research_administrator",
+      "Research Administrator",
+      "a-ra",
+    );
+    const blocked = importRecord({
+      status: "BLOCKED",
+      people: [
+        {
+          role: "lead",
+          name: "Former Student",
+          email: "former@alumni.test",
+          account: null,
+        },
+      ],
+      issues: [
+        {
+          code: "PERSON_UNRESOLVED",
+          field: "lead",
+          subject: "former@alumni.test",
+          message: "No active account matches former@alumni.test.",
+        },
+        {
+          code: "EXISTING_TITLE",
+          field: "title",
+          subject: "title",
+          message: "The department already has research with this title.",
+        },
+      ],
+    });
+    mockApi({
+      "GET /api/v1/me": () =>
+        json(
+          200,
+          me({
+            active_role: administrator,
+            roles: [administrator],
+            capabilities: ["workspace.research_administration"],
+          }),
+        ),
+      "GET /api/v1/import-batches": () => json(200, { items: [importBatch()] }),
+      "GET /api/v1/departments": () =>
+        json(200, { items: [], page: 1, page_size: 100, total: 0 }),
+      "GET /api/v1/import-batches/b1": () =>
+        json(200, importBatch({ records: [blocked] })),
+    });
+
+    renderAt("/imports");
+    await screen.findByRole("list", { name: "Import batches" });
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/imports/b1");
+    await screen.findByText(/No active account matches/);
     expect(await seriousViolations()).toEqual([]);
   });
 });

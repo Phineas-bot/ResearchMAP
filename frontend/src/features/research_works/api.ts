@@ -29,9 +29,11 @@ export interface ResearchWork {
   status: WorkStatus;
   department: { id: string; code: string; name: string };
   owner: { id: string; display_name: string };
-  proposal_id: string;
-  proposal_version_id: string;
-  proposal_version_number: number;
+  /** IMPORT: validated historical import (RM-082), with no proposal. */
+  origin: "PROPOSAL" | "IMPORT";
+  proposal_id: string | null;
+  proposal_version_id: string | null;
+  proposal_version_number: number | null;
   created_at: string;
   audience: WorkAudience;
 }

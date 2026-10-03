@@ -1,7 +1,7 @@
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Response, status
@@ -75,9 +75,12 @@ class ResearchWorkDetail(BaseModel):
     status: str
     department: DepartmentView
     owner: PersonView
-    proposal_id: UUID
-    proposal_version_id: UUID
-    proposal_version_number: int
+    # PROPOSAL: from an approved proposal. IMPORT: validated historical import (RM-082),
+    # which has no proposal, so the proposal fields are null.
+    origin: Literal["PROPOSAL", "IMPORT"]
+    proposal_id: UUID | None
+    proposal_version_id: UUID | None
+    proposal_version_number: int | None
     created_at: datetime
     audience: Audience
 
@@ -378,7 +381,13 @@ def research_work_route(
         workflow = read_workflow(connection, principal, research_work_id, now=utc_now())
         work = workflow.work
         owner_name = display_names(connection, [work.owner_user_id]).get(work.owner_user_id, "")
-        version = versions_by_id(connection, [work.proposal_version_id])[work.proposal_version_id]
+        version_number = (
+            None
+            if work.proposal_version_id is None
+            else versions_by_id(connection, [work.proposal_version_id])[
+                work.proposal_version_id
+            ].version_number
+        )
         return ResearchWorkDetail(
             id=work.id,
             title=work.title,
@@ -390,9 +399,10 @@ def research_work_route(
                 name=workflow.department.name,
             ),
             owner=PersonView(id=work.owner_user_id, display_name=owner_name),
+            origin=cast(Literal["PROPOSAL", "IMPORT"], work.origin),
             proposal_id=work.proposal_id,
             proposal_version_id=work.proposal_version_id,
-            proposal_version_number=version.version_number,
+            proposal_version_number=version_number,
             created_at=work.created_at,
             audience=workflow.audience,
         )

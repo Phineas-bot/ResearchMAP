@@ -13,8 +13,10 @@ from app.intelligence.embeddings import Embedder
 from app.research_knowledge.tables import (
     document_chunk_embeddings,
     document_chunks,
+    graph_projection_states,
     knowledge_index_versions,
     research_areas,
+    research_search_states,
     research_work_areas,
 )
 
@@ -267,6 +269,11 @@ def verified_research_areas(
 
 
 __all__ = [
+    "ActiveResearchArea",
+    "ProjectionStates",
+    "active_research_areas",
+    "projection_states",
+    "record_imported_areas",
     "VerifiedResearchArea",
     "verified_research_areas",
     "ChunkComparison",
@@ -279,3 +286,82 @@ __all__ = [
     "project_document_chunks",
     "stored_chunks_for_runs",
 ]
+
+
+@dataclass(frozen=True, slots=True)
+class ActiveResearchArea:
+    id: UUID
+    name: str
+
+
+def active_research_areas(connection: Connection) -> tuple[ActiveResearchArea, ...]:
+    """The active taxonomy, by name, for import reconciliation (RM-082)."""
+    rows = connection.execute(
+        select(research_areas.c.id, research_areas.c.name)
+        .where(research_areas.c.active.is_(True))
+        .order_by(research_areas.c.name, research_areas.c.id)
+    )
+    return tuple(ActiveResearchArea(row.id, row.name) for row in rows)
+
+
+def record_imported_areas(
+    connection: Connection,
+    research_work_id: UUID,
+    area_ids: Sequence[UUID],
+    *,
+    validated_by: UUID,
+    source_record_id: UUID,
+    now: datetime,
+) -> None:
+    """Record an imported work's reconciled areas as verified (RM-082).
+
+    The approver validated the batch's mapping of each label to an active area, so the
+    links carry the approver and the import record as their source.
+    """
+    for area_id in dict.fromkeys(area_ids):
+        connection.execute(
+            research_work_areas.insert().values(
+                id=uuid4(),
+                research_work_id=research_work_id,
+                research_area_id=area_id,
+                source_type="HISTORICAL_IMPORT",
+                source_record_id=source_record_id,
+                validation_state="VERIFIED",
+                validated_by=validated_by,
+                validated_at=now,
+                created_at=now,
+            )
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectionStates:
+    graph: dict[UUID, str]
+    search: dict[UUID, str]
+
+
+def projection_states(
+    connection: Connection, research_work_ids: Sequence[UUID], version_ids: Sequence[UUID]
+) -> ProjectionStates:
+    """Graph state per work and search state per version, for import status (RM-082)."""
+    graph: dict[UUID, str] = {}
+    if research_work_ids:
+        graph = {
+            row.research_work_id: row.status
+            for row in connection.execute(
+                select(
+                    graph_projection_states.c.research_work_id, graph_projection_states.c.status
+                ).where(graph_projection_states.c.research_work_id.in_(set(research_work_ids)))
+            )
+        }
+    search: dict[UUID, str] = {}
+    if version_ids:
+        search = {
+            row.submission_version_id: row.status
+            for row in connection.execute(
+                select(
+                    research_search_states.c.submission_version_id, research_search_states.c.status
+                ).where(research_search_states.c.submission_version_id.in_(set(version_ids)))
+            )
+        }
+    return ProjectionStates(graph=graph, search=search)

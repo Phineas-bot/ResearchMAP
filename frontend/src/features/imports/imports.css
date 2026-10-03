@@ -1,0 +1,72 @@
+/* Historical import batches and records (RM-082). Layout only. */
+.rows--imports {
+  --rows-columns: minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 0.8fr) auto
+    minmax(0, 1fr);
+}
+
+.import-row__batch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.import-records {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-record__head,
+.import-record__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.import-record__body,
+.import-actions,
+.import-mapper,
+.import-upload {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.import-record__head h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Two classes, so the shared `.checklist li` rule doesn't centre these rows. */
+.checklist > .import-issue {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.import-candidates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-candidates > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.facts__pair {
+  display: contents;
+}

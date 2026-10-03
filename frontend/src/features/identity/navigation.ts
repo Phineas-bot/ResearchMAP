@@ -25,6 +25,13 @@ const COVERAGE_CAPABILITIES = [
   "workspace.research_administration",
 ] as const;
 
+// Research administrators stage and commit; the department and faculty approve (RM-082).
+const IMPORT_CAPABILITIES = [
+  "workspace.department",
+  "workspace.faculty",
+  "workspace.research_administration",
+] as const;
+
 const AUDIT_CAPABILITIES = [
   "workspace.department",
   "workspace.faculty",
@@ -46,6 +53,11 @@ export const NAVIGATION: readonly NavigationItem[] = [
   },
   { to: "/coverage", label: "Coverage", capability: COVERAGE_CAPABILITIES },
   { to: "/audit", label: "Audit", capability: AUDIT_CAPABILITIES },
+  {
+    to: "/imports",
+    label: "Historical import",
+    capability: IMPORT_CAPABILITIES,
+  },
   {
     to: "/research-reviews",
     label: "Supervision",

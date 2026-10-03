@@ -92,6 +92,8 @@ def _transaction(engine: Engine, *, write: bool) -> Generator[Connection]:
 def _work(work: ResearchWork | None) -> ResearchWorkView | None:
     if work is None:
         return None
+    # Reached through its proposal, so it is a PROPOSAL-origin work and names its revision.
+    assert work.proposal_version_id is not None
     return ResearchWorkView(
         id=work.id,
         title=work.title,

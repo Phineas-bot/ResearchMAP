@@ -369,6 +369,7 @@ def install_version_two(database: Engine) -> None:
         old = connection.execute(
             select(workflow_templates.c.id).where(
                 workflow_templates.c.research_type == "BSC_PROJECT",
+                workflow_templates.c.purpose == "STANDARD",
                 workflow_templates.c.status == "active",
             )
         ).scalar_one()
@@ -516,7 +517,8 @@ def test_workflow_history_and_pinning_are_enforced_by_the_database(
     with database.connect() as connection:
         other_template = connection.execute(
             select(workflow_templates.c.id).where(
-                workflow_templates.c.research_type == "MASTERS_THESIS"
+                workflow_templates.c.research_type == "MASTERS_THESIS",
+                workflow_templates.c.purpose == "STANDARD",
             )
         ).scalar_one()
 

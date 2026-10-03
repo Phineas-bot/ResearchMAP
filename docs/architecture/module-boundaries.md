@@ -16,6 +16,7 @@ The modular monolith should converge on these bounded areas. Names may be refine
 | Notifications | Domain-event subscriptions, recipients, delivery/read state |
 | Governance and audit | Authorization policy, provenance, security and workflow audit events |
 | Integration layer | GitHub, Crossref, ORCID, LLM, integrity, email and storage adapters |
+| Historical import | Staged batches, records, files, reconciliation and approval evidence; creates authoritative records only through the owning modules' public interfaces (RM-082, ADR-014) |
 
 Modules communicate through explicit service interfaces or domain events. They may not directly mutate another module's persistence objects.
 
