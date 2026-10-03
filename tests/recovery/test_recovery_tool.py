@@ -36,6 +36,7 @@ from recovery import (  # noqa: E402
 )
 
 STORAGE_ID = "ab" + "0" * 30
+DOCS = recovery.DOCUMENTS
 CONTENT = b"%PDF-1.7 exact submitted bytes"
 SHA = hashlib.sha256(CONTENT).hexdigest()
 
@@ -63,18 +64,62 @@ def storage_archive(path: Path, files: dict[str, bytes]) -> None:
             archive.addfile(info, io.BytesIO(content))
 
 
-class Recorder:
-    """Stands in for ``subprocess.run``: records commands, answers from a script."""
+def complete_manifest(directory: Path, **overrides: Any) -> dict[str, Any]:
+    """A verified manifest for the artifacts in ``directory``."""
+    manifest: dict[str, Any] = {
+        "schema": recovery.MANIFEST_SCHEMA,
+        "verified": True,
+        "problems": [],
+        "migration_head": "20261018_0027",
+        "tables": {"research_works": {"rows": 2, "digest": "a" * 32}},
+        "audit_digest": "b" * 32,
+        "authoritative_digest": "c" * 64,
+        "files": {f"submissions/clean/ab/{STORAGE_ID}": {"bytes": len(CONTENT), "sha256": SHA}},
+        "version_files": 1,
+        "artifacts": {
+            name: {
+                "bytes": (directory / name).stat().st_size,
+                "sha256": recovery.sha256_file(directory / name),
+            }
+            for name in (recovery.DUMP, recovery.DOCUMENTS)
+            if (directory / name).is_file()
+        },
+    }
+    manifest.update(overrides)
+    return manifest
 
-    def __init__(self, answers: dict[str, str] | None = None) -> None:
+
+Answer = str | bytes | list[str]
+
+
+class Recorder:
+    """Stands in for ``subprocess.run``: records commands, answers from a script.
+
+    The first key found in a command answers it; a list answers successive calls.
+    """
+
+    def __init__(self, answers: dict[str, Answer] | None = None) -> None:
         self.commands: list[list[str]] = []
         self.answers = answers or {}
 
     def __call__(self, command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[bytes]:
         self.commands.append(command)
         joined = " ".join(command)
-        output = next((value for key, value in self.answers.items() if key in joined), "")
-        return subprocess.CompletedProcess(command, 0, output.encode(), b"")
+        output = b""
+        for key, value in self.answers.items():
+            if key in joined:
+                if isinstance(value, list):
+                    value = value.pop(0) if len(value) > 1 else value[0]
+                output = value if isinstance(value, bytes) else value.encode()
+                break
+        target = kwargs.get("stdout")
+        if hasattr(target, "write"):
+            target.write(output)
+            output = b""
+        return subprocess.CompletedProcess(command, 0, output, b"")
+
+    def ran(self, fragment: str) -> bool:
+        return any(fragment in " ".join(command) for command in self.commands)
 
     def mutations(self) -> list[str]:
         mutating = ("pg_restore", "DROP DATABASE", "-delete", "-xf")
@@ -188,13 +233,13 @@ class VerificationTests(unittest.TestCase):
     def test_a_modified_backup_set_is_refused_before_it_is_read(self) -> None:
         dump = self.directory / recovery.DUMP
         dump.write_bytes(b"dump")
-        manifest = {
-            "schema": recovery.MANIFEST_SCHEMA,
-            "artifacts": {
+        manifest = complete_manifest(
+            self.directory,
+            artifacts={
                 recovery.DUMP: {"bytes": 4, "sha256": hashlib.sha256(b"dump").hexdigest()},
                 recovery.DOCUMENTS: {"bytes": 1, "sha256": "0" * 64},
             },
-        }
+        )
         with self.assertRaises(RecoveryError) as missing:
             verify_artifacts(self.directory, manifest)
         self.assertEqual(missing.exception.details, (f"{recovery.DOCUMENTS} is missing",))
@@ -208,6 +253,38 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(
             modified.exception.details, (f"{recovery.DUMP} does not match the manifest",)
         )
+
+    def test_an_incomplete_manifest_is_refused(self) -> None:
+        (self.directory / recovery.DUMP).write_bytes(b"dump")
+        storage_archive(self.directory / recovery.DOCUMENTS, {})
+        self.assertEqual(recovery.manifest_problems(complete_manifest(self.directory)), [])
+
+        without_documents = complete_manifest(self.directory)
+        del without_documents["artifacts"][recovery.DOCUMENTS]
+        without_tables = complete_manifest(self.directory, tables={})
+        unhashed_file = complete_manifest(self.directory, files={"submissions/x": {"bytes": 1}})
+        for manifest, problem in (
+            (without_documents, f"artifacts must be exactly {recovery.DUMP} and {DOCS}"),
+            (without_tables, "table counts and digests are missing"),
+            (unhashed_file, "a stored file lacks its size or SHA-256"),
+        ):
+            with self.subTest(problem=problem), self.assertRaises(RecoveryError) as refused:
+                verify_artifacts(self.directory, manifest)
+            self.assertEqual(refused.exception.code, "backup_corrupt")
+            self.assertIn(problem, refused.exception.details)
+
+    def test_a_backup_marked_unverified_is_refused(self) -> None:
+        (self.directory / recovery.DUMP).write_bytes(b"dump")
+        storage_archive(self.directory / recovery.DOCUMENTS, {})
+        manifest = complete_manifest(
+            self.directory, verified=False, problems=[f"version file {STORAGE_ID} is missing"]
+        )
+
+        with self.assertRaises(RecoveryError) as refused:
+            verify_artifacts(self.directory, manifest)
+
+        self.assertEqual(refused.exception.code, "backup_unusable")
+        self.assertEqual(refused.exception.details, (f"version file {STORAGE_ID} is missing",))
 
     def test_rebuild_may_change_only_projections_and_its_own_audit_records(self) -> None:
         before = {"tables": tables(), "audit_digest": "kept"}
@@ -239,18 +316,11 @@ class RestoreTests(unittest.TestCase):
         backup.mkdir()
         (backup / recovery.DUMP).write_bytes(b"dump")
         storage_archive(backup / recovery.DOCUMENTS, {})
-        manifest = {
-            "schema": recovery.MANIFEST_SCHEMA,
-            "artifacts": {
-                name: {
-                    "bytes": (backup / name).stat().st_size,
-                    "sha256": recovery.sha256_file(backup / name),
-                }
-                for name in (recovery.DUMP, recovery.DOCUMENTS)
-            },
-        }
-        (backup / recovery.MANIFEST).write_text(json.dumps(manifest), "utf-8")
         self.backup = backup
+        self.write_manifest(complete_manifest(backup))
+
+    def write_manifest(self, manifest: dict[str, Any]) -> None:
+        (self.backup / recovery.MANIFEST).write_text(json.dumps(manifest), "utf-8")
 
     def run_restore(self, recorder: Recorder, *args: str, **environ: str) -> int:
         with unittest.mock.patch("sys.stdout", io.StringIO()):
@@ -283,6 +353,64 @@ class RestoreTests(unittest.TestCase):
 
         self.assertEqual(self.run_restore(recorder), 1)
         self.assertEqual(recorder.commands, [])
+
+    def test_an_incomplete_manifest_never_reaches_a_confirmed_replacement(self) -> None:
+        manifest = complete_manifest(self.backup)
+        del manifest["artifacts"][recovery.DOCUMENTS]
+        self.write_manifest(manifest)
+        recorder = Recorder({"information_schema.tables": "87"})
+
+        code = self.run_restore(recorder, "--replace", "--confirm", "researchmap-recovery")
+
+        self.assertEqual(code, 1)
+        self.assertEqual(recorder.commands, [])
+
+    def test_a_live_target_refused_by_the_guard_stays_online(self) -> None:
+        recorder = Recorder({"information_schema.tables": "87", "--status running": "api\nworker"})
+
+        self.assertEqual(self.run_restore(recorder), 1)
+        self.assertFalse(recorder.ran(" stop "))
+        self.assertEqual(recorder.mutations(), [])
+
+    def test_writers_restart_when_the_target_fills_while_they_stop(self) -> None:
+        recorder = Recorder(
+            {"information_schema.tables": ["0", "4"], "--status running": "api\nworker"}
+        )
+
+        self.assertEqual(self.run_restore(recorder), 1)
+        self.assertTrue(recorder.ran("stop api worker"))
+        self.assertTrue(recorder.ran("up -d --wait api worker"))
+        self.assertEqual(recorder.mutations(), [])
+
+
+class BackupTests(unittest.TestCase):
+    def test_a_backup_of_an_inconsistent_source_is_marked_unusable(self) -> None:
+        directory = Path(tempfile.mkdtemp())
+        documents = io.BytesIO()
+        with tarfile.open(fileobj=documents, mode="w"):
+            pass
+        recorder = Recorder(
+            {
+                "json_object_agg": json.dumps({"research_works": {"rows": 1, "digest": "a" * 32}}),
+                "FROM alembic_version": "20261018_0027",
+                "public.audit_records": "b" * 32,
+                "storage_id ||": f"{STORAGE_ID} {SHA}",
+                "pg_dump -U": b"dump",
+                "-cf -": documents.getvalue(),
+            }
+        )
+        target = directory / "backup"
+
+        with unittest.mock.patch("sys.stdout", io.StringIO()):
+            code = recovery.main(["backup", str(target)], compose(recorder))
+
+        self.assertEqual(code, 1)
+        manifest = json.loads((target / recovery.MANIFEST).read_text("utf-8"))
+        self.assertIs(manifest["verified"], False)
+        self.assertEqual(manifest["problems"], [f"version file {STORAGE_ID} is missing"])
+        with self.assertRaises(RecoveryError) as refused:
+            verify_artifacts(target, manifest)
+        self.assertEqual(refused.exception.code, "backup_unusable")
 
 
 class EvidenceTests(unittest.TestCase):

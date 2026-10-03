@@ -195,7 +195,8 @@ def index_version(connection: Connection, embedder: Embedder, *, now: datetime) 
     ).scalar_one()
 
 
-def _current_index_version(connection: Connection, embedder: Embedder) -> UUID | None:
+def current_index_version(connection: Connection, embedder: Embedder) -> UUID | None:
+    """The index version of this embedder's model and preprocessing, if one exists."""
     spec = embedder.spec
     return connection.execute(
         select(knowledge_index_versions.c.id).where(
@@ -398,7 +399,7 @@ def search(
     degraded_reason: str | None = None
     if embedder is not None:
         try:
-            current_index_version_id = _current_index_version(connection, embedder)
+            current_index_version_id = current_index_version(connection, embedder)
             query_vector = embedder.embed([normalized])[0]
             model = {
                 "name": embedder.spec.name,
@@ -520,6 +521,7 @@ __all__ = [
     "SearchResponse",
     "SearchResult",
     "SearchRuleError",
+    "current_index_version",
     "index_version",
     "prepare_search_source",
     "projection_values",

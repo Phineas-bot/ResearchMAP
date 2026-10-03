@@ -24,6 +24,7 @@ from app.governance_audit.public import record_audit
 from app.intelligence.embeddings import EmbedderProvider
 from app.research_knowledge.search import (
     SEARCH_CONFIGURATION_VERSION,
+    current_index_version,
     index_version,
     prepare_search_source,
     projection_values,
@@ -54,6 +55,9 @@ class SearchReconciliation:
     unembedded: tuple[UUID, ...]
     extra: tuple[UUID, ...]
     mismatched_chunk_embeddings: int
+    # Documents embedded under more than one model or preprocessing version: search
+    # treats every one outside the current version as stale and degrades.
+    index_versions: tuple[UUID, ...]
 
     @property
     def in_sync(self) -> bool:
@@ -64,6 +68,7 @@ class SearchReconciliation:
             or self.unembedded
             or self.extra
             or self.mismatched_chunk_embeddings
+            or len(self.index_versions) > 1
         )
 
 
@@ -140,6 +145,15 @@ def reconcile_search(connection: Connection) -> SearchReconciliation:
         unembedded=tuple(unembedded),
         extra=tuple(sorted(extra)),
         mismatched_chunk_embeddings=mismatched,
+        index_versions=tuple(
+            sorted(
+                {
+                    document["index_version_id"]
+                    for document in documents.values()
+                    if document["index_version_id"] is not None
+                }
+            )
+        ),
     )
 
 
@@ -214,9 +228,10 @@ def _project(
     return True
 
 
-def _current(connection: Connection, version_id: UUID) -> bool:
+def _current(connection: Connection, version_id: UUID, index_id: UUID | None) -> bool:
+    """Projected from the current source, by the current model and preprocessing."""
     prepared = prepare_search_source(connection, version_id)
-    if prepared is None:
+    if prepared is None or index_id is None:
         return False
     row = connection.execute(
         select(research_search_states.c.status, research_search_documents.c.source_digest)
@@ -229,6 +244,7 @@ def _current(connection: Connection, version_id: UUID) -> bool:
             research_search_states.c.submission_version_id == version_id,
             research_search_states.c.source_digest == prepared.digest,
             research_search_documents.c.embedding.is_not(None),
+            research_search_documents.c.index_version_id == index_id,
         )
     ).first()
     return row is not None and row.status == "READY" and row.source_digest == prepared.digest
@@ -251,11 +267,13 @@ def rebuild_search(
             clear_projections(connection, now=now())
     with engine.connect() as connection:
         version_ids = searchable_version_ids(connection)
+        # A version embedded by another model is not current, even if its source is.
+        index_id = current_index_version(connection, embedders.get()) if resume else None
     projected = 0
     skipped = 0
     for version_id in version_ids:
         with engine.begin() as connection:
-            if resume and _current(connection, version_id):
+            if resume and _current(connection, version_id, index_id):
                 skipped += 1
                 continue
             if _project(connection, version_id, embedders, now=now()):

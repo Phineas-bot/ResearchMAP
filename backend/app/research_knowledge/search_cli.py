@@ -69,6 +69,7 @@ def _reconcile_payload(settings: RuntimeSettings) -> dict[str, Any]:
             "unembedded": [str(item) for item in report.unembedded],
             "extra": [str(item) for item in report.extra],
             "mismatched_chunk_embeddings": report.mismatched_chunk_embeddings,
+            "index_versions": [str(item) for item in report.index_versions],
         }
     finally:
         engine.dispose()

@@ -48,11 +48,11 @@ Then start the restored stack with `docker compose -p <project> --env-file <file
 
 ### What each command checks
 
-- **Backup** records the migration head and, for every table, its row count and a content digest. It also records the SHA-256 of the dump, of the archive and of every stored file. It checks that each `SubmissionVersion`'s file is present, clean or quarantined, with its recorded checksum. If that check fails, the backup set is still written, but the command fails: the source is inconsistent.
-- **Restore** first verifies the backup set against its manifest, so a modified or incomplete set is refused before the target is touched. It then requires an empty target: no tables, and no stored files. `pg_restore` runs in a single transaction. Afterwards the restore compares the migration head, every table's count and digest, every stored file, and every version's checksum with the manifest.
+- **Backup** records the migration head and, for every table, its row count and a content digest. It also records the SHA-256 of the dump, of the archive and of every stored file. It checks that each `SubmissionVersion`'s file is present, clean or quarantined, with its recorded checksum. If that check fails, the command fails with `source_inconsistent`. The set is kept for diagnosis, but its manifest is marked unverified, so restore refuses it.
+- **Restore** first checks the backup set, before it starts or stops anything in the target. The manifest must be marked verified and complete: both artifacts, the migration head, every table's count and digest, and every stored file's size and checksum. Each artifact must also match its recorded size and SHA-256. Restore then requires an empty target: no tables, and no stored files. This guard runs before any writer is stopped, so a refusal leaves a running application online. It runs again once the writers are stopped; if it refuses then, the writers are started again. `pg_restore` runs in a single transaction. Afterwards the restore compares the migration head, every table's count and digest, every stored file, and every version's checksum with the manifest.
 - **Rebuild projections** digests every table before and after. Only the projection tables, and the rebuild's own audit records (`research_search.projections_cleared`, `research_search.projection_rebuilt`, `knowledge_graph.projection_rebuilt`), may change. Any other difference fails the command. It then reconciles.
 - **Reconcile** runs three checks:
-  - **Search:** every submitted, processed version has a `READY`, embedded search document with its current source digest; nothing extra; and no chunk embedding whose text no longer matches its chunk.
+  - **Search:** every submitted, processed version has a `READY`, embedded search document with its current source digest; nothing extra; no chunk embedding whose text no longer matches its chunk; and every document embedded under one model and preprocessing version. Documents under several index versions mean the model changed part-way, which degrades search.
   - **Graph:** the RM-051 graph reconciliation.
   - **Storage:** the storage reconciliation report finds no unreferenced files.
 
@@ -80,12 +80,12 @@ docker compose run --rm -T worker python -m app.research_knowledge.search_cli re
 | Verifying a backup set | Nothing changed. | Use another backup set. A set that fails verification must not be restored. |
 | `pg_restore` | One transaction: the database is either empty or fully restored. | Run restore again. If the tables were restored but storage was not, the target is no longer empty: use `--replace --confirm <project>`. |
 | Storage extraction or verification | The database restored; storage partial or unverified. | `restore --replace --confirm <project>` from the same set. The set is read-only, so retrying is safe. |
-| Search rebuild | Each version commits on its own; earlier versions are current. | `rebuild-projections --resume` keeps current versions and projects the rest. A plain rerun clears and starts again. Both are safe. |
+| Search rebuild | Each version commits on its own; earlier versions are current. | `rebuild-projections --resume` keeps versions already projected from their current source by the worker's current model, and re-embeds the rest, including any left by an earlier model. A plain rerun clears and starts again. Both are safe. |
 | Graph rebuild | The managed graph namespace is replaced atomically ([RM-051](../data/knowledge-graph-ontology.md#operations-and-recovery)). | Run the rebuild again. |
 | Reconcile reports divergence | Nothing changed. | Read the report. Rebuild the projections; if divergence remains, the authoritative data or the backup is at fault: stop and investigate. |
 
 - **Rollback:** restore the previous backup set with `restore --replace --confirm <project>`. Backups are point-in-time snapshots; changes made after a snapshot are not in it.
-- **Failure codes:** each failure prints a JSON result with a stable `code`, for example `backup_corrupt`, `target_not_empty`, `confirmation_mismatch`, `restore_unverified`, `authoritative_changed`, `diverged` or `production_authorization_required`. The evidence file records the same code.
+- **Failure codes:** each failure prints a JSON result with a stable `code`, for example `backup_corrupt`, `backup_unusable`, `source_inconsistent`, `target_not_empty`, `confirmation_mismatch`, `restore_unverified`, `authoritative_changed`, `diverged` or `production_authorization_required`. The evidence file records the same code.
 - **Missing model:** if the embedding model cannot load, the search rebuild stops with `model_unavailable` rather than recording versions it could not embed. Fix the worker image and resume.
 
 ## Recovery drill

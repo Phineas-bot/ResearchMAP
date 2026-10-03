@@ -31,7 +31,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL_VERSION = "researchmap-recovery-v1"
@@ -230,10 +230,72 @@ def compare_files(
     return problems
 
 
+def _is_digest(value: object, length: int) -> bool:
+    return isinstance(value, str) and len(value) == length
+
+
+def _is_count(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _records(value: object) -> dict[str, dict[str, Any]] | None:
+    """A JSON object whose every value is an object, or None."""
+    if not isinstance(value, dict):
+        return None
+    items = cast(dict[object, object], value)
+    if not all(isinstance(key, str) and isinstance(item, dict) for key, item in items.items()):
+        return None
+    return cast(dict[str, dict[str, Any]], value)
+
+
+def _all_have(records: dict[str, dict[str, Any]], count: str, digest: str, length: int) -> bool:
+    return all(
+        _is_count(item.get(count)) and _is_digest(item.get(digest), length)
+        for item in records.values()
+    )
+
+
+def manifest_problems(manifest: Mapping[str, Any]) -> list[str]:
+    """Everything restore relies on is present and well-formed."""
+    problems: list[str] = []
+    artifacts = _records(manifest.get("artifacts"))
+    if artifacts is None or set(artifacts) != {DUMP, DOCUMENTS}:
+        problems.append(f"artifacts must be exactly {DUMP} and {DOCUMENTS}")
+    elif not _all_have(artifacts, "bytes", "sha256", 64):
+        problems.append("an artifact lacks its size or SHA-256")
+    if not isinstance(manifest.get("migration_head"), str) or not manifest["migration_head"]:
+        problems.append("the migration head is missing")
+    tables = _records(manifest.get("tables"))
+    if not tables:
+        problems.append("table counts and digests are missing")
+    elif not _all_have(tables, "rows", "digest", 32):
+        problems.append("a table lacks its row count or digest")
+    for key in ("audit_digest", "authoritative_digest"):
+        if not isinstance(manifest.get(key), str) or not manifest[key]:
+            problems.append(f"{key} is missing")
+    files = _records(manifest.get("files"))
+    if files is None:
+        problems.append("the stored-file list is missing")
+    elif not _all_have(files, "bytes", "sha256", 64):
+        problems.append("a stored file lacks its size or SHA-256")
+    if not _is_count(manifest.get("version_files")):
+        problems.append("the version-file count is missing")
+    return problems
+
+
 def verify_artifacts(backup: Path, manifest: Mapping[str, Any]) -> None:
-    """The backup set is complete and unmodified before anything reads it."""
+    """The backup set is usable, complete and unmodified before anything reads it."""
     if manifest.get("schema") != MANIFEST_SCHEMA:
         raise RecoveryError("unsupported_backup", "The backup manifest schema is not supported.")
+    if manifest.get("verified") is not True:
+        raise RecoveryError(
+            "backup_unusable",
+            "This backup set was not verified when it was taken and cannot be restored.",
+            [str(item) for item in cast(list[object], manifest.get("problems") or [])],
+        )
+    shape = manifest_problems(manifest)
+    if shape:
+        raise RecoveryError("backup_corrupt", "The backup manifest is incomplete.", shape)
     problems: list[str] = []
     for name, expected in manifest["artifacts"].items():
         path = backup / name
@@ -535,12 +597,16 @@ def backup(compose: Compose, target: Path, steps: Steps) -> dict[str, Any]:
         },
         "files": files,
         "version_files": len(versions),
+        # Restore refuses a set that is not verified, before it touches any target.
+        "verified": not problems,
+        "problems": problems,
     }
     (target / MANIFEST).write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", "utf-8")
     if problems:
         raise RecoveryError(
             "source_inconsistent",
-            "The backup was written, but the source's files do not match its records.",
+            "The source's files do not match its records. The set is kept for diagnosis "
+            "and marked unusable: restore refuses it.",
             problems,
         )
     return _summary(manifest)
@@ -563,7 +629,13 @@ def load_manifest(backup: Path) -> dict[str, Any]:
     path = backup / MANIFEST
     if not path.is_file():
         raise RecoveryError("backup_corrupt", f"{path} is missing.")
-    return json.loads(path.read_text("utf-8"))
+    try:
+        manifest = json.loads(path.read_text("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise RecoveryError("backup_corrupt", f"{path} is not valid JSON.") from error
+    if not isinstance(manifest, dict):
+        raise RecoveryError("backup_corrupt", f"{path} is not a manifest.")
+    return manifest
 
 
 def restore(
@@ -580,15 +652,27 @@ def restore(
     steps.run(
         "start PostgreSQL and Neo4j", lambda: compose.run("up", "-d", "--wait", "postgres", "neo4j")
     )
+
+    def guard() -> bool:
+        tables = int(compose.sql(TABLE_COUNT_SQL))
+        stored = compose.storage("find", STORAGE_PATH, "-mindepth", "1", "-print", "-quit")
+        empty = tables == 0 and not stored.strip()
+        confirm_replace(compose.project, empty=empty, replace=replace, confirm=confirm)
+        return empty
+
+    # Refuse before taking a running application offline...
+    guard()
     running = [name for name in WRITERS if name in compose.running()]
     if running:
         steps.run("stop writers", lambda: compose.run("stop", *running))
-    tables = int(compose.sql(TABLE_COUNT_SQL))
-    stored = compose.storage("find", STORAGE_PATH, "-mindepth", "1", "-print", "-quit").strip()
-    confirm_replace(
-        compose.project, empty=tables == 0 and not stored, replace=replace, confirm=confirm
-    )
-    if tables or stored:
+    # ...and check again once nothing writes; a refusal then brings it back.
+    try:
+        empty = guard()
+    except RecoveryError:
+        if running:
+            steps.run("restart writers", lambda: compose.run("up", "-d", "--wait", *running))
+        raise
+    if not empty:
         database = compose.database.replace('"', '""')
 
         def clear() -> None:

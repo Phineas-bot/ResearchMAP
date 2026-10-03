@@ -4,6 +4,7 @@
 
 import json
 from collections.abc import Sequence
+from dataclasses import replace
 from uuid import UUID
 
 import pytest
@@ -89,14 +90,16 @@ def embedders() -> EmbedderProvider:
 class FailsAfter:
     """The model goes away part-way through, as an interrupted rebuild would."""
 
-    def __init__(self, successes: int) -> None:
+    def __init__(self, successes: int | None = None, revision: str | None = None) -> None:
         self.remaining = successes
-        self.spec = TEST_EMBEDDER.spec
+        # A different revision stands for a newly pinned model.
+        self.spec = replace(TEST_EMBEDDER.spec, revision=revision or TEST_EMBEDDER.spec.revision)
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
         if self.remaining == 0:
             raise ModelUnavailableError("The model went away.")
-        self.remaining -= 1
+        if self.remaining is not None:
+            self.remaining -= 1
         return TEST_EMBEDDER.embed(texts)
 
 
@@ -152,6 +155,35 @@ def test_an_interrupted_rebuild_resumes_where_it_stopped(
     with database.connect() as connection:
         assert reconcile_search(connection).in_sync
     assert projection(database) == original
+
+
+def test_resume_re_embeds_versions_projected_by_another_model(
+    app_factory, database: Engine, people: dict[str, UUID], submission_store: SubmissionFileStore
+) -> None:
+    two_versions(app_factory, database, submission_store)
+    rebuild_search(database, embedders(), now=utc_now)
+    replaced: Embedder = FailsAfter(successes=1, revision="2")
+
+    # The model changes and the next rebuild is interrupted after one version.
+    with pytest.raises(ModelUnavailableError):
+        rebuild_search(database, EmbedderProvider(lambda: replaced), now=utc_now, resume=True)
+
+    with database.connect() as connection:
+        mixed = reconcile_search(connection)
+    assert not mixed.in_sync
+    assert len(mixed.index_versions) == 2
+
+    new_model: Embedder = FailsAfter(revision="2")
+    resumed = rebuild_search(
+        database, EmbedderProvider(lambda: new_model), now=utc_now, resume=True
+    )
+
+    # Only the version the new model already embedded counts as current.
+    assert (resumed.projected, resumed.skipped) == (1, 1)
+    with database.connect() as connection:
+        repaired = reconcile_search(connection)
+    assert repaired.in_sync
+    assert len(repaired.index_versions) == 1
 
 
 def test_reconcile_reports_each_kind_of_divergence(
