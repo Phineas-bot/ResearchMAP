@@ -1,0 +1,241 @@
+{
+  "schema_version": 1,
+  "dataset": {
+    "id": "researchmap-intelligence-synthetic",
+    "version": "1.0.0",
+    "authorization": "synthetic",
+    "contains_private_research": false,
+    "provenance": "Hand-authored synthetic cases derived from documented ResearchMAP capability boundaries; no institutional or user research content.",
+    "labeling_guide": "Expected labels and relevance judgments were assigned by capability intent. Explanation dimensions are binary: grounded, relevant, clear, advisory. Failure cases deliberately expose a known limitation rather than define an academic threshold.",
+    "split": "fixed evaluation",
+    "license": "CC0-1.0",
+    "limitations": [
+      "Small synthetic English-only fixture with one labeling pass.",
+      "It detects gross regressions but does not estimate institutional model quality.",
+      "Retrieval and similarity use the deterministic test embedder, not the pinned SentenceTransformers model.",
+      "Classification and explanation replay recorded outputs, so they do not measure provider inference latency or resource use.",
+      "No score is an authorization, misconduct, publication, or academic decision threshold."
+    ]
+  },
+  "capabilities": {
+    "extraction": {
+      "cases": [
+        {
+          "id": "extract-labeled-pdf",
+          "slice": "explicit-labels",
+          "expected_behavior": "success",
+          "page_count": 1,
+          "text": "Title: Solar Microgrids for Rural Clinics\nAbstract\nThis synthetic study models reliable clinic electricity.\nMethodology\nSimulation only.\nKeywords: solar energy; microgrids; rural clinics",
+          "expected": {
+            "title": "Solar Microgrids for Rural Clinics",
+            "abstract": "This synthetic study models reliable clinic electricity.",
+            "keywords": ["solar energy", "microgrids", "rural clinics"]
+          }
+        },
+        {
+          "id": "extract-missing-sections",
+          "slice": "missing-optional-fields",
+          "expected_behavior": "failure",
+          "page_count": 0,
+          "text": "Community Water Sensor Prototype\nA short synthetic project note without labeled metadata.",
+          "expected": {
+            "title": "Community Water Sensor Prototype",
+            "abstract": null,
+            "keywords": null
+          }
+        },
+        {
+          "id": "extract-title-page-boilerplate",
+          "slice": "title-page-boilerplate",
+          "expected_behavior": "failure",
+          "page_count": 1,
+          "text": "SYNTHETIC UNIVERSITY\nLow-Cost Crop Disease Alerts\nAbstract\nA camera-based advisory prototype for cassava growers.\nKeywords: cassava; crop disease",
+          "expected": {
+            "title": "Low-Cost Crop Disease Alerts",
+            "abstract": "A camera-based advisory prototype for cassava growers.",
+            "keywords": ["cassava", "crop disease"]
+          }
+        }
+      ]
+    },
+    "retrieval": {
+      "cases": [
+        {
+          "id": "retrieve-direct-vocabulary",
+          "slice": "shared-vocabulary",
+          "expected_behavior": "success",
+          "query": "solar microgrid energy for rural clinic",
+          "cutoff": 1,
+          "relevant": ["clinic-energy"],
+          "candidates": [
+            {
+              "id": "clinic-energy",
+              "text": "solar microgrid energy planning for a rural clinic",
+              "text_rank": 0.65,
+              "fuzzy_rank": 0.2
+            },
+            {
+              "id": "language-app",
+              "text": "offline dictionary for minority language learners",
+              "text_rank": 0.0,
+              "fuzzy_rank": 0.0
+            }
+          ]
+        },
+        {
+          "id": "retrieve-paraphrase-gap",
+          "slice": "paraphrase-without-shared-terms",
+          "expected_behavior": "failure",
+          "query": "fraud detection for mobile money",
+          "cutoff": 1,
+          "relevant": ["sim-swap"],
+          "candidates": [
+            {
+              "id": "sim-swap",
+              "text": "subscriber identity replacement and unusual transfers",
+              "text_rank": 0.0,
+              "fuzzy_rank": 0.0
+            },
+            {
+              "id": "card-fraud",
+              "text": "fraud detection for card payments",
+              "text_rank": 0.8,
+              "fuzzy_rank": 0.1
+            }
+          ]
+        }
+      ]
+    },
+    "overlap": {
+      "cases": [
+        {
+          "id": "overlap-shared-method",
+          "slice": "topic-method-keyword-agreement",
+          "expected_behavior": "success",
+          "cutoff": 1,
+          "relevant": ["microgrid-demand"],
+          "query": {
+            "title": "Solar Microgrid Planning for Clinics",
+            "abstract": "Forecast electricity demand for rural health facilities.",
+            "method": "Train a regression model on hourly meter readings.",
+            "keywords": ["solar", "microgrid", "forecasting"]
+          },
+          "candidates": [
+            {
+              "id": "microgrid-demand",
+              "title": "Clinic Microgrid Demand Forecasts",
+              "abstract": "Predict electricity demand in health facilities.",
+              "method": "Train regression models on hourly meter data.",
+              "keywords": ["microgrid", "forecasting"]
+            },
+            {
+              "id": "dictionary",
+              "title": "Offline Community Dictionary",
+              "abstract": "Support language learning on basic phones.",
+              "method": "Interview speakers and build a mobile lexicon.",
+              "keywords": ["language", "mobile"]
+            }
+          ]
+        },
+        {
+          "id": "overlap-security-vocabulary",
+          "slice": "broad-security-vocabulary",
+          "expected_behavior": "failure",
+          "cutoff": 1,
+          "relevant": ["sim-swap"],
+          "query": {
+            "title": "Mobile Wallet Account Takeover",
+            "abstract": "Detect fraudulent transfers after subscriber identity changes.",
+            "method": "Model event sequences from synthetic telecom and payment records.",
+            "keywords": ["mobile money", "account takeover"]
+          },
+          "candidates": [
+            {
+              "id": "sim-swap",
+              "title": "Subscriber Identity Replacement Alerts",
+              "abstract": "Flag suspicious remittance behavior following a changed SIM credential.",
+              "method": "Score temporal patterns in anonymized event logs.",
+              "keywords": ["subscriber identity", "remittance"]
+            },
+            {
+              "id": "land-registry",
+              "title": "Secure Mobile Money Records",
+              "abstract": "Protect mobile money transfer records from account takeover and fraud.",
+              "method": "Audit security events in synthetic payment records.",
+              "keywords": ["mobile money", "account takeover", "fraud"]
+            }
+          ]
+        }
+      ]
+    },
+    "similarity": {
+      "cases": [
+        {
+          "id": "similarity-verbatim-chunk",
+          "slice": "shared-specific-phrases",
+          "expected_behavior": "success",
+          "query": "occupancy sensors schedule heating to reduce campus energy demand",
+          "cutoff": 1,
+          "relevant": ["heating-study"],
+          "candidates": [
+            {"id": "heating-study", "text": "occupancy sensors schedule heating and reduce campus energy demand"},
+            {"id": "bus-study", "text": "bus timetables reduce passenger waiting time"},
+            {"id": "template", "text": "this chapter describes the study", "excluded": true}
+          ]
+        },
+        {
+          "id": "similarity-paraphrase-gap",
+          "slice": "semantic-paraphrase",
+          "expected_behavior": "failure",
+          "query": "forecast crop infections from leaf photographs",
+          "cutoff": 1,
+          "relevant": ["plant-vision"],
+          "candidates": [
+            {"id": "plant-vision", "text": "anticipate cassava illness using images of foliage"},
+            {"id": "weather-forecast", "text": "forecast rainfall from satellite photographs"}
+          ]
+        }
+      ]
+    },
+    "classification": {
+      "cases": [
+        {
+          "id": "classification-explicit-area",
+          "slice": "explicit-taxonomy-language",
+          "expected_behavior": "success",
+          "input": "A synthetic computer vision study for cassava leaf disease.",
+          "expected_labels": ["Computer Vision", "Agricultural Informatics"],
+          "observed_labels": ["Computer Vision", "Agricultural Informatics"]
+        },
+        {
+          "id": "classification-cross-disciplinary",
+          "slice": "cross-disciplinary-primary-area",
+          "expected_behavior": "failure",
+          "input": "A synthetic participatory study of mobile health adoption.",
+          "expected_labels": ["Health Informatics", "Human-Computer Interaction"],
+          "observed_labels": ["Mobile Computing"]
+        }
+      ]
+    },
+    "explanation": {
+      "cases": [
+        {
+          "id": "explanation-grounded-comparison",
+          "slice": "grounded-concepts-and-differences",
+          "expected_behavior": "success",
+          "observed": "Both synthetic studies forecast electricity demand from meter data; one serves clinics while the other serves classrooms. This is advisory related-work evidence, not a novelty judgment.",
+          "source_references": ["work:a/chunk:1", "work:b/chunk:2"],
+          "judgments": {"grounded": 1, "relevant": 1, "clear": 1, "advisory": 1}
+        },
+        {
+          "id": "explanation-unsupported-conclusion",
+          "slice": "unsupported-academic-conclusion",
+          "expected_behavior": "failure",
+          "observed": "The first project is definitely novel and should be approved.",
+          "source_references": [],
+          "judgments": {"grounded": 0, "relevant": 0, "clear": 1, "advisory": 0}
+        }
+      ]
+    }
+  }
+}

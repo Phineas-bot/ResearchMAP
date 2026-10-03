@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "rm090-synthetic-baseline",
+  "version": "1.0.0",
+  "capabilities": {
+    "extraction": {
+      "implementation": "app.documents_submissions.metadata_extraction.extract_metadata",
+      "version": "heuristic-metadata@1",
+      "mode": "live production function"
+    },
+    "retrieval": {
+      "implementation": "app.research_knowledge.ranking.hybrid_score",
+      "version": "hybrid-research-search-v1/researchmap-hashing-embedder@1",
+      "mode": "production hybrid-score boundary with deterministic PostgreSQL rank inputs and test embedder"
+    },
+    "overlap": {
+      "implementation": "app.research_knowledge.evidence.rank",
+      "version": "proposal-text-v1/overlap-ranking-v1/researchmap-hashing-embedder@1",
+      "mode": "live production ranking with deterministic adapter"
+    },
+    "similarity": {
+      "implementation": "app.research_knowledge.ranking.rank_chunk_vectors + app.quality_integrity.similarity_evidence.materialize_similarity_evidence",
+      "version": "submission-chunk-cosine-v1/researchmap-hashing-embedder@1",
+      "mode": "production template-exclusion and chunk-ranking boundaries with deterministic chunks and test embedder"
+    },
+    "classification": {
+      "implementation": "ClassifyResearchAreaOutput recorded-output replay",
+      "version": "ClassifyResearchAreaOutput@1",
+      "mode": "human-judged replay; no provider inference or latency claim",
+      "recorded_output_provenance": {
+        "provider": "fixture-scripted-local",
+        "model": "synthetic-recorded-output",
+        "model_revision": "1",
+        "prompt_template": "classify_research_area@1"
+      }
+    },
+    "explanation": {
+      "implementation": "ExplainRelatedWorkOutput human rubric",
+      "version": "explanation-usefulness-rubric-v1",
+      "mode": "human-judged replay; no provider inference or latency claim",
+      "recorded_output_provenance": {
+        "provider": "fixture-scripted-local",
+        "model": "synthetic-recorded-output",
+        "model_revision": "1",
+        "prompt_template": "explain_related_work@1"
+      }
+    }
+  },
+  "regression_floors": {
+    "extraction": {
+      "micro_f1": 0.7
+    },
+    "retrieval": {
+      "recall_at_k": 0.5
+    },
+    "overlap": {
+      "mrr": 0.5
+    },
+    "similarity": {
+      "recall_at_k": 0.5
+    },
+    "classification": {
+      "micro_f1": 0.5,
+      "macro_f1": 0.4
+    },
+    "explanation": {
+      "usefulness": 0.5
+    }
+  }
+}

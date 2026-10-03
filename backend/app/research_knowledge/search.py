@@ -17,6 +17,7 @@ from app.documents_submissions.public import SearchSource, search_source
 from app.identity.public import Principal
 from app.intelligence.embeddings import Embedder, ModelUnavailableError
 from app.organization.public import get_department
+from app.research_knowledge import ranking
 from app.research_knowledge.public import stored_chunks_for_runs
 from app.research_knowledge.tables import (
     knowledge_index_versions,
@@ -453,15 +454,15 @@ def search(
             department_name,
             department_facets.get(department_id, (department_name, 0))[1] + 1,
         )
-        keyword = min(1.0, max(0.0, float(row["text_rank"]) + float(row["fuzzy_rank"])))
-        semantic = None
-        if mode == "HYBRID":
-            embedding = cast(list[float], row["embedding"])
-            semantic = max(
-                0.0,
-                min(1.0, sum(a * b for a, b in zip(query_vector or [], embedding, strict=True))),
-            )
-        score = keyword if semantic is None else 0.45 * keyword + 0.55 * semantic
+        calculated = ranking.hybrid_score(
+            text_rank=float(row["text_rank"]),
+            fuzzy_rank=float(row["fuzzy_rank"]),
+            query_vector=query_vector if mode == "HYBRID" else None,
+            embedding=cast(list[float], row["embedding"]) if mode == "HYBRID" else None,
+        )
+        keyword = calculated.keyword
+        semantic = calculated.semantic
+        score = calculated.total
         key = (round(score, 8), row["submitted_at"].isoformat(), str(row["research_work_id"]))
         result = SearchResult(
             research_work_id=row["research_work_id"],

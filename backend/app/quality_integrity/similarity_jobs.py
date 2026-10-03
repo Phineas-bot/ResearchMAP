@@ -23,6 +23,7 @@ from app.quality_integrity.similarity import (
     report_input_digest,
     source_member,
 )
+from app.quality_integrity.similarity_evidence import materialize_similarity_evidence
 from app.quality_integrity.tables import (
     similarity_matches,
     similarity_reports,
@@ -104,38 +105,27 @@ def evaluate_similarity(
             limit=int(report.configuration["maximum_matches"]),
             now=now,
         )
-        if comparison.matches:
+        match_evidence = materialize_similarity_evidence(comparison.matches)
+        if match_evidence:
             connection.execute(
                 similarity_matches.insert(),
                 [
                     {
                         "report_id": report_id,
-                        "ordinal": ordinal,
-                        "target_chunk_id": item.target.id,
-                        "source_chunk_id": item.source.id,
-                        "source_submission_version_id": item.source.submission_version_id,
-                        "source_processing_run_id": item.source.processing_run_id,
+                        "ordinal": item.ordinal,
+                        "target_chunk_id": item.target_chunk_id,
+                        "source_chunk_id": item.source_chunk_id,
+                        "source_submission_version_id": item.source_submission_version_id,
+                        "source_processing_run_id": item.source_processing_run_id,
                         "score": item.score,
-                        "target_text_sha256": item.target.text_sha256,
-                        "source_text_sha256": item.source.text_sha256,
-                        "target_coordinates": {
-                            "source_kind": item.target.source_kind,
-                            "page_number": item.target.page_number,
-                            "start_offset": item.target.start_offset,
-                            "end_offset": item.target.end_offset,
-                            "chunk_ordinal": item.target.ordinal,
-                        },
-                        "source_coordinates": {
-                            "source_kind": item.source.source_kind,
-                            "page_number": item.source.page_number,
-                            "start_offset": item.source.start_offset,
-                            "end_offset": item.source.end_offset,
-                            "chunk_ordinal": item.source.ordinal,
-                        },
-                        "target_excerpt": item.target.text[:320],
-                        "source_excerpt": item.source.text[:320],
+                        "target_text_sha256": item.target_text_sha256,
+                        "source_text_sha256": item.source_text_sha256,
+                        "target_coordinates": item.target_coordinates,
+                        "source_coordinates": item.source_coordinates,
+                        "target_excerpt": item.target_excerpt,
+                        "source_excerpt": item.source_excerpt,
                     }
-                    for ordinal, item in enumerate(comparison.matches, start=1)
+                    for item in match_evidence
                 ],
             )
         connection.execute(
@@ -158,7 +148,7 @@ def evaluate_similarity(
             actor_role="worker",
             occurred_at=now,
             details={
-                "match_count": len(comparison.matches),
+                "match_count": len(match_evidence),
                 "approved_template_exclusions": comparison.approved_template_exclusions,
                 "corpus_version_id": str(report.corpus_version_id),
             },
