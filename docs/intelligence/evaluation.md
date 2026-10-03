@@ -42,11 +42,11 @@ quality estimate.
 | Evidence item | Value |
 | --- | --- |
 | Dataset | `researchmap-intelligence-synthetic@1.0.0` |
-| Dataset SHA-256 | `9c0eeb8c0bb896d56f22cca6abe1068789fbe11389330825520365cf8ad29e93` |
+| Dataset SHA-256 | `d5714ff2a0e775c05d3919258e66d1fc9a1f21df6b56dd12b0b05aa422197c9f` |
 | Configuration | `rm090-synthetic-baseline@1.0.0` |
-| Configuration SHA-256 | `ffb6dfc2fb6df64db209bacde99366cdfa1f102c45ab52379a47852cd35709dc` |
-| Evaluated code revision | `08730cd6fe83e0248c7a54ea83f46afcaec339f7` |
-| Command | `python tools/evaluate_intelligence.py --output output/evaluations/rm090-baseline-08730cd.json` |
+| Configuration SHA-256 | `e6c755b38eaf96a366d6c5cd6882b5776c5757468f68fa1805f8b2a255147b8b` |
+| Evaluated code revision | `cfee976eab476acdd43e53e3cf28209721f4c02f` |
+| Command | `C:\Python313\python.exe tools/evaluate_intelligence.py --output output/evaluations/rm090-baseline-cfee976.json` |
 | Environment | CPython 3.13.2, Windows 11 `10.0.26200`, AMD64, 16 logical CPUs |
 | Measurement | One warm-up-free process; wall-clock and process CPU time; peak Python allocation from `tracemalloc`, not RSS |
 
@@ -58,20 +58,34 @@ signals.
 
 | Capability | Aggregate metrics | Error slice | Wall time | Peak Python allocation |
 | --- | --- | --- | ---: | ---: |
-| Extraction | micro precision `0.90`; micro recall `0.90`; micro F1 `0.90`; exact match `0.666667` | Title-page boilerplate was selected as the title | 79.7205 ms | 1907.364258 KiB |
-| Retrieval | Precision@1 `0.50`; Recall@1 `0.50`; MRR `0.75`; nDCG@1 `0.50` | Paraphrase without shared terms | 2.8876 ms | 75.884766 KiB |
-| Proposal overlap | Precision@1 `0.50`; Recall@1 `0.50`; MRR `0.75`; nDCG@1 `0.50` | Broad security vocabulary outranked the related proposal | 5.7841 ms | 115.079102 KiB |
-| Submission similarity | Precision@1 `0.50`; Recall@1 `0.50`; MRR `0.75`; nDCG@1 `0.50` | Semantic paraphrase without shared terms | 2.7997 ms | 75.043945 KiB |
-| Research-area classification | micro precision `0.666667`; micro recall `0.50`; micro F1 `0.571429`; exact match `0.50` | Cross-disciplinary primary area | 0.1665 ms | 4.109375 KiB |
-| Related-work explanation | usefulness `0.625`; grounded `0.50`; relevant `0.50`; clear `1.00`; advisory `0.50` | Unsupported academic conclusion | 0.1484 ms | 3.426758 KiB |
+| Extraction | micro precision `0.90`; micro recall `0.90`; micro F1 `0.90`; exact match `0.666667` | Title-page boilerplate was selected as the title | 46.0708 ms | 445.854492 KiB |
+| Retrieval | Precision@1 `0.50`; Recall@1 `0.50`; MRR `0.75`; nDCG@1 `0.50` | Paraphrase without shared terms | 2.9966 ms | 76.322266 KiB |
+| Proposal overlap | Precision@1 `0.50`; Recall@1 `0.50`; MRR `0.75`; nDCG@1 `0.50` | Broad security vocabulary outranked the related proposal | 6.3506 ms | 115.079102 KiB |
+| Submission similarity | Precision@1 `0.50`; Recall@1 `0.50`; MRR `0.75`; nDCG@1 `0.50`; template exclusion `1.00`; span evidence `1.00`; aggregation `1.00` | Semantic paraphrase without shared terms | 11.2910 ms | 331.140625 KiB |
+| Research-area classification | micro precision `0.666667`; micro recall `0.50`; micro F1 `0.571429`; macro F1 `0.40`; exact match `0.50` | Cross-disciplinary primary area | 0.2793 ms | 4.304688 KiB |
+| Related-work explanation | usefulness `0.625`; grounded `0.50`; relevant `0.50`; clear `1.00`; advisory `0.50` | Unsupported academic conclusion | 0.1534 ms | 2.989258 KiB |
+
+The classification confusion matrix is one-vs-rest because cases may have multiple
+research-area labels:
+
+| Label | True positive | False positive | False negative | True negative |
+| --- | ---: | ---: | ---: | ---: |
+| Agricultural Informatics | 1 | 0 | 0 | 1 |
+| Computer Vision | 1 | 0 | 0 | 1 |
+| Health Informatics | 0 | 0 | 1 | 1 |
+| Human-Computer Interaction | 0 | 0 | 1 | 1 |
+| Mobile Computing | 0 | 1 | 0 | 1 |
 
 ### Interpretation and limits
 
 - Extraction calls `heuristic-metadata@1`; its small fixture shows explicit labels work
   and title-page boilerplate remains a known weakness.
-- Retrieval and similarity use the deterministic `researchmap/hashing-embedder@1`, not
-  the pinned SentenceTransformers model. These numbers cover portable ranking behavior,
-  not PostgreSQL text rank, authorization-query latency or production semantic quality.
+- Retrieval invokes the production hybrid-score boundary with deterministic PostgreSQL
+  text/fuzzy ranks and `researchmap/hashing-embedder@1`. Similarity invokes the production
+  template-exclusion, chunk ranking, span-evidence and aggregation boundaries with that
+  embedder. These numbers cover the production calculations, not authorization-query
+  behavior, PostgreSQL ranking operators, persistence latency or production semantic
+  quality.
 - Proposal overlap calls `overlap-ranking-v1` with the deterministic embedder. The
   accepted real-model overlap baseline remains the separate baseline above.
 - Classification and explanation replay synthetic recorded outputs from a scripted local
@@ -86,8 +100,9 @@ signals.
 
 The dataset, configuration, labeling guide, per-slice metrics and reproduction details
 are in [`evaluations/intelligence`](../../evaluations/intelligence/README.md). The runner
-rejects undeclared private or unauthorized data and omits fixture source text from its
-report.
+rejects undeclared private or unauthorized data, rejects report paths that alias either
+input, records the exact interpreter and ordered argument vector, and omits fixture source
+text from its report.
 
 ### Verification categories
 
