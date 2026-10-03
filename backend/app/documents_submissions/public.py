@@ -638,6 +638,32 @@ def search_sources_for_submission(
     )
 
 
+def searchable_version_ids(connection: Connection) -> tuple[UUID, ...]:
+    """Every submitted version with an active COMPLETE extraction (RM-091 recovery).
+
+    Identity only, for rebuilding and reconciling the search projection; each one is
+    still read through ``search_source``.
+    """
+    return tuple(
+        connection.execute(
+            select(submission_versions.c.id)
+            .join(
+                document_processing_runs,
+                document_processing_runs.c.submission_version_id == submission_versions.c.id,
+            )
+            .where(
+                document_processing_runs.c.status == "COMPLETE",
+                document_processing_runs.c.active_for_retrieval.is_(True),
+                select(submission_bindings.c.submission_version_id)
+                .where(submission_bindings.c.submission_version_id == submission_versions.c.id)
+                .exists(),
+            )
+            .distinct()
+            .order_by(submission_versions.c.id)
+        ).scalars()
+    )
+
+
 def select_similarity_members(
     target: SimilaritySource, candidates: list[SimilaritySource]
 ) -> SimilarityCorpus:
@@ -734,6 +760,7 @@ __all__ = [
     "select_similarity_members",
     "search_source",
     "search_sources_for_submission",
+    "searchable_version_ids",
     "visible_compliance_source",
     "visible_review_source",
 ]
