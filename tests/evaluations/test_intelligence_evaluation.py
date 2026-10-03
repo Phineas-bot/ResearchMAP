@@ -14,10 +14,11 @@ from evaluations.intelligence.runner import (
     load_json,
 )
 
-
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "evaluations" / "intelligence" / "datasets" / "synthetic-v1.json"
-CONFIGURATION = ROOT / "evaluations" / "intelligence" / "configurations" / "baseline-v1.json"
+CONFIGURATION = (
+    ROOT / "evaluations" / "intelligence" / "configurations" / "baseline-v1.json"
+)
 CAPABILITIES = {
     "extraction",
     "retrieval",
@@ -37,7 +38,9 @@ class IntelligenceEvaluationContractTests(unittest.TestCase):
             command="python tools/evaluate_intelligence.py",
         )
 
-    def test_every_capability_has_reproducibility_and_error_slice_evidence(self) -> None:
+    def test_every_capability_has_reproducibility_and_error_slice_evidence(
+        self,
+    ) -> None:
         report = self.report()
 
         self.assertEqual(set(report["capabilities"]), CAPABILITIES)
@@ -47,7 +50,9 @@ class IntelligenceEvaluationContractTests(unittest.TestCase):
                 self.assertEqual(evidence["dataset"]["version"], "1.0.0")
                 self.assertEqual(evidence["configuration"]["version"], "1.0.0")
                 self.assertEqual(evidence["code_revision"], "test-revision")
-                self.assertEqual(evidence["command"], "python tools/evaluate_intelligence.py")
+                self.assertEqual(
+                    evidence["command"], "python tools/evaluate_intelligence.py"
+                )
                 self.assertGreater(result["cases"]["success"], 0)
                 self.assertGreater(result["cases"]["failure"], 0)
                 self.assertTrue(result["aggregate_metrics"])
@@ -55,7 +60,9 @@ class IntelligenceEvaluationContractTests(unittest.TestCase):
                 self.assertIn("wall_time_ms", result["measurement"])
                 self.assertIn("peak_python_kib", result["measurement"])
 
-    def test_dataset_is_versioned_synthetic_and_contains_no_private_research(self) -> None:
+    def test_dataset_is_versioned_synthetic_and_contains_no_private_research(
+        self,
+    ) -> None:
         manifest = load_json(MANIFEST)
         dataset = manifest["dataset"]
 
@@ -75,7 +82,9 @@ class IntelligenceEvaluationContractTests(unittest.TestCase):
         unsafe["dataset"]["authorization"] = "unknown"
         unsafe["dataset"]["contains_private_research"] = True
 
-        with self.assertRaisesRegex(EvaluationDataError, "synthetic or approved anonymized"):
+        with self.assertRaisesRegex(
+            EvaluationDataError, "synthetic or approved anonymized"
+        ):
             evaluate_manifest(
                 unsafe,
                 configuration,
@@ -83,7 +92,9 @@ class IntelligenceEvaluationContractTests(unittest.TestCase):
                 command="test command",
             )
 
-    def test_regression_floor_failure_is_reported_without_becoming_a_workflow_threshold(self) -> None:
+    def test_regression_floor_failure_is_reported_without_becoming_a_workflow_threshold(
+        self,
+    ) -> None:
         manifest = load_json(MANIFEST)
         configuration = load_json(CONFIGURATION)
         strict = copy.deepcopy(configuration)
@@ -100,7 +111,8 @@ class IntelligenceEvaluationContractTests(unittest.TestCase):
         self.assertEqual(report["regressions"][0]["capability"], "classification")
         self.assertEqual(report["regressions"][0]["metric"], "micro_f1")
         self.assertEqual(
-            report["threshold_policy"], "fixture regression only; never a workflow signal"
+            report["threshold_policy"],
+            "fixture regression only; never a workflow signal",
         )
 
     def test_report_can_be_serialized_as_stable_machine_readable_json(self) -> None:
@@ -130,7 +142,12 @@ class IntelligenceEvaluationContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "report.json"
             completed = subprocess.run(
-                [sys.executable, "tools/evaluate_intelligence.py", "--output", str(output)],
+                [
+                    sys.executable,
+                    "tools/evaluate_intelligence.py",
+                    "--output",
+                    str(output),
+                ],
                 cwd=ROOT,
                 check=False,
                 capture_output=True,

@@ -11,14 +11,15 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from evaluations.intelligence.runner import (  # noqa: E402 - make repository package importable
+from evaluations.intelligence.runner import (
     EvaluationDataError,
     evaluate_manifest,
     write_report,
 )
 
-
-DEFAULT_DATASET = ROOT / "evaluations" / "intelligence" / "datasets" / "synthetic-v1.json"
+DEFAULT_DATASET = (
+    ROOT / "evaluations" / "intelligence" / "datasets" / "synthetic-v1.json"
+)
 DEFAULT_CONFIGURATION = (
     ROOT / "evaluations" / "intelligence" / "configurations" / "baseline-v1.json"
 )

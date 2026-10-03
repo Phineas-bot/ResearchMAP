@@ -24,7 +24,6 @@ from pathlib import Path
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
-
 ROOT = Path(__file__).resolve().parents[2]
 BACKEND = ROOT / "backend"
 CAPABILITIES = (
@@ -77,9 +76,10 @@ def _validate(manifest: Mapping[str, Any], configuration: Mapping[str, Any]) -> 
     dataset = manifest.get("dataset")
     if not isinstance(dataset, dict):
         raise EvaluationDataError("dataset metadata is required")
-    if dataset.get("authorization") not in {"synthetic", "approved_anonymized"} or dataset.get(
-        "contains_private_research"
-    ) is not False:
+    if (
+        dataset.get("authorization") not in {"synthetic", "approved_anonymized"}
+        or dataset.get("contains_private_research") is not False
+    ):
         raise EvaluationDataError(
             "evaluation data must be synthetic or approved anonymized and contain no private research"
         )
@@ -88,16 +88,22 @@ def _validate(manifest: Mapping[str, Any], configuration: Mapping[str, Any]) -> 
             raise EvaluationDataError(f"dataset.{key} is required")
     capabilities = manifest.get("capabilities")
     if not isinstance(capabilities, dict) or set(capabilities) != set(CAPABILITIES):
-        raise EvaluationDataError("the fixture must define all six intelligence capabilities")
+        raise EvaluationDataError(
+            "the fixture must define all six intelligence capabilities"
+        )
     configured = configuration.get("capabilities")
     if not isinstance(configured, dict) or set(configured) != set(CAPABILITIES):
-        raise EvaluationDataError("the configuration must define all six intelligence capabilities")
+        raise EvaluationDataError(
+            "the configuration must define all six intelligence capabilities"
+        )
     for name in CAPABILITIES:
         block = capabilities[name]
         cases = block.get("cases") if isinstance(block, dict) else None
         if not isinstance(cases, list) or not cases:
             raise EvaluationDataError(f"{name} must contain cases")
-        behaviors = {case.get("expected_behavior") for case in cases if isinstance(case, dict)}
+        behaviors = {
+            case.get("expected_behavior") for case in cases if isinstance(case, dict)
+        }
         if behaviors != {"success", "failure"}:
             raise EvaluationDataError(f"{name} must contain success and failure cases")
 
@@ -130,7 +136,9 @@ def _set_metrics(pairs: Sequence[tuple[set[str], set[str]]]) -> dict[str, float]
     }
 
 
-def _rank_metrics(expected: set[str], ranked: Sequence[str], cutoff: int) -> dict[str, float]:
+def _rank_metrics(
+    expected: set[str], ranked: Sequence[str], cutoff: int
+) -> dict[str, float]:
     top = list(ranked[:cutoff])
     hits = [1 if item in expected else 0 for item in top]
     precision = sum(hits) / cutoff
@@ -180,7 +188,9 @@ def _error_slices(case_results: Sequence[Mapping[str, Any]]) -> list[dict[str, A
     return slices
 
 
-def _measure(action: Callable[[], dict[str, Any]]) -> tuple[dict[str, Any], dict[str, float]]:
+def _measure(
+    action: Callable[[], dict[str, Any]],
+) -> tuple[dict[str, Any], dict[str, float]]:
     tracemalloc.start()
     wall_start = time.perf_counter_ns()
     cpu_start = time.process_time_ns()
@@ -249,7 +259,9 @@ def _evaluate_vector_ranking(cases: Sequence[Mapping[str, Any]]) -> dict[str, An
     embedder = HashingEmbedder()
     case_results: list[dict[str, Any]] = []
     for case in cases:
-        candidates = [item for item in case["candidates"] if not item.get("excluded", False)]
+        candidates = [
+            item for item in case["candidates"] if not item.get("excluded", False)
+        ]
         texts = [str(case["query"]), *(str(item["text"]) for item in candidates)]
         vectors = embedder.embed(texts)
         ranked = [
@@ -285,7 +297,10 @@ def _evaluate_overlap(cases: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         candidates = list(case["candidates"])
         topic_texts = [
             evidence.topic_text(query["title"], query["abstract"]),
-            *(evidence.topic_text(item["title"], item["abstract"]) for item in candidates),
+            *(
+                evidence.topic_text(item["title"], item["abstract"])
+                for item in candidates
+            ),
         ]
         method_texts = [query["method"], *(item["method"] for item in candidates)]
         topic_vectors = embedder.embed(topic_texts)
@@ -295,7 +310,9 @@ def _evaluate_overlap(cases: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         for index, item in enumerate(candidates, start=1):
             candidate_id = uuid5(NAMESPACE_URL, f"rm090/{case['id']}/{item['id']}")
             ids[candidate_id] = item["id"]
-            _, keyword_score = evidence.keyword_overlap(query["keywords"], item["keywords"])
+            _, keyword_score = evidence.keyword_overlap(
+                query["keywords"], item["keywords"]
+            )
             ranked_candidates.append(
                 evidence.Candidate(
                     version_id=candidate_id,
@@ -310,7 +327,10 @@ def _evaluate_overlap(cases: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
                     keyword_overlap=keyword_score,
                 )
             )
-        ranked = [ids[item.version_id] for item in evidence.rank(ranked_candidates, limit=len(ids))]
+        ranked = [
+            ids[item.version_id]
+            for item in evidence.rank(ranked_candidates, limit=len(ids))
+        ]
         expected = set(case["relevant"])
         metrics = _rank_metrics(expected, ranked, int(case["cutoff"]))
         case_results.append(
@@ -453,7 +473,9 @@ def evaluate_manifest(
     results: dict[str, Any] = {}
     for name in CAPABILITIES:
         cases = manifest["capabilities"][name]["cases"]
-        evaluated, measurement = _measure(lambda name=name, cases=cases: evaluators[name](cases))
+        evaluated, measurement = _measure(
+            lambda name=name, cases=cases: evaluators[name](cases)
+        )
         evaluated.update(
             {
                 "cases": _case_counts(cases),
@@ -475,7 +497,9 @@ def evaluate_manifest(
         for metric, floor in floors.items():
             value = metrics.get(metric)
             if value is None:
-                raise EvaluationDataError(f"unknown regression metric: {capability}.{metric}")
+                raise EvaluationDataError(
+                    f"unknown regression metric: {capability}.{metric}"
+                )
             if float(value) < float(floor):
                 regressions.append(
                     {
