@@ -1,0 +1,843 @@
+{
+  "schema_version": 1,
+  "policy_version": "v1-implementation-policies@2026-09-21",
+  "roles": [
+    "public",
+    "researcher",
+    "supervisor",
+    "reviewer",
+    "department_coordinator",
+    "faculty_administrator",
+    "research_administrator",
+    "system_administrator"
+  ],
+  "semantics": {
+    "allow": "Action is available only when relationship and organizational scope checks also pass.",
+    "deny": "The authenticated role is rejected without a state change.",
+    "hidden": "A resource outside visibility returns the same not-found result as a missing resource."
+  },
+  "actions": [
+    {
+      "id": "proposal.author",
+      "resource": "proposal",
+      "action": "create-revise-submit-owned",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_proposals_api.py::test_the_owner_must_act_in_their_drafting_role",
+        "backend/tests/test_proposal_submission.py::test_only_the_owner_can_submit"
+      ],
+      "required_capability": "workspace.research"
+    },
+    {
+      "id": "research_work.participate",
+      "resource": "research_work",
+      "action": "read-and-progress-owned",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_research_workflows.py::test_owner_performs_an_allowed_transition_and_sees_the_new_stage",
+        "backend/tests/test_research_workflows.py::test_hidden_work_returns_not_found_to_every_other_viewer"
+      ],
+      "required_capability": "workspace.research"
+    },
+    {
+      "id": "research_work.supervise",
+      "resource": "research_work",
+      "action": "review-assigned-work",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_research_workflows.py::test_supervisor_stages_wait_for_an_assignment_nobody_can_bypass"
+      ],
+      "required_capability": "workspace.supervision"
+    },
+    {
+      "id": "submission.review",
+      "resource": "submission_version",
+      "action": "review-exact-assigned-version",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_submission_reviews.py::test_exact_version_case_is_visible_only_to_the_current_reviewer"
+      ],
+      "required_capability": "workspace.review"
+    },
+    {
+      "id": "proposal.department_decide",
+      "resource": "proposal",
+      "action": "decide-in-department",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_proposal_decisions.py::test_only_the_departments_coordinator_can_decide",
+        "backend/tests/test_proposal_decisions.py::test_other_departments_are_concealed_and_drafts_cannot_be_decided"
+      ],
+      "required_capability": "workspace.department"
+    },
+    {
+      "id": "team.department_manage",
+      "resource": "research_team",
+      "action": "manage-in-department",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_research_teams.py::test_only_the_departments_coordinator_changes_the_team"
+      ],
+      "required_capability": "workspace.department"
+    },
+    {
+      "id": "standard.faculty_manage",
+      "resource": "standard_profile",
+      "action": "manage-in-faculty",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_standards_compliance.py::test_only_scoped_faculty_administrator_can_create_standard_draft"
+      ],
+      "required_capability": "workspace.faculty"
+    },
+    {
+      "id": "publication.faculty_decide",
+      "resource": "publication_request",
+      "action": "approve-reject-withdraw-in-faculty",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_publication.py::test_request_authorization_eligibility_and_request_idempotency",
+        "backend/tests/test_publication.py::test_approval_projects_only_the_explicitly_selected_fields"
+      ],
+      "required_capability": "workspace.faculty"
+    },
+    {
+      "id": "coverage.governance_read",
+      "resource": "coverage_analytics",
+      "action": "read-scoped-suppressed-counts",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_research_coverage.py::test_non_governance_roles_cannot_read_coverage",
+        "backend/tests/test_research_coverage.py::test_hidden_department_cannot_change_coverage_or_drill_down"
+      ],
+      "allowed_roles": [
+        "department_coordinator",
+        "faculty_administrator",
+        "research_administrator"
+      ]
+    },
+    {
+      "id": "historical_import.stage",
+      "resource": "import_batch",
+      "action": "stage-validate-reconcile",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_historical_import.py::test_only_research_administrators_stage_and_the_report_is_deterministic"
+      ],
+      "required_capability": "workspace.research_administration"
+    },
+    {
+      "id": "historical_import.commit",
+      "resource": "import_batch",
+      "action": "commit-approved-batch",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_historical_import.py::test_commit_creates_provenanced_records_atomically_and_safely_retries"
+      ],
+      "required_capability": "workspace.research_administration"
+    },
+    {
+      "id": "user_profile.scoped_read",
+      "resource": "user_profile",
+      "action": "read-within-grant-scope",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_identity_api.py::test_profile_reads_are_limited_to_scope_without_leaking_records"
+      ],
+      "required_capability": "users.read_scoped"
+    },
+    {
+      "id": "identity.administer",
+      "resource": "identity",
+      "action": "create-disable-grant-revoke",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_identity_api.py::test_non_administrators_cannot_administer_identity",
+        "backend/tests/test_identity_api.py::test_identity_administration_changes_are_audited"
+      ],
+      "required_capability": "identity.administration"
+    },
+    {
+      "id": "audit.governance_search",
+      "resource": "audit_record",
+      "action": "search-minimal-scoped-evidence",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_notifications_audit.py::test_governance_audit_search_is_authorized_scoped_and_minimal"
+      ],
+      "allowed_roles": [
+        "department_coordinator",
+        "faculty_administrator",
+        "research_administrator",
+        "system_administrator"
+      ]
+    },
+    {
+      "id": "notification.own_read",
+      "resource": "notification",
+      "action": "read-own-notifications",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_notifications_audit.py::test_notification_read_state_and_institutional_channel_policy"
+      ],
+      "allowed_roles": [
+        "researcher",
+        "supervisor",
+        "reviewer",
+        "department_coordinator",
+        "faculty_administrator",
+        "research_administrator",
+        "system_administrator"
+      ]
+    },
+    {
+      "id": "research_search.scoped_query",
+      "resource": "search_projection",
+      "action": "query-authorized-works",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_authorized_search.py::test_hidden_stronger_match_cannot_influence_any_search_observable"
+      ],
+      "allowed_roles": [
+        "researcher",
+        "supervisor",
+        "reviewer",
+        "department_coordinator",
+        "faculty_administrator",
+        "research_administrator"
+      ]
+    },
+    {
+      "id": "submission_file.download",
+      "resource": "submission_file",
+      "action": "download-authorized-clean-version",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "hidden",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_submission_versions.py::test_downloads_are_attachments_whose_bytes_match_the_checksum",
+        "backend/tests/test_submission_versions.py::test_only_participants_acting_as_researchers_upload_and_hidden_work_stays_hidden"
+      ],
+      "allowed_roles": [
+        "researcher",
+        "supervisor",
+        "reviewer",
+        "department_coordinator",
+        "faculty_administrator",
+        "research_administrator"
+      ]
+    },
+    {
+      "id": "public_record.read",
+      "resource": "publication_record",
+      "action": "read-approved-public-snapshot",
+      "expectations": {
+        "public": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "researcher": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "supervisor": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "reviewer": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "department_coordinator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "faculty_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "research_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        },
+        "system_administrator": {
+          "result": "allow",
+          "evidence": "tests/security/test_release_security.py::AuthorizationMatrixContractTests::test_matrix_covers_every_role_action_cell_and_matches_policy"
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_public_portal.py::test_public_search_and_detail_expose_only_the_approved_snapshot",
+        "backend/tests/test_public_portal.py::test_public_read_path_uses_only_the_publication_projection"
+      ],
+      "allowed_roles": [
+        "public",
+        "researcher",
+        "supervisor",
+        "reviewer",
+        "department_coordinator",
+        "faculty_administrator",
+        "research_administrator",
+        "system_administrator"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "profile": "rm092-seeded-local-compose",
+  "purpose": "Bounded release resilience gate; not a production availability SLO.",
+  "outage_detection_seconds_max": 10,
+  "core_request_ms_max": 2000,
+  "recovery_seconds_max": 60,
+  "core_requests_per_target": 5,
+  "live_scenarios": [
+    {
+      "id": "graph_projection_unavailable",
+      "services": ["neo4j"],
+      "readiness_must_degrade": true,
+      "core_targets": ["health", "workspace", "search", "public"]
+    },
+    {
+      "id": "document_processing_unavailable",
+      "services": ["document-parser", "scanner"],
+      "readiness_must_degrade": false,
+      "core_targets": ["health", "workspace", "search", "public"]
+    }
+  ],
+  "adapter_scenarios": [
+    {
+      "id": "ai_provider_timeout_and_circuit_breaker",
+      "evidence": [
+        "backend/tests/test_ai_gateway.py::test_timeouts_are_retried_then_reported_as_unavailable",
+        "backend/tests/test_ai_gateway.py::test_repeated_failure_opens_the_circuit_until_the_reset_period",
+        "backend/tests/test_ai_gateway.py::test_unexpected_provider_errors_are_isolated_and_redacted"
+      ]
+    },
+    {
+      "id": "github_provider_failure",
+      "evidence": [
+        "backend/tests/test_github_integration.py::test_provider_failures_are_classified_without_exposing_response_text"
+      ]
+    },
+    {
+      "id": "scanner_and_parser_failure",
+      "evidence": [
+        "backend/tests/test_submission_versions.py::test_a_scanner_failure_leaves_the_version_pending_and_retryable",
+        "backend/tests/test_document_processing.py::test_transient_parser_failure_is_sanitized_and_automatically_retried"
+      ]
+    }
+  ]
+}

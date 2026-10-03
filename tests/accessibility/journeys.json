@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "standard": "WCAG 2.2 AA",
+  "journeys": [
+    {
+      "id": "sign_in",
+      "route": "/sign-in",
+      "component": "frontend/src/features/identity/SignInPage.tsx",
+      "axe_case": "sign-in, before and after a failed submit",
+      "evidence": {
+        "semantics": [
+          {
+            "path": "frontend/src/features/identity/SignInPage.tsx",
+            "contains": "aria-labelledby=\"sign-in-heading\""
+          }
+        ],
+        "keyboard": [
+          {
+            "path": "frontend/src/features/identity/identity.test.tsx",
+            "contains": "focused summary"
+          }
+        ],
+        "focus": [
+          { "path": "frontend/src/ui/ErrorSummary.tsx", "contains": "focus()" }
+        ],
+        "responsive": [
+          {
+            "path": "frontend/src/features/identity/identity.css",
+            "contains": "@media (max-width: 640px)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "workspace",
+      "route": "/",
+      "component": "frontend/src/app/DashboardPage.tsx",
+      "axe_case": "researcher dashboard",
+      "evidence": {
+        "semantics": [
+          {
+            "path": "frontend/src/app/AppShell.tsx",
+            "contains": "<main id=\"content\""
+          }
+        ],
+        "keyboard": [
+          {
+            "path": "frontend/src/app/dashboard.test.tsx",
+            "contains": "offers a skip link"
+          }
+        ],
+        "focus": [
+          {
+            "path": "frontend/src/design/base.css",
+            "contains": ":focus-visible"
+          }
+        ],
+        "responsive": [
+          {
+            "path": "frontend/src/app/dashboard.test.tsx",
+            "contains": "gives phones one menu"
+          }
+        ]
+      }
+    },
+    {
+      "id": "submission",
+      "route": "/research-works/:id",
+      "component": "frontend/src/features/submissions/DeliverablesSection.tsx",
+      "axe_case": "exact-version research review queue and separate evidence panels",
+      "evidence": {
+        "semantics": [
+          {
+            "path": "frontend/src/features/submissions/DeliverablesSection.tsx",
+            "contains": "aria-labelledby"
+          }
+        ],
+        "keyboard": [
+          {
+            "path": "frontend/src/features/submissions/submissions.test.tsx",
+            "contains": "getByRole(\"button\""
+          }
+        ],
+        "focus": [
+          {
+            "path": "frontend/src/ui/ErrorSummary.tsx",
+            "contains": "tabIndex={-1}"
+          }
+        ],
+        "responsive": [
+          {
+            "path": "frontend/src/features/submissions/submissions.css",
+            "contains": "flex-wrap: wrap"
+          }
+        ]
+      }
+    },
+    {
+      "id": "review",
+      "route": "/review-queue/:id",
+      "component": "frontend/src/features/reviews/ReviewQueuePage.tsx",
+      "axe_case": "review queue and a submitted proposal",
+      "evidence": {
+        "semantics": [
+          {
+            "path": "frontend/src/features/reviews/ReviewQueuePage.tsx",
+            "contains": "aria-label=\"Submitted proposals\""
+          }
+        ],
+        "keyboard": [
+          {
+            "path": "frontend/src/features/reviews/decisions.test.tsx",
+            "contains": "getByRole(\"radio\""
+          }
+        ],
+        "focus": [
+          {
+            "path": "frontend/src/design/base.css",
+            "contains": ":focus-visible"
+          }
+        ],
+        "responsive": [
+          {
+            "path": "frontend/src/features/reviews/reviews.css",
+            "contains": "@media (max-width: 900px)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "discovery",
+      "route": "/discover",
+      "component": "frontend/src/features/search/DiscoverPage.tsx",
+      "axe_case": "authorized Discover results and degraded state",
+      "evidence": {
+        "semantics": [
+          {
+            "path": "frontend/src/features/search/DiscoverPage.tsx",
+            "contains": "role=\"search\""
+          }
+        ],
+        "keyboard": [
+          {
+            "path": "frontend/src/features/search/search.test.tsx",
+            "contains": "opens keyboard-usable lineage"
+          }
+        ],
+        "focus": [
+          {
+            "path": "frontend/src/design/base.css",
+            "contains": ":focus-visible"
+          }
+        ],
+        "responsive": [
+          {
+            "path": "frontend/src/features/search/search.css",
+            "contains": "@media (max-width: 640px)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "public_portal",
+      "route": "/public/research",
+      "component": "frontend/src/features/public_portal/PublicPortalPages.tsx",
+      "axe_case": "public research search, record page and unavailable record",
+      "evidence": {
+        "semantics": [
+          {
+            "path": "frontend/src/features/public_portal/PublicPortalPages.tsx",
+            "contains": "<main id=\"content\""
+          }
+        ],
+        "keyboard": [
+          {
+            "path": "frontend/src/features/public_portal/PublicPortalPages.tsx",
+            "contains": "className=\"skip-link\""
+          }
+        ],
+        "focus": [
+          {
+            "path": "frontend/src/design/base.css",
+            "contains": ".skip-link:focus"
+          }
+        ],
+        "responsive": [
+          {
+            "path": "frontend/src/features/public_portal/public_portal.css",
+            "contains": "@media (max-width: 640px)"
+          }
+        ]
+      }
+    }
+  ]
+}
