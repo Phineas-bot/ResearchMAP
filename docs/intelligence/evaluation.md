@@ -45,8 +45,8 @@ quality estimate.
 | Dataset SHA-256 | `9c0eeb8c0bb896d56f22cca6abe1068789fbe11389330825520365cf8ad29e93` |
 | Configuration | `rm090-synthetic-baseline@1.0.0` |
 | Configuration SHA-256 | `ffb6dfc2fb6df64db209bacde99366cdfa1f102c45ab52379a47852cd35709dc` |
-| Evaluated code revision | `40746bd4a2efb9e83f5d70ce53280b3600766d3e` |
-| Command | `python tools/evaluate_intelligence.py --output output/evaluations/rm090-baseline-40746bd.json` |
+| Evaluated code revision | `08730cd6fe83e0248c7a54ea83f46afcaec339f7` |
+| Command | `python tools/evaluate_intelligence.py --output output/evaluations/rm090-baseline-08730cd.json` |
 | Environment | CPython 3.13.2, Windows 11 `10.0.26200`, AMD64, 16 logical CPUs |
 | Measurement | One warm-up-free process; wall-clock and process CPU time; peak Python allocation from `tracemalloc`, not RSS |
 
@@ -58,12 +58,12 @@ signals.
 
 | Capability | Aggregate metrics | Error slice | Wall time | Peak Python allocation |
 | --- | --- | --- | ---: | ---: |
-| Extraction | micro precision `0.90`; micro recall `0.90`; micro F1 `0.90`; exact match `0.666667` | Title-page boilerplate was selected as the title | 76.0784 ms | 1907.171875 KiB |
-| Retrieval | Precision@1 `0.50`; Recall@1 `0.50`; MRR `0.75`; nDCG@1 `0.50` | Paraphrase without shared terms | 3.4125 ms | 75.884766 KiB |
-| Proposal overlap | Precision@1 `0.50`; Recall@1 `0.50`; MRR `0.75`; nDCG@1 `0.50` | Broad security vocabulary outranked the related proposal | 6.4729 ms | 115.079102 KiB |
-| Submission similarity | Precision@1 `0.50`; Recall@1 `0.50`; MRR `0.75`; nDCG@1 `0.50` | Semantic paraphrase without shared terms | 2.9531 ms | 75.043945 KiB |
-| Research-area classification | micro precision `0.666667`; micro recall `0.50`; micro F1 `0.571429`; exact match `0.50` | Cross-disciplinary primary area | 0.1872 ms | 4.109375 KiB |
-| Related-work explanation | usefulness `0.625`; grounded `0.50`; relevant `0.50`; clear `1.00`; advisory `0.50` | Unsupported academic conclusion | 0.1672 ms | 3.426758 KiB |
+| Extraction | micro precision `0.90`; micro recall `0.90`; micro F1 `0.90`; exact match `0.666667` | Title-page boilerplate was selected as the title | 79.7205 ms | 1907.364258 KiB |
+| Retrieval | Precision@1 `0.50`; Recall@1 `0.50`; MRR `0.75`; nDCG@1 `0.50` | Paraphrase without shared terms | 2.8876 ms | 75.884766 KiB |
+| Proposal overlap | Precision@1 `0.50`; Recall@1 `0.50`; MRR `0.75`; nDCG@1 `0.50` | Broad security vocabulary outranked the related proposal | 5.7841 ms | 115.079102 KiB |
+| Submission similarity | Precision@1 `0.50`; Recall@1 `0.50`; MRR `0.75`; nDCG@1 `0.50` | Semantic paraphrase without shared terms | 2.7997 ms | 75.043945 KiB |
+| Research-area classification | micro precision `0.666667`; micro recall `0.50`; micro F1 `0.571429`; exact match `0.50` | Cross-disciplinary primary area | 0.1665 ms | 4.109375 KiB |
+| Related-work explanation | usefulness `0.625`; grounded `0.50`; relevant `0.50`; clear `1.00`; advisory `0.50` | Unsupported academic conclusion | 0.1484 ms | 3.426758 KiB |
 
 ### Interpretation and limits
 
