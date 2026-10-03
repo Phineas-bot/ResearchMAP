@@ -2,7 +2,7 @@
 
 CI is split by responsibility:
 
-- Repository governance validates required repository assets, harness rules, and whitespace.
+- Repository governance validates required repository assets, harness rules, and whitespace, and runs the recovery tool's unit tests (`tests/recovery`).
 - Backend quality installs the frozen `uv.lock`, runs Ruff, formatting, type checking, validates the Alembic graph, and runs pytest.
 - Frontend quality installs the frozen `pnpm-lock.yaml`, then runs lint, formatting, TypeScript, Vitest, and the production build.
 - Service integration validates Compose, applies/reverses/reapplies the Alembic chain against PostgreSQL, exercises the browser/API readiness path, and verifies degraded dependency behavior.
@@ -19,4 +19,5 @@ cd ../frontend && corepack enable && pnpm install --frozen-lockfile
 pnpm lint && pnpm format:check && pnpm typecheck && pnpm test --run && pnpm build
 cd .. && bash tests/smoke/walking_skeleton.sh
 python tools/harness.py verify --scope all
+python -m unittest discover -s tests/recovery -p "test_*.py"
 ```
