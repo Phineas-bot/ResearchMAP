@@ -103,9 +103,12 @@ research_works = Table(
     "research_works",
     metadata,
     Column("id", Uuid(), primary_key=True),
-    Column("proposal_id", Uuid(), ForeignKey("research_proposals.id"), nullable=False),
-    Column("proposal_version_id", Uuid(), ForeignKey("proposal_versions.id"), nullable=False),
-    Column("decision_id", Uuid(), nullable=False),
+    # Null only for an imported work, which names its import record instead (ADR-014).
+    Column("proposal_id", Uuid(), ForeignKey("research_proposals.id")),
+    Column("proposal_version_id", Uuid(), ForeignKey("proposal_versions.id")),
+    Column("decision_id", Uuid()),
+    Column("origin", String(20), nullable=False, server_default=text("'PROPOSAL'")),
+    Column("import_reference", String(200), unique=True),
     Column("owner_user_id", Uuid(), ForeignKey("users.id"), nullable=False),
     Column("department_id", Uuid(), ForeignKey("departments.id"), nullable=False),
     Column("research_type", String(30), nullable=False),
@@ -120,6 +123,13 @@ research_works = Table(
     CheckConstraint(RESEARCH_TYPE_CHECK, name="research_type"),
     CheckConstraint("status IN ('active', 'completed', 'archived')", name="status"),
     CheckConstraint("team_revision >= 0", name="team_revision"),
+    CheckConstraint(
+        "(origin = 'PROPOSAL' AND proposal_id IS NOT NULL AND proposal_version_id IS NOT NULL"
+        " AND decision_id IS NOT NULL AND import_reference IS NULL)"
+        " OR (origin = 'IMPORT' AND proposal_id IS NULL AND proposal_version_id IS NULL"
+        " AND decision_id IS NULL AND import_reference IS NOT NULL)",
+        name="origin",
+    ),
 )
 
 # Ending a participation or an assignment records when, by whom and why, exactly once.
@@ -242,13 +252,16 @@ workflow_templates = Table(
     metadata,
     Column("id", Uuid(), primary_key=True),
     Column("research_type", String(30), nullable=False),
+    # STANDARD drives new research; HISTORICAL_IMPORT records imported history (RM-082).
+    Column("purpose", String(30), nullable=False, server_default=text("'STANDARD'")),
     Column("version", Integer(), nullable=False),
     Column("name", String(120), nullable=False),
     Column("status", String(20), nullable=False),
     Column("policy_version", String(80), nullable=False),
     Column("activated_at", _TIMESTAMP, nullable=False),
     Column("retired_at", _TIMESTAMP),
-    UniqueConstraint("research_type", "version"),
+    UniqueConstraint("research_type", "purpose", "version"),
+    CheckConstraint("purpose IN ('STANDARD', 'HISTORICAL_IMPORT')", name="purpose"),
     CheckConstraint(RESEARCH_TYPE_CHECK, name="research_type"),
     CheckConstraint("version >= 1", name="version"),
     CheckConstraint("status IN ('active', 'retired')", name="status"),
@@ -256,6 +269,7 @@ workflow_templates = Table(
     Index(
         "uq_workflow_templates_active",
         "research_type",
+        "purpose",
         unique=True,
         postgresql_where=text("status = 'active'"),
         sqlite_where=text("status = 'active'"),

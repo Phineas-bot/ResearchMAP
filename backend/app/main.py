@@ -14,6 +14,7 @@ from app.documents_submissions.submission_routes import router as submission_ver
 from app.governance_audit.routes import router as governance_audit_router
 from app.identity.admin_routes import router as identity_admin_router
 from app.identity.routes import router as identity_router
+from app.imports.routes import router as imports_router
 from app.integrations.public import (
     AIGateway,
     AIGatewaySettings,
@@ -62,6 +63,7 @@ def create_app(
     search_embedders: EmbedderProvider | None = None,
     graph_store: GraphStore | None = None,
     ai_gateway: AIGateway | None = None,
+    import_staging_store: SubmissionFileStore | None = None,
 ) -> FastAPI:
     runtime = settings or RuntimeSettings.from_environment()
     app = FastAPI(
@@ -97,6 +99,11 @@ def create_app(
     app.state.submission_store = submission_store or SubmissionFileStore(
         Path(runtime.document_storage_path)
     )
+    # Staged historical import files (RM-082): beside, never inside, the submission store,
+    # so storage reconciliation never sees an unreferenced staged file.
+    app.state.import_staging_store = import_staging_store or SubmissionFileStore(
+        app.state.submission_store.root.parent / "import-staging"
+    )
     app.state.processing_settings = processing_settings or ProcessingSettings.from_environment()
     app.state.search_embedders = search_embedders or EmbedderProvider(
         lambda: SentenceTransformerEmbedder(Path(runtime.overlap_model_dir))
@@ -122,6 +129,7 @@ def create_app(
     app.include_router(review_supervision_router, prefix="/api/v1", tags=["decisions"])
     app.include_router(submission_reviews_router, prefix="/api/v1", tags=["submission reviews"])
     app.include_router(research_works_router, prefix="/api/v1", tags=["research works"])
+    app.include_router(imports_router, prefix="/api/v1", tags=["historical import"])
     app.include_router(research_teams_router, prefix="/api/v1", tags=["research teams"])
     app.include_router(
         documents_submissions_router, prefix="/api/v1", tags=["outputs and submissions"]

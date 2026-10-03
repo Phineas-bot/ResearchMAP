@@ -74,11 +74,22 @@ function About({ work, workflow }: { work: ResearchWork; workflow: Workflow }) {
           <dd>{work.owner.display_name}</dd>
           <dt>Department</dt>
           <dd>{work.department.name}</dd>
-          <dt>Approved from</dt>
-          <dd>
-            <Rev n={work.proposal_version_number} /> of the proposal
-          </dd>
-          <dt>Started</dt>
+          {work.proposal_version_number === null ? (
+            <>
+              <dt>Origin</dt>
+              <dd>
+                Imported from a validated historical batch, without a proposal
+              </dd>
+            </>
+          ) : (
+            <>
+              <dt>Approved from</dt>
+              <dd>
+                <Rev n={work.proposal_version_number} /> of the proposal
+              </dd>
+            </>
+          )}
+          <dt>{work.origin === "IMPORT" ? "Imported" : "Started"}</dt>
           <dd>
             <ExactTime value={work.created_at} />
           </dd>
@@ -119,6 +130,7 @@ function Unavailable({ error }: { error: unknown }) {
 }
 
 function proposalLink(work: ResearchWork): string | null {
+  if (work.proposal_id === null) return null;
   if (work.audience === "owner") return `/proposals/${work.proposal_id}`;
   if (work.audience === "department_coordinator") {
     return `/review-queue/${work.proposal_id}`;

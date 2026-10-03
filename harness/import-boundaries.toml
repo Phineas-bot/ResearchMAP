@@ -15,4 +15,5 @@ modules = [
   "notifications",
   "governance_audit",
   "integrations",
+  "imports",
 ]

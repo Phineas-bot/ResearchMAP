@@ -6,12 +6,13 @@ controls are never a substitute.
 """
 
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import Depends, Request
-from sqlalchemy import Connection, Engine, Select, or_, select
+from sqlalchemy import Connection, Engine, Select, func, or_, select
 
 from app.identity.policy import Capability, ScopeGrant, ScopeLevel
 from app.identity.service import Principal, csrf_matches, resolve_principal
@@ -24,6 +25,10 @@ _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 __all__ = [
     "CSRF_HEADER",
+    "ActiveUser",
+    "active_users",
+    "active_users_by_email",
+    "search_active_users",
     "SESSION_COOKIE",
     "Capability",
     "Principal",
@@ -148,3 +153,65 @@ def role_holders(role_code: str, *, now: datetime) -> Select[UUID, UUID | None, 
             or_(user_roles.c.ends_at.is_(None), user_roles.c.ends_at > now),
         )
     )
+
+
+@dataclass(frozen=True, slots=True)
+class ActiveUser:
+    """An existing active account, for historical import reconciliation (RM-082)."""
+
+    id: UUID
+    email: str
+    display_name: str
+
+
+def _active(rows: Iterable[Any]) -> list[ActiveUser]:
+    return [ActiveUser(row.id, row.email, row.display_name) for row in rows]
+
+
+def active_users_by_email(connection: Connection, emails: Iterable[str]) -> dict[str, ActiveUser]:
+    """Active accounts by lower-cased email. Imports never create accounts."""
+    wanted = {email.strip().lower() for email in emails if email.strip()}
+    if not wanted:
+        return {}
+    rows = connection.execute(
+        select(users.c.id, users.c.email, users.c.display_name).where(
+            func.lower(users.c.email).in_(wanted), users.c.status == "active"
+        )
+    )
+    return {user.email.lower(): user for user in _active(rows)}
+
+
+def active_users(connection: Connection, user_ids: Iterable[UUID]) -> dict[UUID, ActiveUser]:
+    wanted = set(user_ids)
+    if not wanted:
+        return {}
+    rows = connection.execute(
+        select(users.c.id, users.c.email, users.c.display_name).where(
+            users.c.id.in_(wanted), users.c.status == "active"
+        )
+    )
+    return {user.id: user for user in _active(rows)}
+
+
+def search_active_users(connection: Connection, query: str, *, limit: int = 20) -> list[ActiveUser]:
+    """Active accounts whose name or email contains the query (at least 3 characters).
+
+    For a research administrator matching a historical person to an existing account.
+    """
+    term = query.strip().lower()
+    if len(term) < 3:
+        return []
+    pattern = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    rows = connection.execute(
+        select(users.c.id, users.c.email, users.c.display_name)
+        .where(
+            users.c.status == "active",
+            or_(
+                func.lower(users.c.display_name).like(pattern, escape="\\"),
+                func.lower(users.c.email).like(pattern, escape="\\"),
+            ),
+        )
+        .order_by(users.c.display_name, users.c.id)
+        .limit(limit)
+    )
+    return _active(rows)

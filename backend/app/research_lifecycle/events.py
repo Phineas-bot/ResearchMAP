@@ -50,17 +50,21 @@ RESEARCH_WORK_CREATED = "research_lifecycle.research_work_created"
 def research_work_created(
     *,
     research_work_id: UUID,
-    proposal_id: UUID,
-    version_id: UUID,
-    decision_id: UUID,
+    proposal_id: UUID | None,
+    version_id: UUID | None,
+    decision_id: UUID | None,
     department_id: UUID,
     research_type: str,
     owner_user_id: UUID,
     actor_user_id: UUID,
     created_at: datetime,
     correlation_id: UUID,
+    origin: str = "PROPOSAL",
 ) -> OutboxMessage:
-    """An approved proposal revision became this ResearchWork."""
+    """An approved proposal revision became this ResearchWork, or history was imported.
+
+    An imported work (`origin` IMPORT) has no proposal, revision or decision.
+    """
     return OutboxMessage(
         event_type=RESEARCH_WORK_CREATED,
         event_version=1,
@@ -70,9 +74,10 @@ def research_work_created(
         correlation_id=correlation_id,
         payload={
             "research_work_id": str(research_work_id),
-            "proposal_id": str(proposal_id),
-            "version_id": str(version_id),
-            "decision_id": str(decision_id),
+            "origin": origin,
+            "proposal_id": None if proposal_id is None else str(proposal_id),
+            "version_id": None if version_id is None else str(version_id),
+            "decision_id": None if decision_id is None else str(decision_id),
             "department_id": str(department_id),
             "research_type": research_type,
             "owner_user_id": str(owner_user_id),

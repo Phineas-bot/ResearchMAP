@@ -239,6 +239,8 @@ def _detail(connection: Connection, principal: Principal, proposal: Proposal) ->
     )
     names = display_names(connection, [proposal.owner_user_id])
     work = research_work_for(connection, proposal.id)
+    # Found through its proposal, so it is a PROPOSAL-origin work and names its revision.
+    assert work is None or work.proposal_version_id is not None
     return ProposalDetail(
         **_summary(connection, principal, proposal, submitted=submitted, names=names).model_dump(),
         research_work=None
@@ -247,7 +249,7 @@ def _detail(connection: Connection, principal: Principal, proposal: Proposal) ->
             id=work.id,
             title=work.title,
             status=work.status,
-            proposal_version_id=work.proposal_version_id,
+            proposal_version_id=cast(UUID, work.proposal_version_id),
             created_at=work.created_at,
         ),
         current_revision=_revision(current),

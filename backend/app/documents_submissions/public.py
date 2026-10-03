@@ -14,8 +14,22 @@ from uuid import UUID
 
 from sqlalchemy import Connection, func, select
 
+from app.documents_submissions.historical import (
+    HISTORICAL_REQUIREMENT,
+    ImportedDocument,
+    ImportedFileError,
+    import_historical_version,
+    place_imported_file,
+)
 from app.documents_submissions.outputs import OutputRuleError, ResearchOutput, get_output
-from app.documents_submissions.storage import SubmissionFileStore, file_sha256, read_chunks
+from app.documents_submissions.settings import SubmissionSettings
+from app.documents_submissions.storage import (
+    SubmissionFileStore,
+    TooLarge,
+    file_sha256,
+    new_storage_id,
+    read_chunks,
+)
 from app.documents_submissions.tables import (
     document_processing_runs,
     extracted_references,
@@ -28,6 +42,8 @@ from app.documents_submissions.tables import (
     submissions,
     validated_submission_metadata,
 )
+from app.documents_submissions.upload_stream import ReceivedUpload, UploadMalformed, receive_upload
+from app.documents_submissions.validation import AcceptedFile, FileRejected, validate_upload
 from app.documents_submissions.versions import (
     Binding,
     SubmissionRuleError,
@@ -668,6 +684,23 @@ def verified_clean_file(store: SubmissionFileStore, storage_id: str, sha256: str
 
 
 __all__ = [
+    "HISTORICAL_REQUIREMENT",
+    "AcceptedFile",
+    "FileRejected",
+    "ImportedDocument",
+    "ImportedFileError",
+    "ReceivedUpload",
+    "SubmissionSettings",
+    "TooLarge",
+    "UploadMalformed",
+    "existing_version_checksums",
+    "file_sha256",
+    "import_historical_version",
+    "new_storage_id",
+    "place_imported_file",
+    "processing_states",
+    "receive_upload",
+    "validate_upload",
     "ProcessedVersion",
     "processed_versions",
     "version_numbers",
@@ -704,3 +737,38 @@ __all__ = [
     "visible_compliance_source",
     "visible_review_source",
 ]
+
+
+def existing_version_checksums(connection: Connection, sha256s: Sequence[str]) -> set[str]:
+    """Which of these file checksums an existing version already has (RM-082 duplicates).
+
+    Checksums only: callers learn that the content exists, never where or whose it is.
+    """
+    if not sha256s:
+        return set()
+    return set(
+        connection.execute(
+            select(submission_versions.c.sha256)
+            .where(submission_versions.c.sha256.in_(set(sha256s)))
+            .distinct()
+        ).scalars()
+    )
+
+
+def processing_states(connection: Connection, version_ids: Sequence[UUID]) -> dict[UUID, str]:
+    """The newest text-processing run's status for each version, for import status."""
+    if not version_ids:
+        return {}
+    rows = connection.execute(
+        select(document_processing_runs.c.submission_version_id, document_processing_runs.c.status)
+        .where(document_processing_runs.c.submission_version_id.in_(set(version_ids)))
+        .order_by(
+            document_processing_runs.c.submission_version_id,
+            document_processing_runs.c.queued_at.desc(),
+            document_processing_runs.c.id.desc(),
+        )
+    )
+    states: dict[UUID, str] = {}
+    for version_id, status in rows:
+        states.setdefault(version_id, status)
+    return states

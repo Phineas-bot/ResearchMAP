@@ -20,6 +20,7 @@ from app.documents_submissions.processing_jobs import (
 from app.documents_submissions.processing_settings import ProcessingSettings
 from app.documents_submissions.settings import SubmissionSettings
 from app.documents_submissions.storage import SubmissionFileStore
+from app.imports.jobs import import_job_handlers
 from app.integrations.public import (
     AIGateway,
     AIGatewaySettings,
@@ -114,6 +115,10 @@ def process_available_work(
         graph_job_handlers(graph),
         # Optional and advisory: disabled unless configured (RM-080, RM-081).
         assistance_job_handlers(ai_gateway or AIGateway.disabled()),
+        # Staged historical import files are scanned with the same scanner (RM-082).
+        import_job_handlers(
+            SubmissionFileStore(submission_store.root.parent / "import-staging"), scanner
+        ),
     )
     for _ in range(MAX_JOBS_PER_CYCLE):
         if not running:

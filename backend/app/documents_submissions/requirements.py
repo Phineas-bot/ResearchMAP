@@ -200,16 +200,21 @@ def _deliverables(
         )
     }
     bound: dict[UUID, tuple[UUID, datetime]] = {}
-    for submission_id, version_id, bound_at in connection.execute(
+    # Bound at workflow revision 0: only a historical import binds before any step (RM-082).
+    imported: set[UUID] = set()
+    for submission_id, version_id, bound_at, revision in connection.execute(
         select(
             submission_bindings.c.submission_id,
             submission_bindings.c.submission_version_id,
             submission_bindings.c.bound_at,
+            submission_bindings.c.workflow_revision,
         )
         .where(submission_bindings.c.submission_id.in_(ids))
         .order_by(submission_bindings.c.workflow_revision)
     ):
         bound[submission_id] = (version_id, bound_at)
+        if revision == 0:
+            imported.add(submission_id)
     round_start = progress.steps[-1].occurred_at
     items: list[SubmissionStatus] = []
     next_found = False
@@ -218,6 +223,9 @@ def _deliverables(
         if row is None:
             continue
         state, submitted_at, source = state_of(requirement, progress)
+        if row["id"] in imported:
+            # An imported document is the record's history; nothing reopens it for upload.
+            state, source = "SUBMITTED", None
         is_open = state in OPEN_STATES
         clean_at = latest_clean.get(row["id"])
         if is_open and clean_at is not None and clean_at >= round_start:

@@ -200,15 +200,20 @@ def load_template(connection: Connection, template_id: UUID) -> Template:
     )
 
 
-def active_template(connection: Connection, research_type: str) -> Template:
+def active_template(
+    connection: Connection, research_type: str, *, purpose: str = "STANDARD"
+) -> Template:
     template_id = connection.execute(
         select(workflow_templates.c.id).where(
             workflow_templates.c.research_type == research_type,
+            workflow_templates.c.purpose == purpose,
             workflow_templates.c.status == "active",
         )
     ).scalar_one_or_none()
     if template_id is None:
-        raise WorkflowUnavailable(f"No active workflow template for {research_type}.")
+        raise WorkflowUnavailable(
+            f"No active {purpose.lower()} workflow template for {research_type}."
+        )
     return load_template(connection, template_id)
 
 
@@ -220,14 +225,21 @@ def start_workflow(
     actor_user_id: UUID,
     actor_role: str | None,
     now: datetime,
+    purpose: str = "STANDARD",
+    start_stage_code: str | None = None,
 ) -> tuple[Template, Instance]:
     """Attach the research type's active template version at its first stage.
 
     Called in the transaction that creates the ResearchWork; the unique constraint on
     ``research_work_id`` keeps it to exactly one workflow.
     """
-    template = active_template(connection, research_type)
-    first = template.stages[0]
+    template = active_template(connection, research_type, purpose=purpose)
+    # An import starts at the stage its record reached; new research at the first stage.
+    first = (
+        template.stages[0]
+        if start_stage_code is None
+        else next(stage for stage in template.stages if stage.code == start_stage_code)
+    )
     instance = Instance(
         id=uuid4(),
         research_work_id=research_work_id,
