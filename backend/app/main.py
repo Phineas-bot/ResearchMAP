@@ -27,6 +27,7 @@ from app.publication.public_routes import router as public_research_router
 from app.publication.routes import router as publication_router
 from app.quality_integrity.routes import router as quality_integrity_router
 from app.quality_integrity.similarity_routes import router as similarity_router
+from app.research_knowledge.assistance_routes import router as ai_assistance_router
 from app.research_knowledge.coverage_routes import router as research_coverage_router
 from app.research_knowledge.discovery_routes import router as research_discovery_router
 from app.research_knowledge.graph_adapter import GraphStore
@@ -111,6 +112,7 @@ def create_app(
     app.include_router(research_lifecycle_router, prefix="/api/v1", tags=["proposals"])
     app.include_router(research_knowledge_router, prefix="/api/v1", tags=["related work"])
     app.include_router(research_search_router, prefix="/api/v1", tags=["research search"])
+    app.include_router(ai_assistance_router, prefix="/api/v1", tags=["AI assistance"])
     app.include_router(research_discovery_router, prefix="/api/v1", tags=["research discovery"])
     app.include_router(research_coverage_router, prefix="/api/v1", tags=["research coverage"])
     app.include_router(review_supervision_router, prefix="/api/v1", tags=["decisions"])

@@ -43,11 +43,14 @@ export function MetadataDecisionForm({
   me,
   workId,
   candidate,
+  suggestion = null,
   onDone,
 }: {
   me: Me;
   workId: string;
   candidate: MetadataCandidate;
+  /** A cited AI suggestion for this field (RM-081). The person still decides. */
+  suggestion?: { reportId: string; value: string } | null;
   onDone: () => void;
 }) {
   const valueId = useId();
@@ -192,6 +195,30 @@ export function MetadataDecisionForm({
           changed();
         }}
       />
+      {suggestion ? (
+        <p className="metadata-decision__suggestion">
+          <Button
+            variant="advisory"
+            size="sm"
+            onClick={() => {
+              setDecision("CORRECT");
+              setValue(suggestion.value);
+              if (!rationale.trim()) {
+                setRationale(
+                  `Corrected using AI assistance report ${suggestion.reportId}.`,
+                );
+              }
+              changed();
+            }}
+          >
+            Use AI suggestion
+          </Button>
+          <span className="muted">
+            Copies the cited AI suggestion into the correction. Check it before
+            saving; nothing is recorded until you do.
+          </span>
+        </p>
+      ) : null}
       {decision === "CORRECT" ? (
         <Field
           id={valueId}

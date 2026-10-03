@@ -20,7 +20,13 @@ from app.documents_submissions.processing_jobs import (
 from app.documents_submissions.processing_settings import ProcessingSettings
 from app.documents_submissions.settings import SubmissionSettings
 from app.documents_submissions.storage import SubmissionFileStore
-from app.integrations.public import DocumentParser, MalwareScanner
+from app.integrations.public import (
+    AIGateway,
+    AIGatewaySettings,
+    DocumentParser,
+    MalwareScanner,
+    build_ai_gateway,
+)
 from app.integrations.sandboxed_documents import SandboxedDocumentParser
 from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
 from app.publication.embargo import release_due_embargoes
@@ -29,6 +35,7 @@ from app.quality_integrity.similarity_jobs import (
     similarity_job_handlers,
     similarity_outbox_handlers,
 )
+from app.research_knowledge.assistance_jobs import assistance_job_handlers
 from app.research_knowledge.graph_adapter import GraphProjector, Neo4jGraphAdapter
 from app.research_knowledge.graph_jobs import graph_job_handlers, graph_outbox_handlers
 from app.research_knowledge.jobs import knowledge_job_handlers, knowledge_outbox_handlers
@@ -88,6 +95,7 @@ def process_available_work(
     parser: DocumentParser,
     processing_settings: ProcessingSettings,
     graph: GraphProjector,
+    ai_gateway: AIGateway | None = None,
 ) -> int:
     """Relay committed outbox events, then run eligible jobs from PostgreSQL."""
     # Audited embargo releases that are due (RM-071); their events relay next cycle.
@@ -102,6 +110,8 @@ def process_available_work(
         compliance_job_handlers(),
         similarity_job_handlers(embedders),
         graph_job_handlers(graph),
+        # Optional and advisory: disabled unless configured (RM-080, RM-081).
+        assistance_job_handlers(ai_gateway or AIGateway.disabled()),
     )
     for _ in range(MAX_JOBS_PER_CYCLE):
         if not running:
@@ -148,6 +158,8 @@ def main() -> None:
         timeout_seconds=settings.dependency_timeout_seconds,
     )
 
+    ai_gateway = build_ai_gateway(AIGatewaySettings.from_environment())
+
     logger.info("ResearchMAP worker started", extra={"worker_id": worker_id})
     next_heartbeat = 0.0
     while running:
@@ -176,6 +188,7 @@ def main() -> None:
                 parser=parser,
                 processing_settings=processing_settings,
                 graph=graph,
+                ai_gateway=ai_gateway,
             )
         except Exception as error:
             logger.warning(

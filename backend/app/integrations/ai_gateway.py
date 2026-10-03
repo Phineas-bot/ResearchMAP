@@ -94,6 +94,8 @@ class ProviderHealth:
     last_success_at: datetime | None
     last_failure_at: datetime | None
     last_failure_reason: UnavailableReason | None
+    # The configured revision, so callers can tell when earlier output is out of date.
+    model_revision: str | None = None
 
 
 class _Circuit:
@@ -194,12 +196,17 @@ class AIGateway:
     def policy_version(self) -> str:
         return self._policy.version
 
+    @property
+    def configuration(self) -> GatewayConfiguration:
+        return self._configuration
+
     def health(self) -> ProviderHealth:
         provider = self._provider
         return ProviderHealth(
             provider=None if provider is None else provider.name,
             locality=None if provider is None else provider.locality,
             model=None if provider is None else provider.model,
+            model_revision=None if provider is None else provider.model_revision,
             state="disabled" if provider is None else self._circuit.state(),
             consecutive_failures=self._circuit.failures,
             last_success_at=self._circuit.last_success_at,

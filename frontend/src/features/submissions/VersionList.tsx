@@ -5,7 +5,25 @@ import { type SubmissionVersion, versionFileUrl } from "./api";
 import { ProcessingState } from "./ProcessingState";
 import type { Me } from "../identity/api";
 import { CompliancePanel } from "../compliance/CompliancePanel";
+import { AssistancePanel } from "../ai_assistance/AssistancePanel";
 import { fileSize, versionState } from "./versionState";
+
+/** The nearest older clean version, which a summary of changes compares with. */
+function earlierClean(
+  versions: readonly SubmissionVersion[],
+  version: SubmissionVersion,
+): { id: string; versionNumber: number } | null {
+  const earlier = versions
+    .filter(
+      (item) =>
+        item.scan_status === "CLEAN" &&
+        item.version_number < version.version_number,
+    )
+    .sort((left, right) => right.version_number - left.version_number)[0];
+  return earlier
+    ? { id: earlier.id, versionNumber: earlier.version_number }
+    : null;
+}
 
 /** Design rule 3: identifiers in monospace. The full value stays on hover. */
 function Checksum({ value }: { value: string }) {
@@ -101,6 +119,14 @@ export function VersionList({
                   versionNumber={version.version_number}
                   submitted={version.submitted}
                   participant={participant}
+                />
+              ) : null}
+              {version.scan_status === "CLEAN" ? (
+                <AssistancePanel
+                  me={me}
+                  versionId={version.id}
+                  versionNumber={version.version_number}
+                  earlier={earlierClean(versions, version)}
                 />
               ) : null}
             </div>

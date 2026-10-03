@@ -1,0 +1,51 @@
+/* Advisory AI assistance under a version and beside related work (RM-081). Layout only. */
+.version-assistance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.version-assistance__actions,
+.assistance-report__status,
+.assistance-claim__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.assistance-report__status {
+  margin: 0;
+}
+
+.assistance-claims,
+.assistance-evidence,
+.assistance-limitations {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Two classes, so the Deliverables `.checklist li` rule doesn't centre these rows. */
+.assistance-claims > .assistance-claim,
+.assistance-evidence > .assistance-evidence__item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.assistance-claim__text,
+.assistance-evidence__excerpt {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.assistance-limitations {
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+}

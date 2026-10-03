@@ -20,6 +20,14 @@ import {
   role,
   signedOut,
 } from "./test/api";
+import {
+  assistanceOn,
+  assistanceReport,
+  claim,
+  cleanVersion,
+  textReady,
+  workWithVersions,
+} from "./test/assistance";
 import { check, latest, noChecks, report } from "./test/evidence";
 import {
   coResearcher,
@@ -1404,6 +1412,48 @@ describe("accessibility of the restyled screens", () => {
 
     renderAt("/public/research/RM-UNKNOWN");
     await screen.findByText("This research isn't publicly available");
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("AI assistance on a version: cited, unsupported, failed and out of date", async () => {
+    mockApi({
+      "GET /api/v1/me": () => json(200, me()),
+      ...workWithVersions([cleanVersion()]),
+      "GET /api/v1/submission-versions/v1/processing": () =>
+        json(200, textReady("v1")),
+      "GET /api/v1/ai-assistance/status": assistanceOn,
+      "GET /api/v1/submission-versions/v1/ai-assistance": () =>
+        json(200, {
+          state: "available",
+          items: [
+            assistanceReport(),
+            assistanceReport({
+              id: "ai-2",
+              task: "METADATA",
+              claims: [
+                claim({
+                  kind: "METADATA",
+                  field: "ABSTRACT",
+                  support: "UNSUPPORTED",
+                  unsupported_reason: "VALUE_NOT_IN_CITED_PASSAGE",
+                  evidence: [],
+                }),
+              ],
+              stale: true,
+              stale_reasons: ["MODEL_CHANGED"],
+            }),
+            assistanceReport({
+              id: "ai-3",
+              status: "UNAVAILABLE",
+              unavailable_reason: "timeout",
+              claims: [],
+            }),
+          ],
+        }),
+    });
+
+    renderAt("/research-works/w1");
+    await screen.findByRole("group", { name: "AI assistance for version 1" });
     expect(await seriousViolations()).toEqual([]);
   });
 });

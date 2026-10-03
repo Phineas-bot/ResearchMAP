@@ -30,6 +30,7 @@ from app.integrations.ai_contract import (
 from app.integrations.ai_gateway import AIGateway, GatewayConfiguration, ProviderHealth
 from app.integrations.ai_local import LocalModelProvider
 from app.integrations.ai_policy import V1_EGRESS_POLICY, EgressApproval, EgressPolicy
+from app.integrations.ai_prompts import prompt_template_digest
 from app.integrations.ai_settings import AIGatewaySettings, build_ai_gateway
 from app.integrations.documents import (
     DocumentParser,
@@ -87,6 +88,7 @@ __all__ = [
     "SummarizeVersionChangesOutput",
     "UnavailableReason",
     "build_ai_gateway",
+    "prompt_template_digest",
     "EICAR",
     "ClamdScanner",
     "DocumentParser",

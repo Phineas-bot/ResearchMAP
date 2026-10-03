@@ -416,3 +416,60 @@ graph_projection_states = Table(
     CheckConstraint("status <> 'FAILED' OR failure_code IS NOT NULL", name="failed_reason"),
     Index("ix_graph_projection_states_status", "status", "requested_at"),
 )
+
+
+# Advisory AI assistance (RM-081). A report is created QUEUED and completed once by the
+# worker; its claims and gateway provenance are then fixed. Nothing here is authoritative:
+# metadata reaches validated state only through a person's RM-033 decision.
+ASSISTANCE_TASKS = ("SUMMARY", "METADATA", "RESEARCH_AREAS", "VERSION_CHANGES", "RELATED_WORK")
+ASSISTANCE_STATUSES = ("QUEUED", "COMPLETE", "UNAVAILABLE", "NO_CHANGES")
+ai_assistance_reports = Table(
+    "ai_assistance_reports",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("task", String(30), nullable=False),
+    Column("status", String(20), nullable=False),
+    Column("unavailable_reason", String(40)),
+    Column("research_work_id", Uuid(), ForeignKey("research_works.id"), nullable=False),
+    Column("submission_version_id", Uuid(), ForeignKey("submission_versions.id"), nullable=False),
+    Column("submission_id", Uuid(), ForeignKey("submissions.id"), nullable=False),
+    Column("processing_run_id", Uuid(), ForeignKey("document_processing_runs.id")),
+    Column("compared_version_id", Uuid(), ForeignKey("submission_versions.id")),
+    Column("compared_processing_run_id", Uuid(), ForeignKey("document_processing_runs.id")),
+    Column("related_work_id", Uuid(), ForeignKey("research_works.id")),
+    Column("related_version_id", Uuid(), ForeignKey("submission_versions.id")),
+    # Search-document digests for a related-work pair, checked again before the call.
+    Column("source_digests", _JSON),
+    # VERSION: everyone who may read the exact source version. REQUESTER: only them.
+    Column("visibility", String(20), nullable=False),
+    Column("requested_by", Uuid(), ForeignKey("users.id"), nullable=False),
+    Column("idempotency_key", String(100), nullable=False),
+    Column("requested_at", _TIMESTAMP, nullable=False),
+    Column("completed_at", _TIMESTAMP),
+    Column("taxonomy_digest", String(64)),
+    Column("passages_used", Integer()),
+    Column("passages_total", Integer()),
+    Column("claims", _JSON, nullable=False),
+    Column("provenance", _JSON),
+    Column("limitations", _JSON, nullable=False),
+    UniqueConstraint("requested_by", "idempotency_key"),
+    CheckConstraint(f"task IN {ASSISTANCE_TASKS!r}", name="task"),
+    CheckConstraint(f"status IN {ASSISTANCE_STATUSES!r}", name="status"),
+    CheckConstraint("visibility IN ('VERSION', 'REQUESTER')", name="visibility"),
+    CheckConstraint(
+        "(status = 'QUEUED') = (completed_at IS NULL)"
+        " AND (status = 'UNAVAILABLE') = (unavailable_reason IS NOT NULL)",
+        name="completion",
+    ),
+    CheckConstraint(
+        "(task = 'RELATED_WORK') = (related_work_id IS NOT NULL AND visibility = 'REQUESTER')",
+        name="related_work_private",
+    ),
+    CheckConstraint(
+        "(task = 'VERSION_CHANGES') = (compared_version_id IS NOT NULL)", name="compared_version"
+    ),
+    Index("ix_ai_assistance_reports_version", "submission_version_id", "requested_at"),
+    Index("ix_ai_assistance_reports_work", "research_work_id", "requested_by", "requested_at"),
+    # The newest provider outcome, for the shared assistance state.
+    Index("ix_ai_assistance_reports_completed", "completed_at"),
+)
