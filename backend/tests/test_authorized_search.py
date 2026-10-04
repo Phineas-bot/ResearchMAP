@@ -39,6 +39,16 @@ class StubDocumentParser:
         )
 
 
+def test_system_administrator_has_no_research_search_authority(app_factory, people) -> None:
+    assert people
+    administrator = Actor(app_factory(), "admin")
+
+    response = administrator.client.get(f"{API}/research-search?q=research")
+
+    assert response.status_code == 403
+    assert body(response)["error"]["code"] == "forbidden"
+
+
 def submitted_version(
     app_factory,
     database: Engine,

@@ -8,6 +8,10 @@ on:
       - "compose.yaml"
       - "infrastructure/**"
       - "tests/smoke/**"
+      - "tests/security/**"
+      - "tests/accessibility/**"
+      - "tests/performance/**"
+      - "tests/resilience/**"
       - ".github/workflows/integration.yml"
   push:
     branches: [main]
@@ -17,6 +21,10 @@ on:
       - "compose.yaml"
       - "infrastructure/**"
       - "tests/smoke/**"
+      - "tests/security/**"
+      - "tests/accessibility/**"
+      - "tests/performance/**"
+      - "tests/resilience/**"
       - ".github/workflows/integration.yml"
 
 permissions:
@@ -26,13 +34,25 @@ jobs:
   compose:
     runs-on: ubuntu-latest
     # The stack includes ClamAV (RM-031), which loads its signatures before it is ready.
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
       - name: Validate Compose configuration
         run: docker compose config --quiet
       - name: Run walking-skeleton smoke test
         run: bash tests/smoke/walking_skeleton.sh
+      - name: Run bounded-load and outage release probes
+        run: |
+          docker compose up -d --build --wait
+          docker compose exec -T api alembic upgrade head
+          docker compose exec -T api python -m app.identity.cli seed-demo
+          python -m tests.performance.bounded_load \
+            --output "${RUNNER_TEMP}/rm092-performance.json"
+          python -m tests.resilience.compose_outages \
+            --output "${RUNNER_TEMP}/rm092-resilience.json"
       - name: Show service status
         if: failure()
         run: docker compose ps --all

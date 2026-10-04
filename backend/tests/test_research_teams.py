@@ -173,7 +173,9 @@ def test_an_assigned_supervisor_sees_the_work_and_performs_its_stage(
 
     change = assigned(coordinator, work_id, "supervisor", cast.sam, 0)
     to_supervisor_review(app_factory, database, submission_store, work_id)
-    workflow = body(supervisor.workflow(work_id))
+    visible_workflow = supervisor.workflow(work_id)
+    assert visible_workflow.status_code == 200, visible_workflow.text
+    workflow = body(visible_workflow)
 
     assert change["team_revision"] == 1
     assert change["assignment"]["person"] == {"id": str(cast.sam), "display_name": "Sam Supervisor"}

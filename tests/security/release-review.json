@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "review_id": "rm092-v1-release-review",
+  "restricted_data_surfaces": {
+    "api": [
+      "backend/tests/test_identity_api.py::test_profile_reads_are_limited_to_scope_without_leaking_records",
+      "backend/tests/test_research_workflows.py::test_hidden_work_returns_not_found_to_every_other_viewer"
+    ],
+    "ui": [
+      "tests/accessibility/test_accessibility_release.py::AccessibilityReleaseContractTests::test_key_journeys_have_semantic_keyboard_focus_and_responsive_evidence"
+    ],
+    "files": [
+      "backend/tests/test_submission_versions.py::test_only_participants_acting_as_researchers_upload_and_hidden_work_stays_hidden",
+      "backend/tests/test_public_portal.py::test_a_tampered_public_file_is_never_served"
+    ],
+    "logs": [
+      "backend/tests/test_ai_gateway.py::test_unexpected_provider_errors_are_isolated_and_redacted",
+      "backend/tests/test_github_integration.py::test_provider_failures_are_classified_without_exposing_response_text"
+    ],
+    "search": [
+      "backend/tests/test_authorized_search.py::test_hidden_stronger_match_cannot_influence_any_search_observable"
+    ],
+    "counts": [
+      "backend/tests/test_research_coverage.py::test_sparse_and_complementary_buckets_expose_no_counts_or_records",
+      "backend/tests/test_research_teams.py::test_counts_reconcile_with_lists_and_respect_boundaries"
+    ],
+    "notifications": [
+      "backend/tests/test_notifications_audit.py::test_notification_delivery_is_scoped_deduplicated_and_reauthorized",
+      "backend/tests/test_notifications_audit.py::test_collaboration_updates_reach_only_the_request_parties"
+    ],
+    "graph": [
+      "backend/tests/test_safe_lineage.py::test_hidden_graph_facts_leave_no_nodes_edges_counts_or_navigation",
+      "backend/tests/test_graph_projection.py::test_authoritative_snapshot_contains_only_current_verified_facts"
+    ],
+    "public_projection": [
+      "backend/tests/test_public_portal.py::test_unapproved_and_unselected_research_stays_private",
+      "backend/tests/test_public_portal.py::test_public_read_path_uses_only_the_publication_projection"
+    ]
+  },
+  "security_review": {
+    "authorization": [
+      "tests/security/authorization-matrix.json",
+      "backend/tests/test_identity_api.py",
+      "backend/tests/test_authorized_search.py"
+    ],
+    "uploads_inputs": [
+      "backend/tests/test_submission_versions.py",
+      "backend/tests/test_document_parser.py",
+      "backend/tests/test_problem_responses.py"
+    ],
+    "provider_egress": [
+      "backend/tests/test_ai_gateway.py",
+      "backend/tests/test_github_integration.py"
+    ],
+    "containers": ["compose.yaml", "backend/Dockerfile", "frontend/Dockerfile"],
+    "dependencies": [
+      "backend/uv.lock",
+      "frontend/pnpm-lock.yaml",
+      ".github/workflows/security.yml"
+    ]
+  }
+}

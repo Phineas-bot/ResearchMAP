@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "review_id": "rm092-v1-release-review",
+  "findings": [
+    {
+      "id": "RM092-F001",
+      "severity": "medium",
+      "status": "resolved",
+      "boundary": "GET /api/v1/research-search",
+      "summary": "The search route authenticated callers but did not require an academic workspace capability, allowing a system administrator to invoke the endpoint even though row filtering returned no academic records.",
+      "reproduction": "Authenticate as system_administrator and request /api/v1/research-search?q=research; the route returned 200 before the fix.",
+      "resolution": "Require one of the six academic workspace capabilities at the route boundary before executing search.",
+      "retest": "backend/tests/test_authorized_search.py::test_system_administrator_has_no_research_search_authority asserts HTTP 403 and the forbidden problem code.",
+      "residual_risk": "Authorized academic roles remain subject to the existing row-visibility predicate; this change does not alter those visibility rules."
+    }
+  ],
+  "limitations": [
+    {
+      "id": "RM092-LIM-001",
+      "statement": "This gate covers the V1 local Compose reference deployment and is not a professional penetration test."
+    },
+    {
+      "id": "RM092-LIM-002",
+      "statement": "TLS, host allowlisting, response security headers, off-site backups, and production topology remain responsibilities of a separately reviewed production deployment."
+    },
+    {
+      "id": "RM092-LIM-003",
+      "statement": "The load figures are deterministic release-regression evidence, not production capacity or availability SLOs."
+    }
+  ]
+}

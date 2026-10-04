@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "profile": "rm092-seeded-local-compose",
+  "purpose": "Release regression gate; not a production SLO or capacity claim.",
+  "warmup_requests_per_target": 1,
+  "concurrency": 10,
+  "measured_requests": 200,
+  "p95_ms_max": 1000,
+  "request_ms_exclusive_max": 3000,
+  "unexpected_statuses_max": 0,
+  "server_errors_max": 0,
+  "targets": [
+    {
+      "name": "readiness",
+      "path": "/api/v1/system/readiness",
+      "authenticated": false,
+      "expected_status": 200
+    },
+    {
+      "name": "workspace",
+      "path": "/api/v1/proposals?page=1&page_size=20",
+      "authenticated": true,
+      "expected_status": 200
+    },
+    {
+      "name": "search",
+      "path": "/api/v1/research-search?q=research",
+      "authenticated": true,
+      "expected_status": 200
+    },
+    {
+      "name": "public",
+      "path": "/api/v1/public/research?page=1&page_size=20",
+      "authenticated": false,
+      "expected_status": 200
+    }
+  ]
+}

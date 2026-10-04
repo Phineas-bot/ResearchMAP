@@ -2,10 +2,10 @@ name: Backend quality
 
 on:
   pull_request:
-    paths: ["backend/**", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "tests/security/**", ".github/workflows/backend.yml"]
   push:
     branches: [main]
-    paths: ["backend/**", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "tests/security/**", ".github/workflows/backend.yml"]
 
 permissions:
   contents: read

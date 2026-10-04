@@ -10,14 +10,31 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 from sqlalchemy import Connection, Engine
 
-from app.identity.public import Principal, database_engine, require_principal
+from app.identity.public import (
+    Capability,
+    Principal,
+    database_engine,
+    require_any_capability,
+)
 from app.intelligence.embeddings import Embedder, EmbedderProvider, ModelUnavailableError
 from app.research_knowledge.search import SearchRuleError, search
 from app.system.problems import ApplicationProblem
 
 router = APIRouter()
 EngineDependency = Annotated[Engine, Depends(database_engine)]
-Viewer = Annotated[Principal, Depends(require_principal)]
+SearchViewer = Annotated[
+    Principal,
+    Depends(
+        require_any_capability(
+            Capability.WORKSPACE_RESEARCH,
+            Capability.WORKSPACE_SUPERVISION,
+            Capability.WORKSPACE_REVIEW,
+            Capability.WORKSPACE_DEPARTMENT,
+            Capability.WORKSPACE_FACULTY,
+            Capability.WORKSPACE_RESEARCH_ADMINISTRATION,
+        )
+    ),
+]
 RESEARCH_TYPES = frozenset({"BSC_PROJECT", "MASTERS_THESIS", "FACULTY_RESEARCH"})
 RESEARCH_TYPE_LABELS = {
     "BSC_PROJECT": "BSc project",
@@ -93,7 +110,7 @@ class SearchPageView(BaseModel):
 
 @router.get("/research-search", response_model=SearchPageView)
 def research_search_route(
-    principal: Viewer,
+    principal: SearchViewer,
     engine: EngineDependency,
     embedders: SearchEmbedders,
     q: Annotated[str, Query(min_length=2, max_length=200)],
