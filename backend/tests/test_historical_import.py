@@ -464,6 +464,16 @@ def test_approval_needs_scope_and_separation_and_any_change_voids_it(
 # Commit: provenance, atomicity, retries
 
 
+def test_commit_checks_research_administrator_before_batch_lookup(
+    app_factory: AppFactory, people: dict[str, UUID]
+) -> None:
+    assert people
+    for outsider in ("researcher", "admin"):
+        response = post(Actor(app_factory(), outsider), f"/import-batches/{uuid4()}/commit")
+        assert response.status_code == 403, response.text
+        assert body(response)["error"]["code"] == "import_not_permitted"
+
+
 def test_commit_creates_provenanced_records_atomically_and_safely_retries(
     app_factory: AppFactory,
     database: Engine,

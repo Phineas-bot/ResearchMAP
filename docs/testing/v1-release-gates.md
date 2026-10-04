@@ -18,6 +18,16 @@ The suite validates the full authorization matrix and evidence links, every requ
 restricted-data surface, six accessibility journeys, approved load thresholds,
 outage contracts, cleanup finalizers and provider failure-test references.
 
+## Automated release path
+
+Repository governance runs the four deterministic contract modules on every pull
+request and push to `main`. A security-matrix change also triggers the complete
+backend suite that owns its production API evidence. The service-integration workflow
+watches all four release-gate directories and, after the walking-skeleton smoke test,
+starts a fresh seeded Compose stack and runs both the bounded-load and controlled
+outage probes. Its unconditional cleanup step removes the disposable stack and
+volumes even when a probe fails.
+
 ## Accessibility gate
 
 The journey manifest covers sign-in, the role-aware workspace, submission,

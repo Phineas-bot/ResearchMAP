@@ -23,8 +23,10 @@ separate production review.
 [`tests/security/authorization-matrix.json`](../../tests/security/authorization-matrix.json)
 defines 18 protected or public actions for the anonymous public plus all seven
 canonical institutional roles. Its 144 role/action cells are checked against the
-canonical capabilities or an explicit action policy, and each action links to an
-executable backend enforcement test.
+canonical capabilities and an explicit concealment policy. Every cell records a
+concrete successful status, `401`, `403`, or `404` as its expected HTTP outcome and links directly to an
+executable production backend test; matrix metadata cannot use its own contract test
+as enforcement evidence.
 
 Negative evidence covers every required leakage surface: API responses, UI,
 submission files, logs, search scores/facets, aggregate counts, notifications,
