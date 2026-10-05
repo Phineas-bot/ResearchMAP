@@ -16,7 +16,7 @@ import {
 } from "../../ui/forms";
 import { Icon } from "../../ui/Icon";
 import { SegmentedControl } from "../../ui/SegmentedControl";
-import { ProblemNotice } from "../../ui/States";
+import { ProblemNotice, Skeleton } from "../../ui/States";
 import { getSignInOptions, type Me, signIn } from "./api";
 import { AuthLayout } from "./AuthLayout";
 import { EmailCodeSignIn } from "./EmailCodeSignIn";
@@ -108,6 +108,16 @@ export function SignInPage() {
               : "Use the account your ResearchMAP administrator created for you."}
           </p>
         </div>
+        {options.isError ? (
+          // A failed check must not look like "university sign-in is off": people
+          // with university-email accounts have no password to fall back on.
+          <ProblemNotice
+            error={options.error}
+            fallback="Try again in a moment. Password accounts can still sign in below."
+            title="University-email sign-in isn't available right now"
+            onRetry={() => void options.refetch()}
+          />
+        ) : null}
         {emailEnabled ? (
           <SegmentedControl<Method>
             label="Sign-in method"
@@ -119,7 +129,9 @@ export function SignInPage() {
             onValueChange={setChosen}
           />
         ) : null}
-        {method === "email" ? (
+        {options.isPending ? (
+          <Skeleton label="Loading sign-in options…" rows={2} />
+        ) : method === "email" ? (
           <EmailCodeSignIn
             domains={options.data?.email_code_domains ?? []}
             onSignedIn={signedIn}

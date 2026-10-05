@@ -577,3 +577,31 @@ describe("account administration (RM-094)", () => {
     });
   });
 });
+
+describe("sign-in options failure (RM-094 review)", () => {
+  it("says university sign-in is unavailable and retries instead of hiding it", async () => {
+    mockApi({
+      "GET /api/v1/me": signedOut,
+      "GET /api/v1/auth/sign-in-options": [
+        () => problem(503, "service_unavailable", "Service unavailable."),
+        universityOptions,
+      ],
+    });
+    renderAt("/sign-in");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "University-email sign-in isn't available right now",
+    );
+    // Password accounts are not locked out while the check is failing.
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+
+    expect(
+      await screen.findByRole("radio", { name: "University email" }),
+    ).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByLabelText("Personal code")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
