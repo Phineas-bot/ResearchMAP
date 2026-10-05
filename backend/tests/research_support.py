@@ -30,7 +30,7 @@ class Actor:
                 headers=csrf(self.me),
             )
             assert response.status_code == 200, response.text
-            self.me = response.json()
+            self.me = body(response)
 
     def act_as(self, role_code: str, department: str | None = None) -> "Actor":
         self.me = sign_in(self.client, self.name)
