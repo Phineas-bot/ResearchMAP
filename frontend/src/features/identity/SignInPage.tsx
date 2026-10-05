@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -15,9 +15,11 @@ import {
   summaryItems,
 } from "../../ui/forms";
 import { Icon } from "../../ui/Icon";
-import { ProblemNotice } from "../../ui/States";
-import { signIn } from "./api";
+import { SegmentedControl } from "../../ui/SegmentedControl";
+import { ProblemNotice, Skeleton } from "../../ui/States";
+import { getSignInOptions, type Me, signIn } from "./api";
 import { AuthLayout } from "./AuthLayout";
+import { EmailCodeSignIn } from "./EmailCodeSignIn";
 import { signInSchema } from "./schemas";
 import { useResetWorkspaceCache, useSession } from "./session";
 
@@ -66,12 +68,83 @@ function AboutYourAccount() {
   );
 }
 
+type Method = "email" | "password";
+
 export function SignInPage() {
   const session = useSession();
   const resetCache = useResetWorkspaceCache();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = (location.state as { from?: string } | null)?.from ?? "/";
+  // RM-094: university-email sign-in comes first whenever it is switched on.
+  const options = useQuery({
+    queryKey: ["identity", "sign-in-options"],
+    queryFn: ({ signal }) => getSignInOptions(signal),
+    retry: false,
+    staleTime: 300_000,
+  });
+  const emailEnabled = options.data?.email_code_enabled ?? false;
+  const [chosen, setChosen] = useState<Method | null>(null);
+  const method: Method = chosen ?? (emailEnabled ? "email" : "password");
+  const signedIn = (me: Me) => {
+    resetCache(me);
+    navigate(returnTo, { replace: true });
+  };
+
+  if (session.data) {
+    return <Navigate to={returnTo} replace />;
+  }
+
+  return (
+    <AuthLayout aside={<AboutYourAccount />}>
+      <section className="auth__card" aria-labelledby="sign-in-heading">
+        <div className="auth__intro">
+          <h1 id="sign-in-heading" className="auth__title">
+            Sign in
+          </h1>
+          <p className="auth__lede">
+            {method === "email"
+              ? "Students and staff: sign in with your university email and the personal code we email you."
+              : "Use the account your ResearchMAP administrator created for you."}
+          </p>
+        </div>
+        {options.isError ? (
+          // A failed check must not look like "university sign-in is off": people
+          // with university-email accounts have no password to fall back on.
+          <ProblemNotice
+            error={options.error}
+            fallback="Try again in a moment. Password accounts can still sign in below."
+            title="University-email sign-in isn't available right now"
+            onRetry={() => void options.refetch()}
+          />
+        ) : null}
+        {emailEnabled ? (
+          <SegmentedControl<Method>
+            label="Sign-in method"
+            value={method}
+            options={[
+              { value: "email", label: "University email" },
+              { value: "password", label: "Password" },
+            ]}
+            onValueChange={setChosen}
+          />
+        ) : null}
+        {options.isPending ? (
+          <Skeleton label="Loading sign-in options…" rows={2} />
+        ) : method === "email" ? (
+          <EmailCodeSignIn
+            domains={options.data?.email_code_domains ?? []}
+            onSignedIn={signedIn}
+          />
+        ) : (
+          <PasswordSignIn onSignedIn={signedIn} />
+        )}
+      </section>
+    </AuthLayout>
+  );
+}
+
+function PasswordSignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
   const [summaryFocus, setSummaryFocus] = useState(0);
   const form = useForm({
     // The error summary takes focus instead of the first invalid field.
@@ -84,8 +157,7 @@ export function SignInPage() {
     mutationFn: (values: SignInValues) => signIn(values.email, values.password),
     onSuccess: (me) => {
       form.resetField("password");
-      resetCache(me);
-      navigate(returnTo, { replace: true });
+      onSignedIn(me);
     },
     onError: (error) => {
       if (applyServerErrors(error, form.setError, FIELDS)) {
@@ -94,10 +166,6 @@ export function SignInPage() {
     },
   });
 
-  if (session.data) {
-    return <Navigate to={returnTo} replace />;
-  }
-
   const errors = form.formState.errors;
   const submit = form.handleSubmit(
     (values) => mutation.mutate(values),
@@ -105,57 +173,47 @@ export function SignInPage() {
   );
 
   return (
-    <AuthLayout aside={<AboutYourAccount />}>
-      <section className="auth__card" aria-labelledby="sign-in-heading">
-        <div className="auth__intro">
-          <h1 id="sign-in-heading" className="auth__title">
-            Sign in
-          </h1>
-          <p className="auth__lede">
-            Use the account your ResearchMAP administrator created for you.
-          </p>
-        </div>
-        <form className="form" noValidate onSubmit={submit}>
-          <ErrorSummary
-            action="signing in"
-            items={summaryItems(errors, FIELDS)}
-            focusKey={summaryFocus}
+    <>
+      <form className="form" noValidate onSubmit={submit}>
+        <ErrorSummary
+          action="signing in"
+          items={summaryItems(errors, FIELDS)}
+          focusKey={summaryFocus}
+        />
+        <ProblemNotice
+          error={formLevelError(mutation.error)}
+          fallback="Sign-in failed. Try again."
+        />
+        <Field id="sign-in-email" label="Email" error={errors.email?.message}>
+          <input
+            className="input"
+            type="email"
+            autoComplete="username"
+            {...form.register("email")}
           />
-          <ProblemNotice
-            error={formLevelError(mutation.error)}
-            fallback="Sign-in failed. Try again."
+        </Field>
+        <Field
+          id="sign-in-password"
+          label="Password"
+          error={errors.password?.message}
+        >
+          <PasswordInput
+            autoComplete="current-password"
+            {...form.register("password")}
           />
-          <Field id="sign-in-email" label="Email" error={errors.email?.message}>
-            <input
-              className="input"
-              type="email"
-              autoComplete="username"
-              {...form.register("email")}
-            />
-          </Field>
-          <Field
-            id="sign-in-password"
-            label="Password"
-            error={errors.password?.message}
-          >
-            <PasswordInput
-              autoComplete="current-password"
-              {...form.register("password")}
-            />
-          </Field>
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            disabled={mutation.isPending}
-          >
-            {mutation.isPending ? "Signing in…" : "Sign in"}
-          </Button>
-        </form>
-        <p className="auth__note">
-          Forgotten your password? Your ResearchMAP administrator can reset it.
-        </p>
-      </section>
-    </AuthLayout>
+        </Field>
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          disabled={mutation.isPending}
+        >
+          {mutation.isPending ? "Signing in…" : "Sign in"}
+        </Button>
+      </form>
+      <p className="auth__note">
+        Forgotten your password? Your ResearchMAP administrator can reset it.
+      </p>
+    </>
   );
 }

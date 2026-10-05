@@ -39,6 +39,13 @@ from app.integrations.documents import (
     ExtractedPage,
 )
 from app.integrations.github import GitHubRepositoryProvider, parse_repository_url
+from app.integrations.mail import (
+    MailDeliveryError,
+    MailMessage,
+    MailSender,
+    MailSettings,
+    build_mail_sender,
+)
 from app.integrations.malware import (
     EICAR,
     ClamdScanner,
@@ -104,4 +111,9 @@ __all__ = [
     "ScanVerdict",
     "ScannerUnavailable",
     "parse_repository_url",
+    "MailDeliveryError",
+    "MailMessage",
+    "MailSender",
+    "MailSettings",
+    "build_mail_sender",
 ]

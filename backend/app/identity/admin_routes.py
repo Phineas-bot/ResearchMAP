@@ -51,6 +51,8 @@ def _user_view(connection: Connection, user: admin.AdminUser) -> AdminUserRespon
         researcher_profile=None
         if profile is None
         else researcher_profile_view(connection, profile.researcher_profile),
+        sign_in_method="password" if user.sign_in_method == "password" else "email_code",
+        locked_until=user.locked_until,
     )
 
 
@@ -119,6 +121,15 @@ def reset_password(
             temporary_password=body.temporary_password,
             now=utc_now(),
         )
+
+
+@router.post("/users/{user_id}/unlock", response_model=AdminUserResponse)
+def unlock_user(user_id: UUID, actor: Administrator, engine: EngineDependency) -> AdminUserResponse:
+    """RM-094: end a password or email-code lockout before it expires."""
+    now = utc_now()
+    with _admin_transaction(engine) as connection:
+        admin.unlock_user(connection, actor, user_id, now=now)
+        return _user_view(connection, admin.get_user(connection, user_id, now=now))
 
 
 @router.post(

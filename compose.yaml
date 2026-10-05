@@ -59,6 +59,17 @@ services:
       CLAMD_PORT: "3310"
       DOCUMENT_PROCESSING_USER_RETRY_LIMIT: ${DOCUMENT_PROCESSING_USER_RETRY_LIMIT:-3}
       DOCUMENT_PROCESSING_RETRY_COOLDOWN_SECONDS: ${DOCUMENT_PROCESSING_RETRY_COOLDOWN_SECONDS:-300}
+      # University-email sign-in (RM-094): off unless domains are set; it then needs SMTP.
+      EMAIL_SIGN_IN_DOMAINS: ${EMAIL_SIGN_IN_DOMAINS:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_TIMEOUT_SECONDS: ${SMTP_TIMEOUT_SECONDS:-10}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-ResearchMAP}
     ports:
       - "${API_PORT:-8000}:8000"
     volumes:
@@ -210,6 +221,30 @@ services:
       start_period: 180s
     security_opt:
       - no-new-privileges:true
+    networks: [researchmap]
+
+  mailpit:
+    # Development and test mail catcher (RM-094): sign-in codes land in its web inbox and
+    # are never delivered. A pilot points SMTP_HOST at a real mail server instead.
+    image: ${MAILPIT_IMAGE:-axllent/mailpit:v1.31.4}
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: "500"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
     networks: [researchmap]
 
   postgres:

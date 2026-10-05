@@ -271,6 +271,7 @@ ADMIN_REQUESTS = [
     ),
     ("PATCH", "/admin/users/{target}", {"status": "inactive"}),
     ("POST", "/admin/users/{target}/password", {"temporary_password": PASSWORD}),
+    ("POST", "/admin/users/{target}/unlock", None),
     ("POST", "/admin/users/{target}/role-assignments", {"role_code": "system_administrator"}),
     ("DELETE", "/admin/users/{target}/role-assignments/{assignment}", None),
     (

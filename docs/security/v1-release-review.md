@@ -61,6 +61,25 @@ The release review ran the production dependency audits on 2026-10-03:
 - frozen backend runtime plus intelligence export with `pip-audit --disable-pip`:
   no known vulnerabilities.
 
+## RM-094 addendum: university-email sign-in
+
+Review date: 2026-10-05. Decision record: ADR-015.
+
+- **New anonymous surface:** `POST /auth/email-code`, `POST /auth/email-code/sign-in` and `GET /auth/sign-in-options`.
+- **Domain:** only exact configured domains qualify. Look-alikes, subdomains and suffixes are refused (`test_other_domains_are_refused`, `test_only_the_exact_configured_domain_is_allowed`).
+- **Enumeration:** code requests answer identically for new, existing, password and inactive addresses (`test_requests_reveal_nothing_about_accounts`). Existence is revealed only after a correct code proves mailbox ownership.
+- **Brute force:** about 60-bit codes, stored as Argon2id hashes, with a five-failure, 15-minute lockout per address and unlock by an administrator (`test_wrong_codes_lock_the_address_until_an_administrator_unlocks_it`). Resends are limited to one every 10 minutes per address.
+- **Secrets:** codes and SMTP credentials never reach audit records, logs or responses (`test_codes_and_secrets_never_reach_audit_records_or_logs`). SMTP failures log only the exception type. Production refuses unencrypted SMTP.
+- **Accepted by the owner:**
+  - the code never expires;
+  - first sign-in creates a researcher without approval;
+  - security rests on the university mailbox.
+
+  A self-enrolled researcher sees only their own and their team's work.
+- **Mailpit:** a development and test mail catcher. Its image runs as root, so Compose drops every capability, mounts it read-only with `no-new-privileges`, and publishes only its web inbox. A pilot must point `SMTP_HOST` at its real mail server.
+
+No new finding was raised.
+
 ## Finding disposition
 
 There are no open, accepted or unresolved findings in this review. Any future

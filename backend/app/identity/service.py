@@ -169,22 +169,41 @@ def sign_in(
         values["password_hash"] = hash_password(password)
     connection.execute(update(users).where(users.c.id == user["id"]).values(**values))
 
-    assignments = valid_assignments(connection, user["id"], now=now)
+    return start_session(connection, user["id"], now=now, method="password")
+
+
+def starting_role(connection: Connection, user_id: UUID, *, now: datetime) -> RoleAssignment | None:
+    """The role used last, while it is still valid; otherwise the first in role order."""
+    assignments = valid_assignments(connection, user_id, now=now)
+    remembered = connection.execute(
+        select(users.c.last_active_role_assignment_id).where(users.c.id == user_id)
+    ).scalar_one_or_none()
+    return next(
+        (item for item in assignments if item.id == remembered),
+        assignments[0] if assignments else None,
+    )
+
+
+def start_session(
+    connection: Connection, user_id: UUID, *, now: datetime, method: str
+) -> IssuedSession:
+    """Open a session for an authenticated, active user and audit the sign-in."""
+    role = starting_role(connection, user_id, now=now)
     issued = create_session(
         connection,
-        user_id=user["id"],
-        active_role_assignment_id=assignments[0].id if assignments else None,
+        user_id=user_id,
+        active_role_assignment_id=None if role is None else role.id,
         now=now,
     )
     record_audit(
         connection,
         action="identity.signed_in",
         resource_type="user",
-        resource_id=user["id"],
-        actor_user_id=user["id"],
-        actor_role=assignments[0].role_code if assignments else None,
+        resource_id=user_id,
+        actor_user_id=user_id,
+        actor_role=None if role is None else role.role_code,
         occurred_at=now,
-        details={"session_id": str(issued.session_id)},
+        details={"session_id": str(issued.session_id), "method": method},
     )
     return issued
 
@@ -312,6 +331,11 @@ def switch_active_role(
         update(auth_sessions)
         .where(auth_sessions.c.id == principal.session_id)
         .values(active_role_assignment_id=assignment.id)
+    )
+    connection.execute(
+        update(users)
+        .where(users.c.id == principal.user_id)
+        .values(last_active_role_assignment_id=assignment.id)
     )
     record_audit(
         connection,

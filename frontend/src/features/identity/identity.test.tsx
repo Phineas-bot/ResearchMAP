@@ -146,6 +146,8 @@ const amina: AdminUser = {
   password_change_required: true,
   roles: [role("researcher", "Researcher", "a-research")],
   researcher_profile: null,
+  sign_in_method: "password",
+  locked_until: null,
 };
 const users = (items: AdminUser[]) =>
   json(200, { items, page: 1, page_size: 100, total: items.length });
@@ -267,5 +269,339 @@ describe("user administration", () => {
     expect(
       calls.some((call) => call.key.startsWith("POST /api/v1/admin/users/u2")),
     ).toBe(false);
+  });
+});
+
+const universityOptions = () =>
+  json(200, {
+    email_code_enabled: true,
+    email_code_domains: ["ictuniversity.edu.cm"],
+  });
+const enrollmentRequired = () =>
+  json(409, {
+    error: {
+      code: "enrollment_required",
+      message: "Choose your department to finish creating your account.",
+      details: {
+        departments: [
+          {
+            id: "d-cs",
+            name: "Computer Science",
+            faculty_name: "Faculty of Science",
+          },
+          {
+            id: "d-math",
+            name: "Mathematics",
+            faculty_name: "Faculty of Science",
+          },
+        ],
+      },
+      request_id: "req-1",
+    },
+  });
+
+function fillCode(email: string, code: string) {
+  fireEvent.change(screen.getByLabelText("University email"), {
+    target: { value: email },
+  });
+  fireEvent.change(screen.getByLabelText("Personal code"), {
+    target: { value: code },
+  });
+}
+
+describe("university-email sign-in (RM-094)", () => {
+  it("is the default method and signs a returning person in with their code", async () => {
+    const calls = mockApi({
+      "GET /api/v1/me": signedOut,
+      "GET /api/v1/auth/sign-in-options": universityOptions,
+      "POST /api/v1/auth/email-code/sign-in": () => json(200, me()),
+      "GET /api/v1/proposals": () =>
+        json(200, { items: [], page: 1, page_size: 100, total: 0 }),
+      "GET /api/v1/system/readiness": readiness,
+    });
+    renderAt("/sign-in");
+
+    expect(
+      await screen.findByRole("radio", { name: "University email" }),
+    ).toHaveAttribute("aria-checked", "true");
+    expect(
+      screen.getByLabelText("University email"),
+    ).toHaveAccessibleDescription(
+      "Your address ending in @ictuniversity.edu.cm.",
+    );
+    fillCode("jane.doe@ictuniversity.edu.cm", "k7qm-4xpa-9trc");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(
+      await screen.findByRole("navigation", { name: "Workspace" }),
+    ).toBeInTheDocument();
+    const signIn = calls.find(
+      (call) => call.key === "POST /api/v1/auth/email-code/sign-in",
+    );
+    expect(JSON.parse(String(signIn?.init?.body))).toEqual({
+      email: "jane.doe@ictuniversity.edu.cm",
+      code: "k7qm-4xpa-9trc",
+    });
+  });
+
+  it("refuses other domains before calling the API, and emails a code on request", async () => {
+    const calls = mockApi({
+      "GET /api/v1/me": signedOut,
+      "GET /api/v1/auth/sign-in-options": universityOptions,
+      "POST /api/v1/auth/email-code": () => json(202, { status: "accepted" }),
+    });
+    renderAt("/sign-in");
+
+    fireEvent.change(await screen.findByLabelText("University email"), {
+      target: { value: "jane@gmail.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    expect(
+      await screen.findAllByText(
+        "Use your address ending in @ictuniversity.edu.cm.",
+      ),
+    ).not.toHaveLength(0);
+    expect(
+      calls.some((call) => call.key === "POST /api/v1/auth/email-code"),
+    ).toBe(false);
+
+    fireEvent.change(screen.getByLabelText("University email"), {
+      target: { value: "jane.doe@ictuniversity.edu.cm" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+
+    expect(await screen.findByText("Check your email")).toBeInTheDocument();
+    const request = calls.find(
+      (call) => call.key === "POST /api/v1/auth/email-code",
+    );
+    expect(JSON.parse(String(request?.init?.body))).toEqual({
+      email: "jane.doe@ictuniversity.edu.cm",
+    });
+  });
+
+  it("asks a first-time person for their department, then creates the account", async () => {
+    const calls = mockApi({
+      "GET /api/v1/me": signedOut,
+      "GET /api/v1/auth/sign-in-options": universityOptions,
+      "POST /api/v1/auth/email-code/sign-in": [
+        enrollmentRequired,
+        () => json(200, me()),
+      ],
+      "GET /api/v1/proposals": () =>
+        json(200, { items: [], page: 1, page_size: 100, total: 0 }),
+      "GET /api/v1/system/readiness": readiness,
+    });
+    renderAt("/sign-in");
+
+    await screen.findByLabelText("Personal code");
+    fillCode("jane.doe@ictuniversity.edu.cm", "K7QM-4XPA-9TRC");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await screen.findByRole("heading", { name: "Welcome to ResearchMAP" });
+    fireEvent.click(screen.getByRole("button", { name: "Create my account" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Fix 2 problems before creating your account",
+    );
+    fireEvent.change(screen.getByLabelText("Department"), {
+      target: { value: "d-math" },
+    });
+    fireEvent.change(screen.getByLabelText("I am a"), {
+      target: { value: "masters_student" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create my account" }));
+
+    expect(
+      await screen.findByRole("navigation", { name: "Workspace" }),
+    ).toBeInTheDocument();
+    const attempts = calls.filter(
+      (call) => call.key === "POST /api/v1/auth/email-code/sign-in",
+    );
+    expect(JSON.parse(String(attempts[1]?.init?.body))).toEqual({
+      email: "jane.doe@ictuniversity.edu.cm",
+      code: "K7QM-4XPA-9TRC",
+      department_id: "d-math",
+      researcher_type: "masters_student",
+    });
+  });
+
+  it("keeps password sign-in available", async () => {
+    mockApi({
+      "GET /api/v1/me": signedOut,
+      "GET /api/v1/auth/sign-in-options": universityOptions,
+    });
+    renderAt("/sign-in");
+
+    fireEvent.click(await screen.findByRole("radio", { name: "Password" }));
+
+    expect(await screen.findByLabelText("Password")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Your ResearchMAP administrator can reset it/),
+    ).toBeInTheDocument();
+  });
+});
+
+const jane: AdminUser = {
+  ...amina,
+  id: "u3",
+  email: "jane.doe@ictuniversity.edu.cm",
+  display_name: "Jane Doe",
+  password_change_required: false,
+  sign_in_method: "email_code",
+  locked_until: "2026-10-05T10:15:00Z",
+};
+
+describe("account administration (RM-094)", () => {
+  it("shows sign-in method and lock, and unlocks with the CSRF token", async () => {
+    const calls = mockApi({
+      "GET /api/v1/me": administrator,
+      "GET /api/v1/admin/users": [
+        () => users([jane, amina]),
+        () => users([{ ...jane, locked_until: null }, amina]),
+      ],
+      "POST /api/v1/admin/users/u3/unlock": () =>
+        json(200, { ...jane, locked_until: null }),
+    });
+    renderAt("/admin/users");
+
+    const row = (
+      await screen.findByText("Jane Doe", { selector: ".user-row__name" })
+    ).closest("li") as HTMLElement;
+    expect(row).toHaveTextContent("Locked");
+    expect(row).toHaveTextContent("University email");
+    expect(within(row).queryByText("Reset password")).toBeNull();
+    fireEvent.click(
+      within(row).getByRole("button", { name: "Unlock Jane Doe" }),
+    );
+
+    await waitFor(() =>
+      expect(
+        calls.some((call) => call.key === "POST /api/v1/admin/users/u3/unlock"),
+      ).toBe(true),
+    );
+    const unlock = calls.find(
+      (call) => call.key === "POST /api/v1/admin/users/u3/unlock",
+    );
+    expect(header(unlock?.init, "X-CSRF-Token")).toBe("csrf-123");
+  });
+
+  it("resets the password of a password account", async () => {
+    const calls = mockApi({
+      "GET /api/v1/me": administrator,
+      "GET /api/v1/admin/users": () => users([amina]),
+      "POST /api/v1/admin/users/u2/password": () => json(204),
+    });
+    renderAt("/admin/users");
+
+    fireEvent.click(
+      await screen.findByText("Reset password", {
+        selector: ".grant__summary",
+      }),
+    );
+    const form = screen.getByRole("form", {
+      name: "Reset the password of Amina Okafor",
+    });
+    fireEvent.change(within(form).getByLabelText("New temporary password"), {
+      target: { value: "temporary-password-2" },
+    });
+    fireEvent.click(
+      within(form).getByRole("button", {
+        name: "Reset password of Amina Okafor",
+      }),
+    );
+
+    expect(
+      await within(form).findByText("Password reset."),
+    ).toBeInTheDocument();
+    const reset = calls.find(
+      (call) => call.key === "POST /api/v1/admin/users/u2/password",
+    );
+    expect(JSON.parse(String(reset?.init?.body))).toEqual({
+      temporary_password: "temporary-password-2",
+    });
+  });
+
+  it("edits a researcher profile", async () => {
+    const calls = mockApi({
+      "GET /api/v1/me": administrator,
+      "GET /api/v1/admin/users": () => users([amina]),
+      "GET /api/v1/departments": () =>
+        json(200, {
+          items: [
+            {
+              id: "d-cs",
+              code: "CS",
+              name: "Computer Science",
+              status: "active",
+              faculty_id: "f1",
+            },
+          ],
+          page: 1,
+          page_size: 100,
+          total: 1,
+        }),
+      "PUT /api/v1/admin/users/u2/researcher-profile": () => json(200, amina),
+    });
+    renderAt("/admin/users");
+
+    fireEvent.click(
+      await screen.findByText("Researcher profile", {
+        selector: ".grant__summary",
+      }),
+    );
+    const form = screen.getByRole("form", {
+      name: "Researcher profile of Amina Okafor",
+    });
+    await within(form).findByRole("option", { name: "Computer Science" });
+    fireEvent.change(within(form).getByLabelText("Department"), {
+      target: { value: "d-cs" },
+    });
+    fireEvent.change(within(form).getByLabelText("ORCID iD"), {
+      target: { value: "0000-0002-1825-0097" },
+    });
+    fireEvent.click(
+      within(form).getByRole("button", {
+        name: "Save profile of Amina Okafor",
+      }),
+    );
+
+    expect(await within(form).findByText("Profile saved.")).toBeInTheDocument();
+    const saved = calls.find(
+      (call) => call.key === "PUT /api/v1/admin/users/u2/researcher-profile",
+    );
+    expect(JSON.parse(String(saved?.init?.body))).toEqual({
+      department_id: "d-cs",
+      researcher_type: "bsc_student",
+      institutional_identifier: null,
+      orcid: "0000-0002-1825-0097",
+      profile_visibility: "internal",
+    });
+  });
+});
+
+describe("sign-in options failure (RM-094 review)", () => {
+  it("says university sign-in is unavailable and retries instead of hiding it", async () => {
+    mockApi({
+      "GET /api/v1/me": signedOut,
+      "GET /api/v1/auth/sign-in-options": [
+        () => problem(503, "service_unavailable", "Service unavailable."),
+        universityOptions,
+      ],
+    });
+    renderAt("/sign-in");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "University-email sign-in isn't available right now",
+    );
+    // Password accounts are not locked out while the check is failing.
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+
+    expect(
+      await screen.findByRole("radio", { name: "University email" }),
+    ).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByLabelText("Personal code")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
