@@ -3,9 +3,17 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response, status
+from pydantic import BaseModel
 from sqlalchemy import Engine
 
 from app.governance_audit.public import record_audit
+from app.identity.email_sign_in import (
+    EmailSignInSettings,
+    EnrollmentRequired,
+    allowed_address,
+    request_code,
+    sign_in_with_code,
+)
 from app.identity.passwords import password_problems
 from app.identity.public import (
     SESSION_COOKIE,
@@ -16,6 +24,8 @@ from app.identity.public import (
 )
 from app.identity.schemas import (
     ActiveRoleRequest,
+    EmailCodeRequest,
+    EmailCodeSignInRequest,
     MeResponse,
     PasswordChangeRequest,
     SignInRequest,
@@ -33,6 +43,7 @@ from app.identity.service import (
     switch_active_role,
 )
 from app.identity.views import me_view, researcher_profile_view
+from app.integrations.public import MailDeliveryError, MailSender
 from app.system.problems import ApplicationProblem
 
 router = APIRouter()
@@ -86,6 +97,105 @@ def sign_in_route(
     if issued is None or view is None:
         raise ApplicationProblem(401, "invalid_credentials", "The email or password is incorrect.")
     _set_session_cookie(request, response, issued.token)
+    return view
+
+
+def _email_sign_in(request: Request) -> EmailSignInSettings:
+    settings: EmailSignInSettings = request.app.state.email_sign_in
+    return settings
+
+
+def _mail_sender(request: Request) -> MailSender:
+    sender: MailSender = request.app.state.mail_sender
+    return sender
+
+
+EmailSignIn = Annotated[EmailSignInSettings, Depends(_email_sign_in)]
+Mail = Annotated[MailSender, Depends(_mail_sender)]
+_NOT_ALLOWED = ApplicationProblem(
+    422,
+    "email_domain_not_allowed",
+    "This address can't use university sign-in. Use your university email, or sign in "
+    "with a password.",
+)
+
+
+class SignInOptions(BaseModel):
+    email_code_enabled: bool
+    email_code_domains: list[str]
+
+
+@router.get("/auth/sign-in-options", response_model=SignInOptions)
+def sign_in_options_route(settings: EmailSignIn) -> SignInOptions:
+    """RM-094: whether university-email sign-in is on, and for which domains."""
+    return SignInOptions(
+        email_code_enabled=settings.enabled, email_code_domains=sorted(settings.domains)
+    )
+
+
+@router.post("/auth/email-code", status_code=status.HTTP_202_ACCEPTED)
+def request_email_code_route(
+    body: EmailCodeRequest,
+    settings: EmailSignIn,
+    sender: Mail,
+    engine: EngineDependency,
+) -> dict[str, str]:
+    """Always the same answer for an allowed address: nothing is revealed about accounts."""
+    if not settings.enabled or not allowed_address(settings, body.email):
+        raise _NOT_ALLOWED
+    try:
+        with engine.begin() as connection:
+            request_code(connection, sender, settings, email=body.email, now=utc_now())
+    except MailDeliveryError as error:
+        raise ApplicationProblem(
+            503, "email_unavailable", "We couldn't send the email right now. Try again later."
+        ) from error
+    return {"status": "accepted"}
+
+
+@router.post("/auth/email-code/sign-in", response_model=MeResponse)
+def email_code_sign_in_route(
+    body: EmailCodeSignInRequest,
+    settings: EmailSignIn,
+    request: Request,
+    response: Response,
+    engine: EngineDependency,
+) -> MeResponse:
+    if not settings.enabled:
+        raise _NOT_ALLOWED
+    now = utc_now()
+    view: MeResponse | None = None
+    with engine.begin() as connection:
+        result = sign_in_with_code(
+            connection,
+            settings,
+            email=body.email,
+            code=body.code,
+            department_id=body.department_id,
+            researcher_type=body.researcher_type,
+            now=now,
+        )
+        if result is not None and not isinstance(result, EnrollmentRequired):
+            principal = resolve_principal(connection, result.token, now=now)
+            assert principal is not None
+            view = me_view(connection, principal, now=now)
+    if isinstance(result, EnrollmentRequired):
+        # The code was correct: the person reads this mailbox, so it is safe to say
+        # there is no account yet and ask where they belong.
+        raise ApplicationProblem(
+            409,
+            "enrollment_required",
+            "Choose your department to finish creating your account.",
+            {
+                "departments": [
+                    {"id": str(item.id), "name": item.name, "faculty_name": item.faculty_name}
+                    for item in result.departments
+                ]
+            },
+        )
+    if result is None or view is None:
+        raise ApplicationProblem(401, "invalid_credentials", "The email or code is incorrect.")
+    _set_session_cookie(request, response, result.token)
     return view
 
 

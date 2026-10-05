@@ -196,6 +196,48 @@ describe("accessibility of the restyled screens", () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it("university-email sign-in and the first-time welcome", async () => {
+    mockApi({
+      "GET /api/v1/me": signedOut,
+      "GET /api/v1/auth/sign-in-options": () =>
+        json(200, {
+          email_code_enabled: true,
+          email_code_domains: ["ictuniversity.edu.cm"],
+        }),
+      "POST /api/v1/auth/email-code/sign-in": () =>
+        json(409, {
+          error: {
+            code: "enrollment_required",
+            message: "Choose your department to finish creating your account.",
+            details: {
+              departments: [
+                {
+                  id: "d1",
+                  name: "Computer Science",
+                  faculty_name: "Faculty of Science",
+                },
+              ],
+            },
+            request_id: "req-1",
+          },
+        }),
+    });
+    renderAt("/sign-in");
+
+    await screen.findByLabelText("Personal code");
+    expect(await seriousViolations()).toEqual([]);
+
+    fireEvent.change(screen.getByLabelText("University email"), {
+      target: { value: "jane.doe@ictuniversity.edu.cm" },
+    });
+    fireEvent.change(screen.getByLabelText("Personal code"), {
+      target: { value: "K7QM-4XPA-9TRC" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByRole("heading", { name: "Welcome to ResearchMAP" });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
   it("forced password change", async () => {
     mockApi({
       "GET /api/v1/me": () => json(200, me({ password_change_required: true })),

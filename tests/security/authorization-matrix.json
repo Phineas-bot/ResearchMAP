@@ -729,7 +729,7 @@
     {
       "id": "identity.administer",
       "resource": "identity",
-      "action": "create-disable-grant-revoke",
+      "action": "create-disable-grant-revoke-reset-unlock-profile",
       "expectations": {
         "public": {
           "result": "deny",
@@ -775,11 +775,78 @@
       "enforcement_evidence": [
         "backend/tests/test_identity_api.py::test_non_administrators_cannot_administer_identity",
         "backend/tests/test_identity_api.py::test_identity_administration_changes_are_audited",
-        "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication"
+        "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication",
+        "backend/tests/test_email_sign_in.py::test_wrong_codes_lock_the_address_until_an_administrator_unlocks_it",
+        "backend/tests/test_email_sign_in.py::test_password_lockouts_are_shown_and_unlocked"
       ],
       "required_capability": "identity.administration",
       "hidden_roles": [],
       "success_http_status": 201
+    },
+    {
+      "id": "identity.university_email_sign_in",
+      "resource": "identity",
+      "action": "request-code-and-sign-in-with-allowed-university-email",
+      "expectations": {
+        "public": {
+          "result": "allow",
+          "evidence": "backend/tests/test_email_sign_in.py::test_first_sign_in_asks_for_a_department_then_creates_a_researcher",
+          "expected_http_status": 200
+        },
+        "researcher": {
+          "result": "allow",
+          "evidence": "backend/tests/test_email_sign_in.py::test_first_sign_in_asks_for_a_department_then_creates_a_researcher",
+          "expected_http_status": 200
+        },
+        "supervisor": {
+          "result": "allow",
+          "evidence": "backend/tests/test_email_sign_in.py::test_first_sign_in_asks_for_a_department_then_creates_a_researcher",
+          "expected_http_status": 200
+        },
+        "reviewer": {
+          "result": "allow",
+          "evidence": "backend/tests/test_email_sign_in.py::test_first_sign_in_asks_for_a_department_then_creates_a_researcher",
+          "expected_http_status": 200
+        },
+        "department_coordinator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_email_sign_in.py::test_first_sign_in_asks_for_a_department_then_creates_a_researcher",
+          "expected_http_status": 200
+        },
+        "faculty_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_email_sign_in.py::test_first_sign_in_asks_for_a_department_then_creates_a_researcher",
+          "expected_http_status": 200
+        },
+        "research_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_email_sign_in.py::test_first_sign_in_asks_for_a_department_then_creates_a_researcher",
+          "expected_http_status": 200
+        },
+        "system_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_email_sign_in.py::test_first_sign_in_asks_for_a_department_then_creates_a_researcher",
+          "expected_http_status": 200
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_email_sign_in.py::test_first_sign_in_asks_for_a_department_then_creates_a_researcher",
+        "backend/tests/test_email_sign_in.py::test_other_domains_are_refused",
+        "backend/tests/test_email_sign_in.py::test_requests_reveal_nothing_about_accounts",
+        "backend/tests/test_email_sign_in.py::test_wrong_codes_lock_the_address_until_an_administrator_unlocks_it"
+      ],
+      "allowed_roles": [
+        "public",
+        "researcher",
+        "supervisor",
+        "reviewer",
+        "department_coordinator",
+        "faculty_administrator",
+        "research_administrator",
+        "system_administrator"
+      ],
+      "hidden_roles": [],
+      "success_http_status": 200
     },
     {
       "id": "audit.governance_search",

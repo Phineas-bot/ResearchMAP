@@ -30,6 +30,12 @@ users = Table(
     Column("last_sign_in_at", _TIMESTAMP),
     Column("created_at", _TIMESTAMP, nullable=False),
     Column("updated_at", _TIMESTAMP, nullable=False),
+    # RM-094: the role a new session starts in, when it is still valid.
+    Column(
+        "last_active_role_assignment_id",
+        Uuid(),
+        ForeignKey("user_roles.id", use_alter=True),
+    ),
     CheckConstraint("status IN ('active', 'inactive')", name="status"),
     CheckConstraint("email = lower(email)", name="email_normalized"),
     CheckConstraint("failed_sign_in_count >= 0", name="failed_sign_in_count"),
@@ -104,4 +110,23 @@ auth_sessions = Table(
     Column("idle_expires_at", _TIMESTAMP, nullable=False),
     Column("absolute_expires_at", _TIMESTAMP, nullable=False),
     Column("revoked_at", _TIMESTAMP),
+)
+
+# RM-094: university-email sign-in. One row per address: the personal code is kept as a
+# hash, and an address with no account yet holds its code until the first sign-in.
+email_sign_in_codes = Table(
+    "email_sign_in_codes",
+    metadata,
+    Column("email", String(320), primary_key=True),
+    Column("user_id", Uuid(), ForeignKey("users.id"), unique=True),
+    Column("code_hash", String(255)),
+    Column("issued_at", _TIMESTAMP),
+    Column("last_sent_at", _TIMESTAMP, nullable=False),
+    Column("failed_attempts", Integer(), nullable=False),
+    Column("locked_until", _TIMESTAMP),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    Column("updated_at", _TIMESTAMP, nullable=False),
+    CheckConstraint("email = lower(email)", name="email_normalized"),
+    CheckConstraint("failed_attempts >= 0", name="failed_attempts"),
+    CheckConstraint("(code_hash IS NULL) = (issued_at IS NULL)", name="code_issued"),
 )

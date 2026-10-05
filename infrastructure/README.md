@@ -1,6 +1,6 @@
 # Infrastructure
 
-The Compose environment starts the browser client, FastAPI service, worker, PostgreSQL with pgvector, Neo4j Community, a ClamAV malware scanner, and a shared local document-storage volume.
+The Compose environment starts the browser client, FastAPI service, worker, PostgreSQL with pgvector, Neo4j Community, a ClamAV malware scanner, a Mailpit mail catcher for development, and a shared local document-storage volume.
 
 ## Start services
 
@@ -15,6 +15,15 @@ The Compose environment starts the browser client, FastAPI service, worker, Post
 Neo4j and the pgvector rows are rebuildable projections; [the recovery runbook](../docs/development/recovery.md) covers backing up, restoring and rebuilding them with `tools/recovery.py`. Use `python -m app.research_knowledge.graph_cli status` or `reconcile` inside the API container to inspect lag and drift. A full development rebuild requires `rebuild --confirm-derived-rebuild`; see [the graph operations contract](../docs/data/knowledge-graph-ontology.md#operations-and-recovery) before running it.
 
 The API is available at `http://localhost:8000`; its OpenAPI documentation is at `/api/docs` and dependency readiness is at `/api/v1/system/readiness`. Override host ports with `FRONTEND_PORT`, `API_PORT`, `POSTGRES_PORT`, `NEO4J_HTTP_PORT`, or `NEO4J_BOLT_PORT` in the untracked `.env` file.
+
+## University-email sign-in and outgoing mail
+
+People with an address at a domain in `EMAIL_SIGN_IN_DOMAINS` (for example `ictuniversity.edu.cm`) sign in with a personal code that ResearchMAP emails them (RM-094, ADR-015). Rules and endpoints are in [identity and authorization](../docs/api/identity-and-authorization.md#university-email-sign-in-rm-094).
+
+- **Development:** `.env.example` turns it on and sends all mail to Mailpit. Open `http://localhost:8025` (`MAILPIT_UI_PORT`) to read the codes; nothing is delivered.
+- **Pilot:** set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY=starttls`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `MAIL_FROM` in the untracked `.env`. A Gmail or Outlook account needs an app password. Set `PUBLIC_BASE_URL` so the email links to the sign-in page.
+- **Startup checks:** the API refuses to start with a domain configured but no `SMTP_HOST` and `MAIL_FROM`, and refuses unencrypted SMTP in production.
+- **When email fails:** if the mail server is unreachable, people asking for a code see "We couldn't send the email right now" and nothing is saved. Existing codes keep working.
 
 ## Submitted files and malware scanning
 

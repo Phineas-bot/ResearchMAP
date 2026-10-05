@@ -98,6 +98,9 @@ export function mockApi(given: Record<string, Handler | Handler[]>) {
       }),
     "GET /api/v1/submission-versions/v1/compliance-reports": () =>
       json(200, { submission_version_id: "v1", items: [] }),
+    // University-email sign-in is off unless a test switches it on (RM-094).
+    "GET /api/v1/auth/sign-in-options": () =>
+      json(200, { email_code_enabled: false, email_code_domains: [] }),
     // Optional AI assistance is off unless a test switches it on (RM-081).
     "GET /api/v1/ai-assistance/status": () =>
       json(200, { state: "disabled", provider: null, model: null }),

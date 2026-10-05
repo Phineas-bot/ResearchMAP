@@ -20,6 +20,17 @@ class Actor:
         self.client = client
         self.name = name
         self.me = sign_in(client, name)
+        # Sign-in resumes the last role used (RM-094); an Actor starts in the person's
+        # first role, so a test's earlier act_as never leaks into a later sign-in.
+        first = self.me["roles"][0] if self.me["roles"] else None
+        if first is not None and self.me["active_role"]["assignment_id"] != first["assignment_id"]:
+            response = client.put(
+                f"{API}/me/active-role",
+                json={"assignment_id": first["assignment_id"]},
+                headers=csrf(self.me),
+            )
+            assert response.status_code == 200, response.text
+            self.me = response.json()
 
     def act_as(self, role_code: str, department: str | None = None) -> "Actor":
         self.me = sign_in(self.client, self.name)

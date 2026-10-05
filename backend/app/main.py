@@ -13,14 +13,18 @@ from app.documents_submissions.storage import SubmissionFileStore
 from app.documents_submissions.submission_routes import router as submission_versions_router
 from app.governance_audit.routes import router as governance_audit_router
 from app.identity.admin_routes import router as identity_admin_router
+from app.identity.email_sign_in import EmailSignInSettings
 from app.identity.routes import router as identity_router
 from app.imports.routes import router as imports_router
 from app.integrations.public import (
     AIGateway,
     AIGatewaySettings,
     GitHubRepositoryProvider,
+    MailSender,
+    MailSettings,
     RepositoryProvider,
     build_ai_gateway,
+    build_mail_sender,
 )
 from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
 from app.intelligence.model import BASELINE_MODEL, ModelSpec
@@ -46,7 +50,7 @@ from app.system.database import create_database_engine
 from app.system.problems import ProblemResponse, install_problem_handling
 from app.system.readiness import ReadinessService, build_readiness_service
 from app.system.routes import router as system_router
-from app.system.settings import RuntimeSettings
+from app.system.settings import ConfigurationError, RuntimeSettings
 
 NON_PRODUCTION_ENVIRONMENTS = frozenset({"development", "test"})
 
@@ -64,6 +68,8 @@ def create_app(
     graph_store: GraphStore | None = None,
     ai_gateway: AIGateway | None = None,
     import_staging_store: SubmissionFileStore | None = None,
+    email_sign_in: EmailSignInSettings | None = None,
+    mail_sender: MailSender | None = None,
 ) -> FastAPI:
     runtime = settings or RuntimeSettings.from_environment()
     app = FastAPI(
@@ -111,6 +117,18 @@ def create_app(
     # Optional and advisory (RM-080): disabled unless configured, and its provider is only
     # contacted when a caller runs a task, so an absent model never blocks startup.
     app.state.ai_gateway = ai_gateway or build_ai_gateway(AIGatewaySettings.from_environment())
+    # University-email sign-in (RM-094): off unless EMAIL_SIGN_IN_DOMAINS is set, and then
+    # it needs a mail server, so a misconfiguration stops startup instead of sign-in.
+    app.state.email_sign_in = email_sign_in or EmailSignInSettings.from_environment()
+    if mail_sender is None:
+        mail_settings = MailSettings.from_environment(environment=runtime.environment)
+        if app.state.email_sign_in.enabled and not mail_settings.configured:
+            raise ConfigurationError(
+                "Invalid email sign-in configuration:\n- EMAIL_SIGN_IN_DOMAINS needs "
+                "SMTP_HOST and MAIL_FROM"
+            )
+        mail_sender = build_mail_sender(mail_settings)
+    app.state.mail_sender = mail_sender
     app.include_router(system_router, prefix="/api/v1/system", tags=["system"])
     app.include_router(identity_router, prefix="/api/v1", tags=["identity"])
     app.include_router(notifications_router, prefix="/api/v1", tags=["notifications"])

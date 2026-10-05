@@ -4,7 +4,7 @@ This page documents how identity endpoints behave. The endpoint baseline is `../
 
 ## Sign-in and sessions
 
-V1 uses ResearchMAP accounts that administrators create; there is no self-registration. Institutional SSO will be added once the provider is named. Passwords are hashed with Argon2id and must be 12 to 256 characters with no leading or trailing whitespace. Accounts created or reset by an administrator carry a temporary password: until the user changes it, every endpoint except `/me`, `/auth/password` and `/auth/sign-out` returns `403 password_change_required`.
+V1 has two ways in. Administrators create password accounts, and people with a university email sign in with an emailed personal code ([below](#university-email-sign-in-rm-094), ADR-015). Institutional SSO will replace the code once the provider is named. Passwords are hashed with Argon2id and must be 12 to 256 characters with no leading or trailing whitespace. Accounts created or reset by an administrator carry a temporary password: until the user changes it, every endpoint except `/me`, `/auth/password` and `/auth/sign-out` returns `403 password_change_required`.
 
 | Method and path | Purpose |
 | --- | --- |
@@ -12,7 +12,10 @@ V1 uses ResearchMAP accounts that administrators create; there is no self-regist
 | `POST /api/v1/auth/sign-out` | Revoke the current session and clear the cookie. |
 | `POST /api/v1/auth/password` | Change your own password. Revokes your other sessions. |
 | `GET /api/v1/me` | Your identity, valid roles, active role, capabilities, researcher profile and CSRF token. |
-| `PUT /api/v1/me/active-role` | Switch the active role to one of your own valid assignments. |
+| `PUT /api/v1/me/active-role` | Switch the active role to one of your own valid assignments. The next sign-in starts in it while it stays valid. |
+| `GET /api/v1/auth/sign-in-options` | Whether university-email sign-in is on, and its domains. |
+| `POST /api/v1/auth/email-code` | Email a personal code to an allowed university address (`202`). |
+| `POST /api/v1/auth/email-code/sign-in` | Sign in with that address and code. |
 | `GET /api/v1/users/{id}` | Scoped profile view (see below). |
 
 **Sessions**
@@ -27,6 +30,25 @@ V1 uses ResearchMAP accounts that administrators create; there is no self-regist
 **Failed sign-in**
 - Unknown email, wrong password, an inactive account and a locked account all return the same `401 invalid_credentials` response, and take comparable hashing time.
 - Five consecutive failures lock the account for 15 minutes. The lock is audited, but the response doesn't reveal it.
+
+## University-email sign-in (RM-094)
+
+This is configured with `EMAIL_SIGN_IN_DOMAINS` (for example `ictuniversity.edu.cm`); it is off when the setting is empty. Only an address whose domain is exactly an allowed domain qualifies. Subdomains and look-alikes get `422 email_domain_not_allowed`.
+
+1. **Request a code.** `POST /auth/email-code` with `{email}` always returns `202 {"status": "accepted"}` for an allowed address, whether or not an account exists.
+   - **New address, or an email-code account:** it receives a personal code such as `K7QM-4XPA-9TRC`.
+   - **Password account:** it receives an explanation that it signs in with its password.
+   - **Inactive account:** it receives nothing.
+   - **Asking again** sends a new code that replaces the old one, at most once every 10 minutes.
+   - **Mail failure:** if the mail cannot be sent, the response is `503 email_unavailable` and nothing is saved.
+2. **Sign in.** `POST /auth/email-code/sign-in` takes `{email, code}`; dashes, spaces and case don't matter in the code. A correct code signs the person in, and the same code works every time.
+3. **First sign-in.** When the address has no account yet, a correct code returns `409 enrollment_required`, with `details.departments` (`id`, `name`, `faculty_name`). Repeating the request with `department_id` and `researcher_type` (`bsc_student`, `masters_student` or `faculty_researcher`) creates an account with the `researcher` role in that department and a matching researcher profile. The display name comes from the address (`jane.doe@…` becomes "Jane Doe").
+
+**Failures and lockout:** a wrong code, an unknown address, an inactive or password account, and a locked address all return `401 invalid_credentials`. Five wrong codes lock the address for 15 minutes; an administrator can unlock it.
+
+**Storage:** codes are stored only as Argon2id hashes. Accounts created this way have no password.
+
+**Mail settings:** `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` (`starttls`, `tls` or `none`; `none` is refused in production), `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` and `MAIL_FROM_NAME`. `PUBLIC_BASE_URL` adds a sign-in link to the email. Startup fails if a domain is set without `SMTP_HOST` and `MAIL_FROM`. In development, `.env.example` sends all mail to Mailpit at `http://localhost:8025`.
 
 ## Roles, scope and capabilities
 
@@ -60,10 +82,11 @@ Every administration endpoint requires `identity.administration` on the active r
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/v1/admin/users` | Paged user list with valid roles |
+| `GET /api/v1/admin/users` | Paged user list with valid roles, `sign_in_method` (`password` or `email_code`) and `locked_until` |
 | `POST /api/v1/admin/users` | Create a user with a temporary password (`409 email_in_use`) |
 | `PATCH /api/v1/admin/users/{id}` | Change display name or status. Deactivation revokes sessions. |
-| `POST /api/v1/admin/users/{id}/password` | Set a new temporary password and revoke sessions |
+| `POST /api/v1/admin/users/{id}/password` | Set a new temporary password and revoke sessions. Email-code accounts get `409 email_code_account`. |
+| `POST /api/v1/admin/users/{id}/unlock` | End a password or email-code lockout early |
 | `POST /api/v1/admin/users/{id}/role-assignments` | Grant a role. The scope must match the role's level (`422 invalid_role_scope`); duplicates return `409 role_already_assigned`. |
 | `DELETE /api/v1/admin/users/{id}/role-assignments/{assignment_id}` | Revoke an assignment |
 | `PUT /api/v1/admin/users/{id}/researcher-profile` | Create or update a researcher profile |
@@ -75,7 +98,7 @@ Two guards protect administrator access:
 
 ## Audit evidence
 
-Every administration change is written to `audit_records` in the same transaction: user and organization changes, role grants and revocations, and password resets. So are sign-in, sign-out, lockout, password change and role switching.
+Every administration change is written to `audit_records` in the same transaction: user and organization changes, role grants and revocations, and password resets. So are sign-in (with its `method`), sign-out, lockout, unlock, password change, role switching, code requests (`identity.email_code_requested`), code lockouts (`identity.email_code_locked`) and accounts created by email sign-in (`identity.user_enrolled_by_email`). No code is ever recorded.
 
 Each record holds:
 - the actor and the actor's active role;

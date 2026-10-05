@@ -18,7 +18,14 @@ from app.identity.service import (
     revoke_user_sessions,
     valid_assignments,
 )
-from app.identity.tables import auth_sessions, researcher_profiles, roles, user_roles, users
+from app.identity.tables import (
+    auth_sessions,
+    email_sign_in_codes,
+    researcher_profiles,
+    roles,
+    user_roles,
+    users,
+)
 from app.organization.public import get_department, get_faculty
 
 ADMIN_ROLE = "system_administrator"
@@ -41,6 +48,9 @@ class AdminUser:
     status: str
     password_change_required: bool
     roles: list[RoleAssignment]
+    # RM-094: "password", or "email_code" for accounts created by university-email sign-in.
+    sign_in_method: str
+    locked_until: datetime | None
 
 
 def _audit(
@@ -106,30 +116,15 @@ def _is_active_admin(connection: Connection, user_id: UUID, *, now: datetime) ->
     )
 
 
-def list_users(
-    connection: Connection, *, offset: int, limit: int, now: datetime
-) -> tuple[list[AdminUser], int]:
-    rows = connection.execute(
-        select(users).order_by(users.c.email).offset(offset).limit(limit)
-    ).mappings()
-    total = connection.execute(select(func.count()).select_from(users)).scalar_one()
-    return [
-        AdminUser(
-            id=row["id"],
-            email=row["email"],
-            display_name=row["display_name"],
-            status=row["status"],
-            password_change_required=row["password_change_required"],
-            roles=valid_assignments(connection, row["id"], now=now),
+def _admin_user(connection: Connection, row: Any, *, now: datetime) -> AdminUser:
+    code_lock = connection.execute(
+        select(email_sign_in_codes.c.locked_until).where(
+            email_sign_in_codes.c.email == row["email"]
         )
-        for row in rows
-    ], total
-
-
-def get_user(connection: Connection, user_id: UUID, *, now: datetime) -> AdminUser:
-    row = connection.execute(select(users).where(users.c.id == user_id)).mappings().first()
-    if row is None:
-        raise AdminRuleError("not_found", "not_found", "Resource not found.")
+    ).scalar_one_or_none()
+    locks = [
+        moment for moment in (row["locked_until"], code_lock) if moment is not None and moment > now
+    ]
     return AdminUser(
         id=row["id"],
         email=row["email"],
@@ -137,7 +132,26 @@ def get_user(connection: Connection, user_id: UUID, *, now: datetime) -> AdminUs
         status=row["status"],
         password_change_required=row["password_change_required"],
         roles=valid_assignments(connection, row["id"], now=now),
+        sign_in_method="password" if row["password_hash"] is not None else "email_code",
+        locked_until=max(locks) if locks else None,
     )
+
+
+def list_users(
+    connection: Connection, *, offset: int, limit: int, now: datetime
+) -> tuple[list[AdminUser], int]:
+    rows = connection.execute(
+        select(users).order_by(users.c.email).offset(offset).limit(limit)
+    ).mappings()
+    total = connection.execute(select(func.count()).select_from(users)).scalar_one()
+    return [_admin_user(connection, row, now=now) for row in rows], total
+
+
+def get_user(connection: Connection, user_id: UUID, *, now: datetime) -> AdminUser:
+    row = connection.execute(select(users).where(users.c.id == user_id)).mappings().first()
+    if row is None:
+        raise AdminRuleError("not_found", "not_found", "Resource not found.")
+    return _admin_user(connection, row, now=now)
 
 
 def create_user(
@@ -240,7 +254,14 @@ def reset_password(
     now: datetime,
 ) -> None:
     _require_valid_password(temporary_password)
-    _require_user(connection, user_id)
+    current = _require_user(connection, user_id)
+    if current["password_hash"] is None:
+        # One sign-in method per account (RM-094 D2): the person asks for a new code.
+        raise AdminRuleError(
+            "conflict",
+            "email_code_account",
+            "This account signs in with a university email code, not a password.",
+        )
     connection.execute(
         update(users)
         .where(users.c.id == user_id)
@@ -257,6 +278,29 @@ def reset_password(
         connection,
         actor,
         action="identity.password_reset",
+        resource_type="user",
+        resource_id=user_id,
+        now=now,
+    )
+
+
+def unlock_user(connection: Connection, actor: Principal, user_id: UUID, *, now: datetime) -> None:
+    """End a sign-in lockout early, for passwords and email codes alike."""
+    current = _require_user(connection, user_id)
+    connection.execute(
+        update(users)
+        .where(users.c.id == user_id)
+        .values(failed_sign_in_count=0, locked_until=None, updated_at=now)
+    )
+    connection.execute(
+        update(email_sign_in_codes)
+        .where(email_sign_in_codes.c.email == current["email"])
+        .values(failed_attempts=0, locked_until=None, updated_at=now)
+    )
+    _audit(
+        connection,
+        actor,
+        action="identity.user_unlocked",
         resource_type="user",
         resource_id=user_id,
         now=now,

@@ -49,6 +49,25 @@ export interface AdminUser {
   password_change_required: boolean;
   roles: RoleAssignment[];
   researcher_profile: ResearcherProfile | null;
+  /** RM-094: how the account signs in. */
+  sign_in_method: "password" | "email_code";
+  /** Set while sign-in is locked after repeated failures. */
+  locked_until: string | null;
+}
+
+export type ResearcherType = ResearcherProfile["researcher_type"];
+
+/** RM-094: whether university-email sign-in is on, and for which domains. */
+export interface SignInOptions {
+  email_code_enabled: boolean;
+  email_code_domains: string[];
+}
+
+/** A department offered on the first university-email sign-in. */
+export interface DepartmentChoice {
+  id: string;
+  name: string;
+  faculty_name: string;
 }
 
 export interface Page<T> {
@@ -67,6 +86,9 @@ export interface Department extends Faculty {
 }
 
 const API = "/api/v1";
+
+/** Query key of the administration user list; every account change refreshes it. */
+export const USERS_KEY = ["identity", "admin", "users"] as const;
 
 function csrf(token: string): Record<string, string> {
   return { "X-CSRF-Token": token };
@@ -89,6 +111,46 @@ export function signIn(email: string, password: string): Promise<Me> {
     method: "POST",
     body: { email, password },
   });
+}
+
+export function getSignInOptions(signal?: AbortSignal): Promise<SignInOptions> {
+  return requestJson<SignInOptions>(`${API}/auth/sign-in-options`, { signal });
+}
+
+/** Always answers the same for an allowed address; the code arrives by email. */
+export function requestEmailCode(email: string): Promise<{ status: string }> {
+  return requestJson<{ status: string }>(`${API}/auth/email-code`, {
+    method: "POST",
+    body: { email },
+    acceptedStatuses: [202],
+  });
+}
+
+/**
+ * Signs in with the emailed code. On a first sign-in the API answers
+ * `409 enrollment_required` with `details.departments`; send the choice back.
+ */
+export function signInWithEmailCode(input: {
+  email: string;
+  code: string;
+  department_id?: string;
+  researcher_type?: ResearcherType;
+}): Promise<Me> {
+  return requestJson<Me>(`${API}/auth/email-code/sign-in`, {
+    method: "POST",
+    body: input,
+  });
+}
+
+/** The departments in an `enrollment_required` problem, if that is what it is. */
+export function enrollmentDepartments(
+  error: unknown,
+): DepartmentChoice[] | null {
+  if (!isApiProblemError(error) || error.code !== "enrollment_required") {
+    return null;
+  }
+  const departments = error.details.departments;
+  return Array.isArray(departments) ? (departments as DepartmentChoice[]) : [];
 }
 
 export function signOut(csrfToken: string): Promise<void> {
@@ -187,5 +249,44 @@ export function revokeRole(
   return requestJson<void>(
     `${API}/admin/users/${userId}/role-assignments/${assignmentId}`,
     { method: "DELETE", headers: csrf(csrfToken) },
+  );
+}
+
+export function resetPassword(
+  csrfToken: string,
+  userId: string,
+  temporaryPassword: string,
+): Promise<void> {
+  return requestJson<void>(`${API}/admin/users/${userId}/password`, {
+    method: "POST",
+    headers: csrf(csrfToken),
+    body: { temporary_password: temporaryPassword },
+  });
+}
+
+export function unlockUser(
+  csrfToken: string,
+  userId: string,
+): Promise<AdminUser> {
+  return requestJson<AdminUser>(`${API}/admin/users/${userId}/unlock`, {
+    method: "POST",
+    headers: csrf(csrfToken),
+  });
+}
+
+export function setResearcherProfile(
+  csrfToken: string,
+  userId: string,
+  input: {
+    department_id: string;
+    researcher_type: ResearcherType;
+    institutional_identifier: string | null;
+    orcid: string | null;
+    profile_visibility: ResearcherProfile["profile_visibility"];
+  },
+): Promise<AdminUser> {
+  return requestJson<AdminUser>(
+    `${API}/admin/users/${userId}/researcher-profile`,
+    { method: "PUT", headers: csrf(csrfToken), body: input },
   );
 }

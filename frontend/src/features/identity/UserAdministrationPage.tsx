@@ -27,15 +27,16 @@ import {
   type Me,
   revokeRole,
   setUserStatus,
+  unlockUser,
+  USERS_KEY,
 } from "./api";
+import { ResearcherProfileForm, ResetPasswordForm } from "./AccountForms";
 import { describeScope, ROLE_OPTIONS } from "./navigation";
 import {
   createUserSchema,
   grantRoleSchema,
   MIN_PASSWORD_LENGTH,
 } from "./schemas";
-
-const USERS_KEY = ["identity", "admin", "users"] as const;
 
 type CreateUserValues = {
   email: string;
@@ -289,6 +290,11 @@ function UserRow({ me, user }: { me: Me; user: AdminUser }) {
       revokeRole(me.csrf_token, user.id, assignmentId),
     onSuccess: refresh,
   });
+  const unlock = useMutation({
+    mutationFn: () => unlockUser(me.csrf_token, user.id),
+    onSuccess: refresh,
+  });
+  const emailCode = user.sign_in_method === "email_code";
 
   return (
     <li className="rows__row user-row">
@@ -300,6 +306,10 @@ function UserRow({ me, user }: { me: Me; user: AdminUser }) {
         <Badge tone={active ? "success" : "neutral"}>
           {active ? "Active" : "Inactive"}
         </Badge>
+        {user.locked_until ? <Badge tone="warning">Locked</Badge> : null}
+        <span className="muted">
+          {emailCode ? "University email" : "Password"}
+        </span>
         {user.password_change_required ? (
           <span className="muted">Temporary password</span>
         ) : null}
@@ -333,12 +343,38 @@ function UserRow({ me, user }: { me: Me; user: AdminUser }) {
           </summary>
           <GrantRoleForm me={me} user={user} />
         </details>
+        <details className="grant">
+          <summary className="grant__summary">
+            <Icon name="doc" />
+            Researcher profile
+          </summary>
+          <ResearcherProfileForm me={me} user={user} />
+        </details>
+        {emailCode ? null : (
+          <details className="grant">
+            <summary className="grant__summary">
+              <Icon name="lock" />
+              Reset password
+            </summary>
+            <ResetPasswordForm me={me} user={user} />
+          </details>
+        )}
         <ProblemNotice
-          error={revoke.error ?? status.error}
+          error={revoke.error ?? status.error ?? unlock.error}
           fallback="The change could not be saved."
         />
       </div>
       <div className="user-row__actions">
+        {user.locked_until ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={unlock.isPending}
+            onClick={() => unlock.mutate()}
+          >
+            Unlock <span className="visually-hidden">{user.display_name}</span>
+          </Button>
+        ) : null}
         <Button
           variant={active ? "danger" : "secondary"}
           size="sm"
@@ -367,7 +403,7 @@ export function UserAdministrationPage({ me }: { me: Me }) {
     <div className="page">
       <PageHeader
         title="Users and roles"
-        description="Create accounts, grant roles and deactivate access. Every change is written to the audit log."
+        description="Create accounts, grant roles, unlock and reset sign-in, and edit researcher profiles. People with a university email can also create their own researcher account. Every change is written to the audit log."
       />
       {forbidden ? (
         <Notice

@@ -18,6 +18,21 @@ class SignInRequest(StrictModel):
     password: str = Field(min_length=1, max_length=1024)
 
 
+class EmailCodeRequest(StrictModel):
+    """RM-094: ask for a personal sign-in code at a university address."""
+
+    email: str = Field(min_length=3, max_length=320)
+
+
+class EmailCodeSignInRequest(StrictModel):
+    """RM-094: sign in with a personal code; the first time also names where you belong."""
+
+    email: str = Field(min_length=3, max_length=320)
+    code: str = Field(min_length=1, max_length=64)
+    department_id: UUID | None = None
+    researcher_type: ResearcherType | None = None
+
+
 class PasswordChangeRequest(StrictModel):
     current_password: str = Field(min_length=1, max_length=1024)
     new_password: str = Field(min_length=1, max_length=1024)
@@ -89,6 +104,8 @@ class AdminUserResponse(BaseModel):
     password_change_required: bool
     roles: list[RoleAssignmentView]
     researcher_profile: ResearcherProfileView | None
+    sign_in_method: Literal["password", "email_code"]
+    locked_until: datetime | None
 
 
 class AdminUserPage(BaseModel):

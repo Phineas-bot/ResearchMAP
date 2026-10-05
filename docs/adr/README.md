@@ -18,5 +18,6 @@ ADRs capture durable architecture decisions. Historical decisions already approv
 | [012](012-controlled-publication-projection.md) | Accepted | Public access uses approved PublicationRecords only |
 | [013](013-provider-independent-integration-gateways.md) | Accepted | External services use replaceable adapters and gateways |
 | [014](014-imported-research-works.md) | Accepted | Imported ResearchWorks carry an import origin instead of a proposal |
+| [015](015-university-email-sign-in.md) | Accepted | University-email sign-in with an emailed personal code, upgradeable to SSO |
 
 Use [the template](template.md) for future decisions. Never renumber an existing ADR; supersede it with a new one.

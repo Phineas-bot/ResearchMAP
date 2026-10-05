@@ -15,9 +15,11 @@ from app.documents_submissions.settings import SubmissionSettings
 from app.documents_submissions.storage import SubmissionFileStore
 from app.documents_submissions.tables import requirement_corrections, submission_requirements
 from app.identity.cli import seed_demo
+from app.identity.email_sign_in import EmailSignInSettings
 from app.identity.public import utc_now
 from app.identity.tables import users
-from app.integrations.public import AIGateway
+from app.integrations.mail import UnconfiguredMailSender
+from app.integrations.public import AIGateway, MailSender
 from app.intelligence.embeddings import EmbedderProvider, HashingEmbedder
 from app.main import create_app
 from app.research_knowledge.graph_adapter import GraphStore
@@ -125,7 +127,7 @@ def database(postgres_engine: Engine) -> Engine:
                 "proposal_overlap_matches, proposal_overlap_analyses, "
                 "proposal_text_embeddings, knowledge_index_versions, "
                 "proposal_versions, research_proposals, background_jobs, "
-                "outbox_events, stored_objects, audit_records, auth_sessions, "
+                "outbox_events, stored_objects, audit_records, auth_sessions, email_sign_in_codes, "
                 "researcher_profiles, user_roles, users, academic_periods, "
                 "departments, faculties"
             )
@@ -173,7 +175,11 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
     clients: list[TestClient] = []
 
     def make(
-        *, graph_store: GraphStore | None = None, ai_gateway: AIGateway | None = None
+        *,
+        graph_store: GraphStore | None = None,
+        ai_gateway: AIGateway | None = None,
+        email_sign_in: EmailSignInSettings | None = None,
+        mail_sender: MailSender | None = None,
     ) -> TestClient:
         client = TestClient(
             create_app(
@@ -186,6 +192,8 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
                 search_embedders=EmbedderProvider(lambda: TEST_EMBEDDER),
                 graph_store=graph_store,
                 ai_gateway=ai_gateway,
+                email_sign_in=email_sign_in or EmailSignInSettings(),
+                mail_sender=mail_sender or UnconfiguredMailSender(),
             )
         )
         clients.append(client)
