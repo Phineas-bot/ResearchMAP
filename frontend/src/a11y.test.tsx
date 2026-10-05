@@ -1618,4 +1618,66 @@ describe("accessibility of the restyled screens", () => {
     await screen.findByText(/No active account matches/);
     expect(await seriousViolations()).toEqual([]);
   });
+
+  it("research administration reference data", async () => {
+    const curator = role(
+      "research_administrator",
+      "Research Administrator",
+      "a-ra",
+    );
+    mockApi({
+      "GET /api/v1/me": () =>
+        json(
+          200,
+          me({
+            active_role: curator,
+            roles: [curator],
+            capabilities: ["workspace.research_administration"],
+          }),
+        ),
+      "GET /api/v1/faculties": () =>
+        page([
+          {
+            id: "sci",
+            code: "SCI",
+            name: "Faculty of Science",
+            status: "active",
+          },
+        ]),
+      "GET /api/v1/departments": () =>
+        page([
+          {
+            id: "cs",
+            code: "CS",
+            name: "Computer Science",
+            status: "active",
+            faculty_id: "sci",
+          },
+        ]),
+      "GET /api/v1/academic-periods": () => page([]),
+      "GET /api/v1/admin/taxonomy/research-areas": () =>
+        json(200, {
+          items: [
+            {
+              id: "a1",
+              code: "BUILDING-ENERGY",
+              name: "Building energy",
+              active: false,
+              created_at: "2026-10-06T10:00:00Z",
+              verified_works: 3,
+            },
+          ],
+        }),
+    });
+
+    renderAt("/research-administration");
+    await screen.findByRole("list", {
+      name: "Departments of Faculty of Science",
+    });
+    expect(await seriousViolations()).toEqual([]);
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Research areas" }));
+    await screen.findByRole("list", { name: "Research areas" });
+    expect(await seriousViolations()).toEqual([]);
+  });
 });

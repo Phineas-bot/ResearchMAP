@@ -23,6 +23,8 @@ PROTECTED_ACTIONS = [
     ("historical_import.commit", "POST", f"/import-batches/{ZERO_ID}/commit"),
     ("user_profile.scoped_read", "GET", f"/users/{ZERO_ID}"),
     ("identity.administer", "GET", "/admin/users"),
+    ("organization.administer", "POST", "/admin/faculties"),
+    ("taxonomy.curate", "GET", "/admin/taxonomy/research-areas"),
     ("audit.governance_search", "GET", "/audit-records"),
     ("notification.own_read", "GET", "/notifications"),
     ("research_search.scoped_query", "GET", "/research-search?q=research"),

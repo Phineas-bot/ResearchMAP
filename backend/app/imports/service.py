@@ -281,8 +281,9 @@ def create_batch(
     if not 3 <= len(cleaned) <= 200:
         raise _invalid("body.label", "Name the batch in 3 to 200 characters.")
     department = get_department(connection, department_id)
-    if department is None:
-        raise _invalid("body.department_id", "Choose an existing department.")
+    if department is None or department.status != "active":
+        # RM-095: a deactivated department takes no new import batches.
+        raise _invalid("body.department_id", "Choose an existing, active department.")
     try:
         parsed = parse_manifest(manifest)
     except ManifestRejected as error:

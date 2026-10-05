@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+﻿import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { header, json, me, mockApi, renderAt, role } from "../../test/api";
@@ -75,6 +75,9 @@ describe("Historical import list", () => {
     expect(
       screen.getByText(/Imported records stay internal/, { selector: "p" }),
     ).toBeVisible();
+    fireEvent.click(
+      await screen.findByRole("radio", { name: "Manifest (JSON)" }),
+    );
     fireEvent.change(await screen.findByLabelText("Department"), {
       target: { value: "cs" },
     });
@@ -338,5 +341,127 @@ describe("An imported research work", () => {
       ),
     ).toBeVisible();
     expect(screen.queryByRole("link", { name: "View proposal" })).toBeNull();
+  });
+});
+
+const departmentsPage = () =>
+  json(200, {
+    items: [
+      {
+        id: "cs",
+        code: "CS",
+        name: "Computer Science",
+        status: "active",
+        faculty_id: "sci",
+      },
+    ],
+    page: 1,
+    page_size: 100,
+    total: 1,
+  });
+
+const COLUMNS =
+  "source_id,research_type,title,abstract,keywords,academic_year,status,lead_name,lead_email,co_researchers,supervisor_name,supervisor_email,research_areas,file_name";
+
+function sheet(row: string): File {
+  return new File([`${COLUMNS}\r\n${row}\r\n`], "archive.csv", {
+    type: "text/csv",
+  });
+}
+
+function fillStaging(sheetFile: File, recordFiles: File[]) {
+  fireEvent.change(screen.getByLabelText("Department"), {
+    target: { value: "cs" },
+  });
+  fireEvent.change(screen.getByLabelText("Batch name"), {
+    target: { value: "2019 BSc archive" },
+  });
+  fireEvent.change(screen.getByLabelText("Spreadsheet"), {
+    target: { files: [sheetFile] },
+  });
+  fireEvent.change(screen.getByLabelText("Record files"), {
+    target: { files: recordFiles },
+  });
+}
+
+describe("staging from a spreadsheet (RM-095)", () => {
+  it("stages the converted manifest, then uploads each record's file", async () => {
+    const pdf = new File(["%PDF-1.7 heating"], "LEGACY-1.pdf", {
+      type: "application/pdf",
+    });
+    const staged = importBatch({
+      records: [importRecord({ id: "r1" })],
+    });
+    const calls = mockApi({
+      "GET /api/v1/me": () => json(200, asAdministrator),
+      "GET /api/v1/import-batches": () => json(200, { items: [] }),
+      "GET /api/v1/departments": departmentsPage,
+      "POST /api/v1/import-batches": () => json(201, staged),
+      "POST /api/v1/import-records/r1/file": () => json(200, staged),
+      "GET /api/v1/import-batches/b1": () => json(200, staged),
+    });
+    renderAt("/imports");
+
+    expect(
+      await screen.findByRole("radio", { name: "Spreadsheet" }),
+    ).toHaveAttribute("aria-checked", "true");
+    expect(
+      screen.getByRole("link", { name: "Download the spreadsheet template" }),
+    ).toHaveAttribute("download", "researchmap-import-template.csv");
+    await screen.findByRole("option", { name: "Computer Science" });
+    fillStaging(
+      sheet(
+        "LEGACY-1,BSc project,Occupancy-aware heating,,energy demand,2019/2020,archived,Rui Researcher,researcher@researchmap.test,,,,Building energy,LEGACY-1.pdf",
+      ),
+      [pdf],
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Stage batch" }));
+
+    await screen.findByRole("heading", { name: staged.label });
+    const post = calls.find(
+      (call) => call.key === "POST /api/v1/import-batches",
+    );
+    const body = JSON.parse(String(post?.init?.body)) as {
+      manifest: { records: { document: { sha256: string } }[] };
+    };
+    expect(body.manifest.records[0].document.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(
+      calls.filter(
+        (call) => call.key === "POST /api/v1/import-records/r1/file",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("lists row problems without calling the API", async () => {
+    const calls = mockApi({
+      "GET /api/v1/me": () => json(200, asAdministrator),
+      "GET /api/v1/import-batches": () => json(200, { items: [] }),
+      "GET /api/v1/departments": departmentsPage,
+    });
+    renderAt("/imports");
+
+    await screen.findByRole("option", { name: "Computer Science" });
+    fillStaging(
+      sheet(
+        "LEGACY-1,PhD,Heating,,,2019/2021,archived,Rui,rui@example.edu,,,,,other.pdf",
+      ),
+      [new File(["x"], "LEGACY-1.pdf", { type: "application/pdf" })],
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Stage batch" }));
+
+    const summary = await screen.findByText(/Fix 3 problems before staging/);
+    const list = summary.closest("[role=alert]") as HTMLElement;
+    expect(list).toHaveTextContent(
+      "Row 2: The research type must be BSc project, Master's thesis or Faculty research.",
+    );
+    expect(list).toHaveTextContent(
+      "Row 2: The academic year must name two consecutive years",
+    );
+    expect(list).toHaveTextContent(
+      "Row 2: The file other.pdf isn't among the files you chose.",
+    );
+    expect(
+      calls.some((call) => call.key === "POST /api/v1/import-batches"),
+    ).toBe(false);
   });
 });

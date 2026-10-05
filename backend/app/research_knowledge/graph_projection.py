@@ -84,7 +84,7 @@ def authoritative_snapshot(connection: Connection, work_id: UUID) -> GraphSnapsh
         .where(
             research_work_areas.c.research_work_id == work_id,
             research_work_areas.c.validation_state == "VERIFIED",
-            research_areas.c.active.is_(True),
+            # RM-095 D1: a deactivated area stays on the works already verified with it.
         )
         .order_by(research_areas.c.code, research_areas.c.id)
     ).mappings()

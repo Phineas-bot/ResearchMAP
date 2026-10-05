@@ -40,6 +40,7 @@ from app.research_knowledge.discovery_routes import router as research_discovery
 from app.research_knowledge.graph_adapter import GraphStore
 from app.research_knowledge.routes import router as research_knowledge_router
 from app.research_knowledge.search_routes import router as research_search_router
+from app.research_knowledge.taxonomy_routes import router as taxonomy_router
 from app.research_lifecycle.routes import router as research_lifecycle_router
 from app.research_lifecycle.team_routes import router as research_teams_router
 from app.research_lifecycle.work_routes import router as research_works_router
@@ -144,6 +145,7 @@ def create_app(
     app.include_router(ai_assistance_router, prefix="/api/v1", tags=["AI assistance"])
     app.include_router(research_discovery_router, prefix="/api/v1", tags=["research discovery"])
     app.include_router(research_coverage_router, prefix="/api/v1", tags=["research coverage"])
+    app.include_router(taxonomy_router, prefix="/api/v1", tags=["taxonomy"])
     app.include_router(review_supervision_router, prefix="/api/v1", tags=["decisions"])
     app.include_router(submission_reviews_router, prefix="/api/v1", tags=["submission reviews"])
     app.include_router(research_works_router, prefix="/api/v1", tags=["research works"])

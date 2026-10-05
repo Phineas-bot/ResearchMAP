@@ -14,7 +14,36 @@ The first import is one department, with synthetic, anonymized or explicitly aut
 
 System administrators have no import authority. Everyone else gets `404` for a batch.
 
-## 1. Prepare the manifest
+## 1. Prepare the spreadsheet (RM-095)
+
+A Research Administrator doesn't need to write JSON. In **Historical import**, **Stage a batch** offers **Spreadsheet** (the default) and **Manifest (JSON)**.
+
+1. Select **Download the spreadsheet template**. It is a CSV file that opens in Excel, with these columns:
+
+   | Column | What to write |
+   | --- | --- |
+   | `source_id` | The record's ID in the old system: letters, digits and `. _ : / -`, unique in the sheet |
+   | `research_type` | `BSc project`, `Master's thesis` or `Faculty research` (or the codes `BSC_PROJECT`, `MASTERS_THESIS`, `FACULTY_RESEARCH`) |
+   | `title`, `abstract` | The abstract may be empty |
+   | `keywords` | Several, separated by `;` |
+   | `academic_year` | Two consecutive years, such as `2019/2020` |
+   | `status` | `completed` or `archived` |
+   | `lead_name`, `lead_email` | The lead researcher; the email must belong to an existing account |
+   | `co_researchers` | Several, separated by `;`, each written `Name <email>` |
+   | `supervisor_name`, `supervisor_email` | Both, or neither |
+   | `research_areas` | Names of active research areas (see [reference data](../api/reference-data.md)), separated by `;` |
+   | `file_name` | The record's PDF or Word file, exactly as named on disk |
+
+2. Fill in one row per record. Save it as CSV: Excel's comma- and semicolon-separated (French) CSV formats both work.
+3. Choose the department, name the batch, then choose the spreadsheet and all the record files.
+4. Select **Stage batch**.
+   - **If anything is wrong:** the browser checks every row first and computes each file's SHA-256. Any problem is listed by row ("Row 4: The academic year must name two consecutive years, like 2019/2020."), and nothing is sent.
+   - **If every row is valid:** the batch is staged and each record's file uploaded automatically, then the batch page opens.
+
+   The server still validates everything as described below. Its manifest errors are shown with the row they refer to.
+
+## 1b. Or prepare the manifest
+
 
 One JSON document, `researchmap-import-v1`, with 1 to 500 records:
 
@@ -51,7 +80,7 @@ A structurally invalid manifest is refused whole, with errors such as `manifest.
 
 ## 2. Stage and upload
 
-Choose the department, name the batch and stage the manifest. Then upload each record's PDF or Word file. Uploads use the normal type, size and malware checks.
+Choose the department, name the batch and stage the spreadsheet or manifest. With a spreadsheet, the files are uploaded for you; with a manifest, upload each record's PDF or Word file on the batch page. Uploads use the normal type, size and malware checks. A batch's department must be active.
 
 Staged files sit in `<DOCUMENT_STORAGE_PATH>/import-staging`, outside every authoritative table and outside the submission store, so storage reconciliation never removes them.
 

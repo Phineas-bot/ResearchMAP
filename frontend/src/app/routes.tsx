@@ -49,6 +49,7 @@ import { NotificationsPage } from "../features/notifications/NotificationsPage";
 import { AuditPage } from "../features/audit/AuditPage";
 import { ImportBatchPage } from "../features/imports/ImportBatchPage";
 import { ImportsPage } from "../features/imports/ImportsPage";
+import { ReferenceDataPage } from "../features/reference_data/ReferenceDataPage";
 
 function WorkspaceArea({ label }: { label: string }) {
   return (
@@ -113,6 +114,10 @@ function AuthenticatedApp({ me }: { me: Me }) {
         <Route path="audit" element={<AuditPage />} />
         <Route path="imports" element={<ImportsPage me={me} />} />
         <Route path="imports/:batchId" element={<ImportBatchPage me={me} />} />
+        <Route
+          path="research-administration"
+          element={<ReferenceDataPage me={me} />}
+        />
         <Route path="collaboration/new" element={<NewRequestPage me={me} />} />
         <Route
           path="collaboration/requests/:requestId/revise"
@@ -147,6 +152,7 @@ function AuthenticatedApp({ me }: { me: Me }) {
               "/collaboration",
               "/audit",
               "/imports",
+              "/research-administration",
             ].includes(item.to),
         ).map((item) => (
           <Route

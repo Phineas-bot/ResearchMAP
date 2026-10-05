@@ -849,6 +849,118 @@
       "success_http_status": 200
     },
     {
+      "id": "organization.administer",
+      "resource": "organization",
+      "action": "create-rename-deactivate-units",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication",
+          "expected_http_status": 401
+        },
+        "researcher": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
+          "expected_http_status": 403
+        },
+        "supervisor": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
+          "expected_http_status": 403
+        },
+        "reviewer": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
+          "expected_http_status": 403
+        },
+        "department_coordinator": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
+          "expected_http_status": 403
+        },
+        "faculty_administrator": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
+          "expected_http_status": 403
+        },
+        "research_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_research_administration.py::test_research_administrators_maintain_faculties_departments_and_periods",
+          "expected_http_status": 201
+        },
+        "system_administrator": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
+          "expected_http_status": 403
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_research_administration.py::test_research_administrators_maintain_faculties_departments_and_periods",
+        "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
+        "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication",
+        "backend/tests/test_research_administration.py::test_a_deactivated_department_takes_no_new_roles_sign_ups_or_imports"
+      ],
+      "required_capability": "workspace.research_administration",
+      "hidden_roles": [],
+      "success_http_status": 201
+    },
+    {
+      "id": "taxonomy.curate",
+      "resource": "taxonomy",
+      "action": "create-rename-deactivate-terms",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication",
+          "expected_http_status": 401
+        },
+        "researcher": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
+          "expected_http_status": 403
+        },
+        "supervisor": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
+          "expected_http_status": 403
+        },
+        "reviewer": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
+          "expected_http_status": 403
+        },
+        "department_coordinator": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
+          "expected_http_status": 403
+        },
+        "faculty_administrator": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
+          "expected_http_status": 403
+        },
+        "research_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_research_administration.py::test_terms_are_curated_with_unique_names_and_audit",
+          "expected_http_status": 201
+        },
+        "system_administrator": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
+          "expected_http_status": 403
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_research_administration.py::test_terms_are_curated_with_unique_names_and_audit",
+        "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
+        "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication",
+        "backend/tests/test_research_administration.py::test_areas_from_the_screen_drive_imports_and_deactivation_keeps_history"
+      ],
+      "required_capability": "workspace.research_administration",
+      "hidden_roles": [],
+      "success_http_status": 201
+    },
+    {
       "id": "audit.governance_search",
       "resource": "audit_record",
       "action": "search-minimal-scoped-evidence",

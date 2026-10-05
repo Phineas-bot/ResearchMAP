@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import Connection, Executable, RowMapping, Select, func, select
+from sqlalchemy import Connection, Executable, RowMapping, Select, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.organization.tables import academic_periods, departments, faculties
@@ -39,6 +39,15 @@ class AcademicPeriodRef:
 
 class DuplicateOrganizationCode(ValueError):
     """Raised when an organization code is already in use in its namespace."""
+
+
+class OrganizationRuleError(ValueError):
+    """An edit that would leave the organization inconsistent (RM-095)."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
 
 
 def get_faculty(connection: Connection, faculty_id: UUID) -> FacultyRef | None:
@@ -182,6 +191,105 @@ def create_academic_period(
         ),
     )
     return period
+
+
+def _changes(current: RowMapping, *, name: str | None, status: str | None) -> dict[str, str]:
+    changes: dict[str, str] = {}
+    if name is not None and name.strip() != current["name"]:
+        changes["name"] = name.strip()
+    if status is not None and status != current["status"]:
+        changes["status"] = status
+    return changes
+
+
+def update_faculty(
+    connection: Connection, faculty_id: UUID, *, name: str | None, status: str | None
+) -> tuple[FacultyRef, dict[str, str], dict[str, str]] | None:
+    """Rename or (de)activate a faculty; codes never change. None when it doesn't exist.
+
+    A faculty with active departments cannot be deactivated (RM-095 D3).
+    """
+    current = (
+        connection.execute(select(faculties).where(faculties.c.id == faculty_id).with_for_update())
+        .mappings()
+        .first()
+    )
+    if current is None:
+        return None
+    changes = _changes(current, name=name, status=status)
+    if changes.get("status") == "inactive":
+        active = connection.execute(
+            select(func.count())
+            .select_from(departments)
+            .where(departments.c.faculty_id == faculty_id, departments.c.status == "active")
+        ).scalar_one()
+        if active:
+            raise OrganizationRuleError(
+                "faculty_has_active_departments",
+                "Deactivate the faculty's departments first.",
+            )
+    if changes:
+        connection.execute(update(faculties).where(faculties.c.id == faculty_id).values(**changes))
+    before = {key: current[key] for key in changes}
+    found = get_faculty(connection, faculty_id)
+    assert found is not None
+    return found, before, changes
+
+
+def update_department(
+    connection: Connection, department_id: UUID, *, name: str | None, status: str | None
+) -> tuple[DepartmentRef, dict[str, str], dict[str, str]] | None:
+    """Rename or (de)activate a department; it can only be active in an active faculty."""
+    current = (
+        connection.execute(
+            select(departments).where(departments.c.id == department_id).with_for_update()
+        )
+        .mappings()
+        .first()
+    )
+    if current is None:
+        return None
+    changes = _changes(current, name=name, status=status)
+    if changes.get("status") == "active":
+        faculty = get_faculty(connection, current["faculty_id"])
+        if faculty is None or faculty.status != "active":
+            raise OrganizationRuleError(
+                "faculty_inactive", "Reactivate the department's faculty first."
+            )
+    if changes:
+        connection.execute(
+            update(departments).where(departments.c.id == department_id).values(**changes)
+        )
+    before = {key: current[key] for key in changes}
+    found = get_department(connection, department_id)
+    assert found is not None
+    return found, before, changes
+
+
+def update_academic_period(
+    connection: Connection, period_id: UUID, *, name: str | None, status: str | None
+) -> tuple[AcademicPeriodRef, dict[str, str], dict[str, str]] | None:
+    current = (
+        connection.execute(
+            select(academic_periods).where(academic_periods.c.id == period_id).with_for_update()
+        )
+        .mappings()
+        .first()
+    )
+    if current is None:
+        return None
+    changes = _changes(current, name=name, status=status)
+    if changes:
+        connection.execute(
+            update(academic_periods).where(academic_periods.c.id == period_id).values(**changes)
+        )
+    before = {key: current[key] for key in changes}
+    row = (
+        connection.execute(select(academic_periods).where(academic_periods.c.id == period_id))
+        .mappings()
+        .one()
+    )
+    return _period(row), before, changes
 
 
 def _insert(connection: Connection, statement: Executable) -> None:

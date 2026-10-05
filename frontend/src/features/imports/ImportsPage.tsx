@@ -16,12 +16,14 @@ import {
   summaryItems,
 } from "../../ui/forms";
 import { PageHeader } from "../../ui/PageHeader";
+import { SegmentedControl } from "../../ui/SegmentedControl";
 import { EmptyState, ProblemNotice, Skeleton } from "../../ui/States";
 import { ExactTime } from "../../ui/When";
 import type { Me } from "../identity/api";
 import { importKeys, stageBatch } from "./api";
 import { BATCH_STATE } from "./labels";
 import { useBatches, useDepartments } from "./queries";
+import { SpreadsheetStageForm } from "./SpreadsheetStageForm";
 
 const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
 
@@ -130,93 +132,120 @@ function StageBatchForm({ me }: { me: Me }) {
   ];
 
   return (
-    <section className="panel" aria-labelledby={`${labelId}-heading`}>
-      <div className="panel__head">
-        <h2 id={`${labelId}-heading`}>Stage a batch</h2>
-      </div>
-      <form
-        className="panel__body form"
-        noValidate
-        onSubmit={form.handleSubmit(
-          (values) => {
-            mutation.reset();
-            if (manifest === null) {
-              setManifestError(
-                manifestError ?? "Choose the batch's manifest file.",
-              );
-              setFocusKey((value) => value + 1);
-              return;
-            }
-            mutation.mutate(values);
-          },
-          () => setFocusKey((value) => value + 1),
-        )}
-      >
-        <ErrorSummary
-          action="staging the batch"
-          items={[
-            ...summaryItems(form.formState.errors, fields),
-            ...manifestProblems,
-          ]}
-          focusKey={focusKey}
-        />
-        <ProblemNotice
-          error={formLevelError(mutation.error)}
-          fallback="The batch couldn't be staged. Nothing was recorded."
-        />
-        <Field
-          id={departmentId}
-          label="Department"
-          hint="One department per batch. Its coordinator or faculty administrator approves it."
-          error={form.formState.errors.department_id?.message}
-        >
-          <SelectInput {...form.register("department_id")}>
-            <option value="">Choose a department</option>
-            {(departments.data?.items ?? []).map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </SelectInput>
-        </Field>
-        <Field
-          id={labelId}
-          label="Batch name"
-          error={form.formState.errors.label?.message}
-        >
-          <input className="input" {...form.register("label")} />
-        </Field>
-        <Field
-          id={manifestId}
-          label="Manifest"
-          hint="A researchmap-import-v1 JSON file, up to 500 records. Upload each record's file after staging."
-          error={
-            manifestError ??
-            (manifestProblems.length > 0
-              ? "See the problems listed above."
-              : undefined)
+    <form
+      className="form"
+      noValidate
+      aria-label="Stage from a manifest"
+      onSubmit={form.handleSubmit(
+        (values) => {
+          mutation.reset();
+          if (manifest === null) {
+            setManifestError(
+              manifestError ?? "Choose the batch's manifest file.",
+            );
+            setFocusKey((value) => value + 1);
+            return;
           }
-        >
-          <input
-            className="file-input"
-            type="file"
-            accept="application/json,.json"
-            onChange={(event) => void readManifest(event.target.files?.[0])}
-          />
-        </Field>
-        {manifestRecords !== null ? (
-          <p className="muted" role="status">
-            Manifest ready: {manifestRecords.toLocaleString("en-GB")}{" "}
-            {manifestRecords === 1 ? "record" : "records"}. The server checks it
-            when you stage the batch.
-          </p>
-        ) : null}
-        <div className="form-actions">
-          <Button type="submit" variant="primary" disabled={mutation.isPending}>
-            {mutation.isPending ? "Staging…" : "Stage batch"}
-          </Button>
-        </div>
-      </form>
+          mutation.mutate(values);
+        },
+        () => setFocusKey((value) => value + 1),
+      )}
+    >
+      <ErrorSummary
+        action="staging the batch"
+        items={[
+          ...summaryItems(form.formState.errors, fields),
+          ...manifestProblems,
+        ]}
+        focusKey={focusKey}
+      />
+      <ProblemNotice
+        error={formLevelError(mutation.error)}
+        fallback="The batch couldn't be staged. Nothing was recorded."
+      />
+      <Field
+        id={departmentId}
+        label="Department"
+        hint="One department per batch. Its coordinator or faculty administrator approves it."
+        error={form.formState.errors.department_id?.message}
+      >
+        <SelectInput {...form.register("department_id")}>
+          <option value="">Choose a department</option>
+          {(departments.data?.items ?? []).map((department) => (
+            <option key={department.id} value={department.id}>
+              {department.name}
+            </option>
+          ))}
+        </SelectInput>
+      </Field>
+      <Field
+        id={labelId}
+        label="Batch name"
+        error={form.formState.errors.label?.message}
+      >
+        <input className="input" {...form.register("label")} />
+      </Field>
+      <Field
+        id={manifestId}
+        label="Manifest"
+        hint="A researchmap-import-v1 JSON file, up to 500 records. Upload each record's file after staging."
+        error={
+          manifestError ??
+          (manifestProblems.length > 0
+            ? "See the problems listed above."
+            : undefined)
+        }
+      >
+        <input
+          className="file-input"
+          type="file"
+          accept="application/json,.json"
+          onChange={(event) => void readManifest(event.target.files?.[0])}
+        />
+      </Field>
+      {manifestRecords !== null ? (
+        <p className="muted" role="status">
+          Manifest ready: {manifestRecords.toLocaleString("en-GB")}{" "}
+          {manifestRecords === 1 ? "record" : "records"}. The server checks it
+          when you stage the batch.
+        </p>
+      ) : null}
+      <div className="form-actions">
+        <Button type="submit" variant="primary" disabled={mutation.isPending}>
+          {mutation.isPending ? "Staging…" : "Stage batch"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+type Source = "spreadsheet" | "manifest";
+
+/** RM-095: the spreadsheet template is the default; a JSON manifest still works. */
+function StageBatchPanel({ me }: { me: Me }) {
+  const headingId = useId();
+  const [source, setSource] = useState<Source>("spreadsheet");
+  return (
+    <section className="panel" aria-labelledby={headingId}>
+      <div className="panel__head">
+        <h2 id={headingId}>Stage a batch</h2>
+      </div>
+      <div className="panel__body form">
+        <SegmentedControl<Source>
+          label="Stage from"
+          value={source}
+          options={[
+            { value: "spreadsheet", label: "Spreadsheet" },
+            { value: "manifest", label: "Manifest (JSON)" },
+          ]}
+          onValueChange={setSource}
+        />
+        {source === "spreadsheet" ? (
+          <SpreadsheetStageForm me={me} />
+        ) : (
+          <StageBatchForm me={me} />
+        )}
+      </div>
     </section>
   );
 }
@@ -230,7 +259,7 @@ export function ImportsPage({ me }: { me: Me }) {
   return (
     <div className="page imports-page">
       <PageHeader title="Historical import" description={VISIBILITY} />
-      {administrator ? <StageBatchForm me={me} /> : null}
+      {administrator ? <StageBatchPanel me={me} /> : null}
       {batches.isPending ? (
         <Skeleton label="Loading import batches…" rows={3} />
       ) : null}
@@ -247,7 +276,7 @@ export function ImportsPage({ me }: { me: Me }) {
         <EmptyState icon="doc" title="No import batches yet">
           <p>
             {administrator
-              ? "Stage a batch from an approved manifest to start."
+              ? "Stage a batch from the spreadsheet template or a manifest to start."
               : "Batches for your department or faculty appear here when they are staged."}
           </p>
         </EmptyState>

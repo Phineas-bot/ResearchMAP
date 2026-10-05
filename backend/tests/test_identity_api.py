@@ -279,14 +279,9 @@ ADMIN_REQUESTS = [
         "/admin/users/{target}/researcher-profile",
         {"department_id": str(uuid4()), "researcher_type": "bsc_student"},
     ),
-    ("POST", "/admin/faculties", {"code": "ENG", "name": "Engineering"}),
-    ("POST", "/admin/departments", {"code": "EE", "name": "EE", "faculty_id": str(uuid4())}),
-    (
-        "POST",
-        "/admin/academic-periods",
-        {"code": "P", "name": "P", "starts_on": "2026-01-01", "ends_on": "2026-06-30"},
-    ),
 ]
+# Organization administration moved to the Research Administrator (RM-095); its denials
+# are tested in test_research_administration.py.
 
 
 @pytest.mark.parametrize(("method", "path", "body"), ADMIN_REQUESTS)
@@ -466,29 +461,6 @@ def test_the_last_administrator_cannot_be_removed(
     assert revoke.json()["error"]["code"] == "last_administrator"
     assert deactivate.status_code == 409
     assert deactivate.json()["error"]["code"] == "cannot_deactivate_self"
-
-
-def test_organization_units_are_readable_and_administered_with_audit(
-    client: TestClient, database: Engine, people: dict[str, UUID]
-) -> None:
-    me = sign_in(client, "admin")
-
-    created = client.post(
-        f"{API}/admin/faculties", json={"code": "ENG", "name": "Engineering"}, headers=csrf(me)
-    )
-    duplicate = client.post(
-        f"{API}/admin/faculties", json={"code": "ENG", "name": "Again"}, headers=csrf(me)
-    )
-
-    assert created.status_code == 201
-    assert duplicate.status_code == 409
-    assert {item["code"] for item in client.get(f"{API}/faculties").json()["items"]} == {
-        "ENG",
-        "SCI",
-    }
-    with database.connect() as connection:
-        trail = audit_trail(connection, resource_id=UUID(str(body(created)["id"])))
-    assert [record.action for record in trail] == ["organization.faculty_created"]
 
 
 # --- Persistence guarantees ----------------------------------------------------------

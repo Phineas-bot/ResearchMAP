@@ -1,0 +1,52 @@
+/* Reference data (RM-095). Colours come only from tokens. */
+
+.reference-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding-top: var(--space-5);
+}
+
+.reference-rows {
+  --rows-columns: minmax(0, 1.6fr) 6rem minmax(0, 1.4fr);
+  margin-bottom: var(--space-4);
+}
+
+.rows--terms {
+  --rows-columns: minmax(0, 1.6fr) 6rem 6rem minmax(0, 1.4fr);
+}
+
+.reference-row {
+  display: grid;
+  grid-template-columns: var(
+    --rows-columns,
+    minmax(0, 1.6fr) 6rem minmax(0, 1.4fr)
+  );
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.reference-row__who {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.reference-row__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+@media (max-width: 900px) {
+  .reference-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .reference-row__actions {
+    align-items: flex-start;
+  }
+}
