@@ -1253,7 +1253,8 @@
       },
       "enforcement_evidence": [
         "backend/tests/test_public_portal.py::test_public_search_and_detail_expose_only_the_approved_snapshot",
-        "backend/tests/test_public_portal.py::test_public_read_path_uses_only_the_publication_projection"
+        "backend/tests/test_public_portal.py::test_public_read_path_uses_only_the_publication_projection",
+        "backend/tests/test_public_homepage.py::test_faculty_counts_and_filters_come_from_published_records"
       ],
       "allowed_roles": [
         "public",

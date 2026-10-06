@@ -36,6 +36,7 @@ import {
   PublicationReviewPage,
 } from "../features/publication/PublicationPages";
 import { CollaborationPage } from "../features/collaboration/CollaborationPage";
+import { HomePage } from "../features/public_portal/HomePage";
 import {
   PublicLayout,
   PublicRecordPage,
@@ -72,7 +73,7 @@ function AuthenticatedApp({ me }: { me: Me }) {
   return (
     <Routes>
       <Route element={<AppShell me={me} />}>
-        <Route index element={<DashboardPage me={me} />} />
+        <Route path="workspace" element={<DashboardPage me={me} />} />
         <Route
           path="admin/users"
           element={<UserAdministrationPage me={me} />}
@@ -139,7 +140,7 @@ function AuthenticatedApp({ me }: { me: Me }) {
         {NAVIGATION.filter(
           (item) =>
             ![
-              "/",
+              "/workspace",
               "/admin/users",
               "/proposals",
               "/review-queue",
@@ -161,7 +162,7 @@ function AuthenticatedApp({ me }: { me: Me }) {
             element={<WorkspaceArea label={item.label} />}
           />
         ))}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/workspace" replace />} />
       </Route>
     </Routes>
   );
@@ -204,6 +205,8 @@ function RequireSession() {
 export function AppRoutes() {
   return (
     <Routes>
+      {/* RM-097: the public homepage, for everyone, signed in or not. */}
+      <Route path="/" element={<HomePage />} />
       <Route path="/sign-in" element={<SignInPage />} />
       {/* RM-071: anonymous public research, outside the session check. */}
       <Route path="/public" element={<PublicLayout />}>

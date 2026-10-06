@@ -34,7 +34,8 @@
     ],
     "public_projection": [
       "backend/tests/test_public_portal.py::test_unapproved_and_unselected_research_stays_private",
-      "backend/tests/test_public_portal.py::test_public_read_path_uses_only_the_publication_projection"
+      "backend/tests/test_public_portal.py::test_public_read_path_uses_only_the_publication_projection",
+      "backend/tests/test_public_homepage.py::test_hidden_research_never_reaches_the_homepage_data"
     ]
   },
   "security_review": {

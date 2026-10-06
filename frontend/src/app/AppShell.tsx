@@ -114,7 +114,7 @@ function PhoneMenu({
               <li key={item.to}>
                 <NavLink
                   to={item.to}
-                  end={item.to === "/"}
+                  end={item.to === "/workspace"}
                   onClick={() => setOpen(false)}
                 >
                   {item.label}
@@ -147,7 +147,7 @@ export function AppShell({ me }: { me: Me }) {
               switching={switchRole.isPending}
               onSwitchRole={(assignmentId) => switchRole.mutate(assignmentId)}
             />
-            <Brand home="/" />
+            <Brand home="/workspace" />
           </div>
           <GlobalSearch />
           <div className="shell-header__tools">
@@ -169,7 +169,7 @@ export function AppShell({ me }: { me: Me }) {
           <ul>
             {items.map((item) => (
               <li key={item.to}>
-                <NavLink to={item.to} end={item.to === "/"}>
+                <NavLink to={item.to} end={item.to === "/workspace"}>
                   {item.label}
                 </NavLink>
               </li>

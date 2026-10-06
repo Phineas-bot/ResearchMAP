@@ -111,7 +111,7 @@ function Unavailable({ error }: { error: unknown }) {
   return (
     <div className="page">
       <PageHeader
-        breadcrumb={[{ label: "Dashboard", to: "/" }]}
+        breadcrumb={[{ label: "Dashboard", to: "/workspace" }]}
         title="Research work unavailable"
       />
       {isApiProblemError(error) && error.code === "not_found" ? (
@@ -164,7 +164,10 @@ export function ResearchWorkPage({ me }: { me: Me }) {
   return (
     <div className="page">
       <PageHeader
-        breadcrumb={[{ label: "Dashboard", to: "/" }, { label: data.title }]}
+        breadcrumb={[
+          { label: "Dashboard", to: "/workspace" },
+          { label: data.title },
+        ]}
         title={data.title}
         meta={
           <>

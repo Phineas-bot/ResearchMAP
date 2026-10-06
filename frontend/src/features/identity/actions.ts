@@ -26,7 +26,7 @@ export function useSwitchRole(me: Me) {
       switchActiveRole(me.csrf_token, assignmentId),
     onSuccess: (updated) => {
       resetCache(updated);
-      navigate("/", { replace: true });
+      navigate("/workspace", { replace: true });
     },
   });
 }

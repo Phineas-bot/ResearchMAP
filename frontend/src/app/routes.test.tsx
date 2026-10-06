@@ -101,7 +101,7 @@ describe("identity-aware workspace", () => {
           }),
         ),
     });
-    renderAt("/");
+    renderAt("/workspace");
 
     fireEvent.change(await screen.findByLabelText("Active role"), {
       target: { value: "a-supervise" },
@@ -128,7 +128,7 @@ describe("identity-aware workspace", () => {
       "GET /api/v1/me": () => json(200, me({ password_change_required: true })),
     });
 
-    renderAt("/");
+    renderAt("/workspace");
 
     expect(
       await screen.findByRole("heading", { name: "Choose a new password" }),
@@ -142,7 +142,7 @@ describe("identity-aware workspace", () => {
       "GET /api/v1/system/readiness": readiness,
       "POST /api/v1/auth/sign-out": () => json(204),
     });
-    renderAt("/");
+    renderAt("/workspace");
 
     fireEvent.keyDown(
       await screen.findByRole("button", { name: "Account: Rui" }),

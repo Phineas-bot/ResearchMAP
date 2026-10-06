@@ -64,7 +64,7 @@ describe("forced password change", () => {
     const calls = mockApi({
       "GET /api/v1/me": () => json(200, me({ password_change_required: true })),
     });
-    renderAt("/");
+    renderAt("/workspace");
 
     fireEvent.change(await screen.findByLabelText("Temporary password"), {
       target: { value: "temporary-password-1" },
@@ -98,7 +98,7 @@ describe("forced password change", () => {
         json(200, { items: [], page: 1, page_size: 100, total: 0 }),
       "GET /api/v1/system/readiness": readiness,
     });
-    renderAt("/");
+    renderAt("/workspace");
 
     fireEvent.change(await screen.findByLabelText("Temporary password"), {
       target: { value: "temporary-password-1" },

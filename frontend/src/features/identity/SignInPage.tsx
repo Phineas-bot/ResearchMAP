@@ -75,7 +75,8 @@ export function SignInPage() {
   const resetCache = useResetWorkspaceCache();
   const navigate = useNavigate();
   const location = useLocation();
-  const returnTo = (location.state as { from?: string } | null)?.from ?? "/";
+  const returnTo =
+    (location.state as { from?: string } | null)?.from ?? "/workspace";
   // RM-094: university-email sign-in comes first whenever it is switched on.
   const options = useQuery({
     queryKey: ["identity", "sign-in-options"],

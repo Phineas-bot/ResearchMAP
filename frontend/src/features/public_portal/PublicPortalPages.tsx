@@ -13,8 +13,6 @@ import { Field, SelectInput } from "../../ui/Field";
 import { Icon } from "../../ui/Icon";
 import { PageHeader } from "../../ui/PageHeader";
 import { EmptyState, ProblemNotice, Skeleton } from "../../ui/States";
-import { RESEARCH_TYPE_LABELS } from "../proposals/api";
-import { OUTPUT_TYPE_LABELS } from "../submissions/api";
 import {
   fullTextUrl,
   getPublicAreas,
@@ -23,48 +21,15 @@ import {
   publicKeys,
   searchPublicResearch,
 } from "./api";
+import {
+  outputType,
+  publishedOn,
+  releaseTime,
+  researchType,
+  VISIBILITY,
+} from "./format";
 
 export const PUBLIC_HOME = "/public/research";
-const VISIBILITY =
-  "Only research the institution has approved for public release appears here. Internal submissions, reviews and integrity evidence are never public.";
-
-const published = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-const utcExact = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "UTC",
-});
-
-/** The recorded UTC release time, shown in UTC so it matches the approved embargo. */
-function releaseTime(value: string): string {
-  return utcExact.format(new Date(value)) + " UTC";
-}
-
-function publishedOn(value: string): string {
-  return published.format(new Date(value + "T00:00:00Z"));
-}
-
-function researchType(value: string | null): string | null {
-  if (value === null) return null;
-  return (
-    RESEARCH_TYPE_LABELS[value as keyof typeof RESEARCH_TYPE_LABELS] ?? value
-  );
-}
-
-function outputType(value: string | null): string | null {
-  if (value === null) return null;
-  return OUTPUT_TYPE_LABELS[value as keyof typeof OUTPUT_TYPE_LABELS] ?? value;
-}
-
 /** A light frame for anonymous visitors: no session is read or required. */
 export function PublicLayout() {
   return (
@@ -143,8 +108,10 @@ export function PublicSearchPage() {
   const query = params.get("q") ?? "";
   const area = params.get("area") ?? "";
   const author = params.get("author") ?? "";
+  const faculty = params.get("faculty") ?? "";
+  const department = params.get("department") ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
-  const search = { query, area, author, page };
+  const search = { query, area, author, faculty, department, page };
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { query, area },
@@ -169,6 +136,8 @@ export function PublicSearchPage() {
     if (merged.query) values.set("q", merged.query);
     if (merged.area) values.set("area", merged.area);
     if (merged.author) values.set("author", merged.author);
+    if (merged.faculty) values.set("faculty", merged.faculty);
+    if (merged.department) values.set("department", merged.department);
     if (merged.page > 1) values.set("page", String(merged.page));
     setParams(values);
   }
@@ -218,6 +187,19 @@ export function PublicSearchPage() {
           </Button>
         </p>
       ) : null}
+      {faculty || department ? (
+        <p className="public-filter">
+          Showing research from{" "}
+          <strong>{[department, faculty].filter(Boolean).join(", ")}</strong>.{" "}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => go({ faculty: "", department: "" })}
+          >
+            Show all faculties
+          </Button>
+        </p>
+      ) : null}
 
       {results.isPending ? (
         <Skeleton label="Loading published research…" rows={4} />
@@ -232,7 +214,7 @@ export function PublicSearchPage() {
         />
       ) : null}
       {data && data.total === 0 ? (
-        query || area || author ? (
+        query || area || author || faculty || department ? (
           <EmptyState icon="search" title="No published research matches">
             <p>Try other words or choose all research areas.</p>
           </EmptyState>

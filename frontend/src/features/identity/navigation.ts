@@ -40,7 +40,7 @@ const AUDIT_CAPABILITIES = [
 ] as const;
 
 export const NAVIGATION: readonly NavigationItem[] = [
-  { to: "/", label: "Dashboard", capability: null },
+  { to: "/workspace", label: "Dashboard", capability: null },
   { to: "/proposals", label: "Proposals", capability: "workspace.research" },
   // Every role with research works opens the same portfolio, filtered by the server.
   { to: "/research", label: "Research", capability: "workspace.research" },
