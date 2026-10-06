@@ -188,6 +188,34 @@ def test_researchers_propose_and_scoped_staff_decide_with_audit(
     ]
 
 
+def test_renaming_a_verified_technology_reprojects_its_works(
+    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
+) -> None:
+    ids = terms(database)
+    work_id = approved_work(app_factory)
+    owner = Actor(app_factory(), "researcher")
+    coordinator = Actor(app_factory(), "coordinator").act_as("department_coordinator")
+    entry = body(propose(owner, work_id, "technologies", ids["LoRaWAN"]))
+    assert decide(coordinator, work_id, "technologies", entry["id"], "VERIFY").status_code == 200
+    before = queued_digest(database, work_id)
+
+    person(app_factory, "ari", "Ari Archivist", [{"role_code": "research_administrator"}])
+    curator = Actor(app_factory(), "ari")
+    renamed = curator.client.patch(
+        f"{API}/admin/taxonomy/technologies/{ids['LoRaWAN']}",
+        json={"name": "LoRaWAN 1.1"},
+        headers=csrf(curator.me),
+    )
+    assert renamed.status_code == 200, renamed.text
+
+    with database.connect() as connection:
+        snapshot = authoritative_snapshot(connection, UUID(work_id))
+    assert snapshot is not None
+    technology = next(node for node in snapshot.nodes if node.label == "Technology")
+    assert technology.properties["name"] == "LoRaWAN 1.1"
+    assert queued_digest(database, work_id) == snapshot.digest != before
+
+
 def test_verification_needs_an_active_term_and_rejection_does_not(
     app_factory: AppFactory, database: Engine, people: dict[str, UUID]
 ) -> None:

@@ -51,6 +51,15 @@ in [research classification](../api/research-classification.md).
 **When the graph updates:** any decision that changes what is verified queues the work's
 re-projection. Area exploration still traverses `BELONGS_TO` only.
 
+**Upgrading to `rm-096-v1`:** the new version changes every work's digest, but existing
+checkpoints would stay `SYNCED` until something re-queued their work. Migration
+`20261022_0031` therefore queues the worker's one-time catch-up job
+(`catch_up_graph_projection`, keyed by the projection version). The job queues every work
+whose graph is out of date and skips works already current. No manual step is needed,
+and Neo4j isn't touched until each work's normal projection job runs.
+
+A future projection-version change should ship the same kind of migration.
+
 ## Operations and recovery
 
 Run commands inside the API container so they use the configured private database connections:

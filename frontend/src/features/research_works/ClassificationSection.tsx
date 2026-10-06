@@ -1,16 +1,23 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
   useMutation,
   useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { useId, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { z } from "zod";
 
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { ErrorSummary } from "../../ui/ErrorSummary";
 import { Field, SelectInput } from "../../ui/Field";
-import { formLevelError } from "../../ui/forms";
+import {
+  applyServerErrors,
+  formLevelError,
+  summaryItems,
+} from "../../ui/forms";
 import { SegmentedControl } from "../../ui/SegmentedControl";
 import { ProblemNotice, Skeleton } from "../../ui/States";
 import type { BadgeTone } from "../../ui/status";
@@ -20,7 +27,6 @@ import { useAssistanceStatus } from "../ai_assistance/queries";
 import type { Me } from "../identity/api";
 import { useSubmissions } from "../submissions/queries";
 import {
-  type ClassificationDecision,
   type ClassificationEntry,
   type ClassificationKind,
   classificationKeys,
@@ -97,6 +103,15 @@ function useAreaSuggestions(workId: string, enabled: boolean): TermOption[] {
   return [...found.values()];
 }
 
+const decisionSchema = z.object({
+  decision: z.enum(["VERIFY", "REJECT"]),
+  note: z
+    .string()
+    .trim()
+    .max(NOTE_MAX, "Keep the note to 500 characters or fewer."),
+});
+type DecisionValues = z.infer<typeof decisionSchema>;
+
 function DecisionForm({
   me,
   workId,
@@ -110,17 +125,23 @@ function DecisionForm({
 }) {
   const noteId = useId();
   const queryClient = useQueryClient();
-  const [decision, setDecision] = useState<ClassificationDecision>(
-    entry.state === "VERIFIED" ? "REJECT" : "VERIFY",
-  );
-  const [note, setNote] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
   const [focusKey, setFocusKey] = useState(0);
+  const form = useForm<DecisionValues>({
+    resolver: zodResolver(decisionSchema),
+    shouldFocusError: false,
+    defaultValues: {
+      decision: entry.state === "VERIFIED" ? "REJECT" : "VERIFY",
+      note: "",
+    },
+  });
+  const fields = [{ name: "note" as const, id: noteId, label: "Note" }];
+  const decision = useWatch({ control: form.control, name: "decision" });
+  const note = useWatch({ control: form.control, name: "note" });
   const mutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (values: DecisionValues) =>
       decideClassification(me.csrf_token, workId, entry, {
-        decision,
-        note: note.trim() || null,
+        decision: values.decision,
+        note: values.note || null,
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({
@@ -128,31 +149,26 @@ function DecisionForm({
       });
       onDone();
     },
+    onError: (error) => {
+      if (applyServerErrors(error, form.setError, fields)) {
+        setFocusKey((count) => count + 1);
+      }
+    },
   });
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (note.trim().length > NOTE_MAX) {
-      setProblem("Keep the note to 500 characters or fewer.");
-      setFocusKey((count) => count + 1);
-      return;
-    }
-    setProblem(null);
-    mutation.mutate();
-  }
 
   return (
     <form
       className="form classification-decision"
       noValidate
       aria-label={`Decide on ${entry.term.name}`}
-      onSubmit={submit}
+      onSubmit={form.handleSubmit(
+        (values) => mutation.mutate(values),
+        () => setFocusKey((count) => count + 1),
+      )}
     >
       <ErrorSummary
         action="recording the decision"
-        items={
-          problem ? [{ fieldId: noteId, label: "Note", message: problem }] : []
-        }
+        items={summaryItems(form.formState.errors, fields)}
         focusKey={focusKey}
       />
       <ProblemNotice
@@ -167,7 +183,7 @@ function DecisionForm({
           { value: "REJECT" as const, label: "Reject" },
         ]}
         onValueChange={(next) => {
-          setDecision(next);
+          form.setValue("decision", next);
           mutation.reset();
         }}
       />
@@ -175,23 +191,14 @@ function DecisionForm({
         id={noteId}
         label="Note (optional)"
         hint="It stays with the decision."
-        error={problem ?? undefined}
+        error={form.formState.errors.note?.message}
         aside={
           <span className="num">
             {note.trim().length.toLocaleString("en-GB")} of {NOTE_MAX}
           </span>
         }
       >
-        <textarea
-          className="input"
-          rows={2}
-          value={note}
-          onChange={(event) => {
-            setNote(event.target.value);
-            setProblem(null);
-            mutation.reset();
-          }}
-        />
+        <textarea className="input" rows={2} {...form.register("note")} />
       </Field>
       <div className="form-actions">
         <Button variant="secondary" onClick={onDone}>
@@ -297,6 +304,18 @@ function EntryRow({
   );
 }
 
+const PROPOSAL_SCHEMAS: Record<
+  ClassificationKind,
+  z.ZodType<{ term_id: string }, { term_id: string }>
+> = {
+  "research-areas": z.object({
+    term_id: z.string().min(1, "Choose a research area to propose."),
+  }),
+  technologies: z.object({
+    term_id: z.string().min(1, "Choose a technology to propose."),
+  }),
+};
+
 function ProposeForm({
   me,
   workId,
@@ -312,34 +331,37 @@ function ProposeForm({
 }) {
   const selectId = useId();
   const queryClient = useQueryClient();
-  const [termId, setTermId] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
   const [focusKey, setFocusKey] = useState(0);
   const { singular } = KINDS[kind];
+  const form = useForm<{ term_id: string }>({
+    resolver: zodResolver(PROPOSAL_SCHEMAS[kind]),
+    shouldFocusError: false,
+    defaultValues: { term_id: "" },
+  });
+  const fields = [
+    { name: "term_id" as const, id: selectId, label: `Propose a ${singular}` },
+  ];
   const mutation = useMutation({
-    mutationFn: () =>
-      proposeClassification(me.csrf_token, workId, { kind, term_id: termId }),
+    mutationFn: (values: { term_id: string }) =>
+      proposeClassification(me.csrf_token, workId, {
+        kind,
+        term_id: values.term_id,
+      }),
     onSuccess: () => {
-      setTermId("");
+      form.reset({ term_id: "" });
       void queryClient.invalidateQueries({
         queryKey: classificationKeys.work(workId),
       });
+    },
+    onError: (error) => {
+      if (applyServerErrors(error, form.setError, fields)) {
+        setFocusKey((count) => count + 1);
+      }
     },
   });
   const offered = suggestions.filter((item) =>
     options.some((option) => option.id === item.id),
   );
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!termId) {
-      setProblem(`Choose a ${singular} to propose.`);
-      setFocusKey((count) => count + 1);
-      return;
-    }
-    setProblem(null);
-    mutation.mutate();
-  }
 
   if (options.length === 0) {
     return (
@@ -353,35 +375,27 @@ function ProposeForm({
       className="form classification-propose"
       noValidate
       aria-label={`Propose a ${singular}`}
-      onSubmit={submit}
+      onSubmit={form.handleSubmit(
+        (values) => mutation.mutate(values),
+        () => setFocusKey((count) => count + 1),
+      )}
     >
       <ErrorSummary
         action="proposing"
-        items={
-          problem
-            ? [{ fieldId: selectId, label: "Proposal", message: problem }]
-            : []
-        }
+        items={summaryItems(form.formState.errors, fields)}
         focusKey={focusKey}
       />
       <ProblemNotice
-        error={mutation.error}
+        error={formLevelError(mutation.error)}
         fallback="The proposal couldn't be recorded. Nothing was changed."
       />
       <Field
         id={selectId}
         label={`Propose a ${singular}`}
         hint="From the institution's active list. Staff verify each proposal."
-        error={problem ?? undefined}
+        error={form.formState.errors.term_id?.message}
       >
-        <SelectInput
-          value={termId}
-          onChange={(event) => {
-            setTermId(event.target.value);
-            setProblem(null);
-            mutation.reset();
-          }}
-        >
+        <SelectInput {...form.register("term_id")}>
           <option value="">Choose…</option>
           {options.map((option) => (
             <option key={option.id} value={option.id}>
@@ -399,8 +413,8 @@ function ProposeForm({
               variant="advisory"
               size="sm"
               onClick={() => {
-                setTermId(item.id);
-                setProblem(null);
+                form.setValue("term_id", item.id);
+                form.clearErrors();
                 mutation.reset();
               }}
             >

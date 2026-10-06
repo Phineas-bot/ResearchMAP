@@ -10,7 +10,11 @@ from app.governance_audit.public import record_audit
 from app.identity.public import utc_now
 from app.research_knowledge.graph_adapter import GraphAdapterUnavailable, GraphProjector
 from app.research_knowledge.graph_projection import authoritative_snapshot
-from app.research_knowledge.graph_state import GRAPH_PROJECTION_JOB, queue_graph_projection
+from app.research_knowledge.graph_state import (
+    GRAPH_CATCH_UP_JOB,
+    GRAPH_PROJECTION_JOB,
+    queue_graph_projection,
+)
 from app.research_knowledge.tables import graph_projection_states
 from app.research_lifecycle.events import (
     ASSIGNMENT_ENDED,
@@ -21,6 +25,7 @@ from app.research_lifecycle.events import (
     SUPERVISOR_ASSIGNED,
     WORKFLOW_TRANSITIONED,
 )
+from app.research_lifecycle.public import graph_work_ids
 from app.system.work import ClaimedJob, JobHandler, OutboxEvent, OutboxHandler
 
 
@@ -156,9 +161,23 @@ def graph_outbox_handlers() -> dict[str, OutboxHandler]:
     }
 
 
+def catch_up_graph_projection(connection: Connection, job: ClaimedJob) -> None:
+    """Queue every work whose authoritative graph differs from its checkpoint.
+
+    After a projection-version change every digest changes, so each work is re-projected;
+    a work already current is skipped. Idempotent, so a retry is safe.
+    """
+    now = utc_now()
+    for work_id in graph_work_ids(connection):
+        queue_graph_projection(connection, work_id, correlation_id=job.correlation_id, now=now)
+
+
 def graph_job_handlers(graph: GraphProjector) -> dict[str, JobHandler]:
     return {
-        GRAPH_PROJECTION_JOB: lambda connection, job: project_verified_graph(connection, job, graph)
+        GRAPH_PROJECTION_JOB: lambda connection, job: project_verified_graph(
+            connection, job, graph
+        ),
+        GRAPH_CATCH_UP_JOB: catch_up_graph_projection,
     }
 
 

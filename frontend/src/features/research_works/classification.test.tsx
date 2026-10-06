@@ -7,7 +7,15 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { header, json, me, mockApi, renderAt, role } from "../../test/api";
+import {
+  header,
+  json,
+  me,
+  mockApi,
+  problem,
+  renderAt,
+  role,
+} from "../../test/api";
 import {
   assistanceOn,
   assistanceReport,
@@ -266,6 +274,76 @@ describe("research classification (RM-096)", () => {
     expect(
       calls.some((call) => call.key.startsWith("POST /api/v1/research-works")),
     ).toBe(false);
+  });
+
+  it("attaches server validation to the choice and explains refusals", async () => {
+    mockApi({
+      "GET /api/v1/me": () => json(200, me()),
+      ...work,
+      "GET /api/v1/research-works/w1/classifications": () =>
+        json(
+          200,
+          classified({
+            can_propose: true,
+            options: {
+              research_areas: [
+                { id: "a1", name: "Building energy" },
+                { id: "a2", name: "Water quality" },
+              ],
+              technologies: [],
+            },
+          }),
+        ),
+      "POST /api/v1/research-works/w1/classifications": [
+        () =>
+          json(422, {
+            error: {
+              code: "validation_failed",
+              message: "The request is not valid.",
+              details: {
+                field_errors: [
+                  {
+                    field: "body.term_id",
+                    message: "Input should be a valid UUID",
+                  },
+                ],
+              },
+              request_id: "req-1",
+            },
+          }),
+        () =>
+          problem(
+            409,
+            "classification_rejected",
+            "This term was rejected for this work. A coordinator can reconsider it.",
+          ),
+      ],
+    });
+    renderAt("/research-works/w1");
+
+    const areas = await within(await section()).findByRole("region", {
+      name: "Research areas",
+    });
+    const form = within(areas).getByRole("form", {
+      name: "Propose a research area",
+    });
+    const select = within(form).getByRole("combobox", {
+      name: "Propose a research area",
+    });
+    fireEvent.change(select, { target: { value: "a1" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Propose" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "Input should be a valid UUID",
+    );
+    expect(select).toHaveAccessibleDescription(/Input should be a valid UUID/);
+
+    fireEvent.change(select, { target: { value: "a2" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Propose" }));
+    expect(
+      await within(form).findByText(
+        "This term was rejected for this work. A coordinator can reconsider it.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("lets scoped staff verify or reject with a note", async () => {
