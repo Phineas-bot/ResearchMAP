@@ -90,7 +90,8 @@ Every administration endpoint requires `identity.administration` on the active r
 | `POST /api/v1/admin/users/{id}/role-assignments` | Grant a role. The scope must match the role's level (`422 invalid_role_scope`); duplicates return `409 role_already_assigned`. |
 | `DELETE /api/v1/admin/users/{id}/role-assignments/{assignment_id}` | Revoke an assignment |
 | `PUT /api/v1/admin/users/{id}/researcher-profile` | Create or update a researcher profile |
-| `POST /api/v1/admin/faculties`, `/admin/departments`, `/admin/academic-periods` | Create organization units (`409 code_in_use`) |
+
+Faculties, departments and academic periods are maintained by the Research Administrator since RM-095; see [reference data](reference-data.md).
 
 Two guards protect administrator access:
 - `409 cannot_deactivate_self`: administrators cannot deactivate their own account.

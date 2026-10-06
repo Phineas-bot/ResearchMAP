@@ -14,6 +14,7 @@ REQUIRED_JOURNEYS = {
     "review",
     "discovery",
     "public_portal",
+    "reference_data",
 }
 REQUIRED_DIMENSIONS = {"semantics", "keyboard", "focus", "responsive"}
 

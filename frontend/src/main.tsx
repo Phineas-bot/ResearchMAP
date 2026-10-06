@@ -16,6 +16,7 @@ import "./features/standards/standards.css";
 import "./features/ai_assistance/ai_assistance.css";
 import "./features/compliance/compliance.css";
 import "./features/imports/imports.css";
+import "./features/reference_data/reference_data.css";
 import "./features/submission_reviews/submission_reviews.css";
 import "./features/similarity/similarity.css";
 import "./features/search/search.css";

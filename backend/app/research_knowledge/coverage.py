@@ -221,7 +221,7 @@ def _classifications(
         .where(
             link.c.research_work_id.in_(work_ids),
             link.c.validation_state == "VERIFIED",
-            taxonomy.c.active.is_(True),
+            # RM-095 D1: deactivation stops new selection only; history keeps its terms.
         )
         .order_by(link.c.research_work_id, taxonomy.c.name, taxonomy.c.id)
     )

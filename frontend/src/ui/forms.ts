@@ -38,6 +38,16 @@ export function summaryItems<T extends FieldValues>(
 export function serverFieldErrors(
   error: unknown,
 ): { field: string; message: string }[] {
+  return serverFieldErrorPaths(error).map(({ field, message }) => ({
+    field: field.split(".")[0],
+    message,
+  }));
+}
+
+/** Field errors with their full paths, such as `manifest.records.0.lead.name`. */
+export function serverFieldErrorPaths(
+  error: unknown,
+): { field: string; message: string }[] {
   if (!isApiProblemError(error)) return [];
   const entries = error.details.field_errors;
   if (!Array.isArray(entries)) return [];
@@ -45,7 +55,7 @@ export function serverFieldErrors(
     if (typeof entry !== "object" || entry === null) return [];
     const { field, message } = entry as { field?: unknown; message?: unknown };
     if (typeof field !== "string" || typeof message !== "string") return [];
-    return [{ field: field.replace(/^body\./, "").split(".")[0], message }];
+    return [{ field: field.replace(/^body\./, ""), message }];
   });
 }
 

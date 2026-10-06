@@ -101,7 +101,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
   },
   {
     to: "/research-administration",
-    label: "Research administration",
+    label: "Reference data",
     capability: "workspace.research_administration",
   },
   {

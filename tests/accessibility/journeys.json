@@ -21,7 +21,10 @@
           }
         ],
         "focus": [
-          { "path": "frontend/src/ui/ErrorSummary.tsx", "contains": "focus()" }
+          {
+            "path": "frontend/src/ui/ErrorSummary.tsx",
+            "contains": "focus()"
+          }
         ],
         "responsive": [
           {
@@ -187,6 +190,38 @@
           {
             "path": "frontend/src/features/public_portal/public_portal.css",
             "contains": "@media (max-width: 640px)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "reference_data",
+      "route": "/research-administration",
+      "component": "frontend/src/features/reference_data/ReferenceDataPage.tsx",
+      "axe_case": "research administration reference data",
+      "evidence": {
+        "semantics": [
+          {
+            "path": "frontend/src/features/reference_data/ReferenceDataPage.tsx",
+            "contains": "aria-label={`Departments of ${faculty.name}`}"
+          }
+        ],
+        "keyboard": [
+          {
+            "path": "frontend/src/ui/Tabs.tsx",
+            "contains": "RadixTabs.List"
+          }
+        ],
+        "focus": [
+          {
+            "path": "frontend/src/ui/ErrorSummary.tsx",
+            "contains": "focus()"
+          }
+        ],
+        "responsive": [
+          {
+            "path": "frontend/src/features/reference_data/reference_data.css",
+            "contains": "@media (max-width: 900px)"
           }
         ]
       }

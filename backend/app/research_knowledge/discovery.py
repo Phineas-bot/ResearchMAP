@@ -343,9 +343,8 @@ def lineage(
     )
     area_ids = {item.end_pg_id for item in area_relationships if item.start_pg_id == work_id}
     area_rows = connection.execute(
-        select(research_areas).where(
-            research_areas.c.id.in_(area_ids), research_areas.c.active.is_(True)
-        )
+        # RM-095 D1: deactivated areas still describe the works verified with them.
+        select(research_areas).where(research_areas.c.id.in_(area_ids))
     ).mappings()
     areas = tuple(
         sorted(
@@ -378,11 +377,7 @@ def area_graph(
     if not nodes:
         raise DiscoveryRuleError(404, "research_area_not_found", "Research area was not found.")
     area_row = (
-        connection.execute(
-            select(research_areas).where(
-                research_areas.c.id == area_id, research_areas.c.active.is_(True)
-            )
-        )
+        connection.execute(select(research_areas).where(research_areas.c.id == area_id))
         .mappings()
         .first()
     )

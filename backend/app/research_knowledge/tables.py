@@ -289,6 +289,10 @@ research_areas = Table(
     CheckConstraint("length(code) BETWEEN 2 AND 80", name="code_length"),
     CheckConstraint("length(name) BETWEEN 2 AND 160", name="name_length"),
 )
+# RM-095: imports match terms by name, ignoring case, so names are unique that way.
+research_areas.append_constraint(
+    Index("uq_research_areas_name_ci", text("lower(name)"), unique=True)
+)
 
 research_work_areas = Table(
     "research_work_areas",
@@ -327,6 +331,8 @@ technologies = Table(
     CheckConstraint("length(code) BETWEEN 2 AND 80", name="code_length"),
     CheckConstraint("length(name) BETWEEN 2 AND 160", name="name_length"),
 )
+# RM-095: imports match terms by name, ignoring case, so names are unique that way.
+technologies.append_constraint(Index("uq_technologies_name_ci", text("lower(name)"), unique=True))
 
 research_work_technologies = Table(
     "research_work_technologies",

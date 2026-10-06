@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
@@ -17,6 +17,7 @@ from app.identity.public import (
 )
 from app.organization.public import (
     DuplicateOrganizationCode,
+    OrganizationRuleError,
     create_academic_period,
     create_department,
     create_faculty,
@@ -24,6 +25,9 @@ from app.organization.public import (
     list_academic_periods,
     list_departments,
     list_faculties,
+    update_academic_period,
+    update_department,
+    update_faculty,
 )
 from app.system.problems import ApplicationProblem
 
@@ -31,8 +35,10 @@ router = APIRouter()
 
 EngineDependency = Annotated[Engine, Depends(database_engine)]
 Member = Annotated[Principal, Depends(require_principal)]
+# RM-095: the Research Administrator maintains the organization; system administration
+# manages accounts only.
 Administrator = Annotated[
-    Principal, Depends(require_capability(Capability.IDENTITY_ADMINISTRATION))
+    Principal, Depends(require_capability(Capability.WORKSPACE_RESEARCH_ADMINISTRATION))
 ]
 Page = Annotated[int, Query(ge=1)]
 PageSize = Annotated[int, Query(ge=1, le=100)]
@@ -99,6 +105,14 @@ class CreateAcademicPeriodRequest(CreateFacultyRequest):
         if self.ends_on <= self.starts_on:
             raise ValueError("ends_on must be after starts_on")
         return self
+
+
+class UpdateUnitRequest(BaseModel):
+    """RM-095: rename or (de)activate; codes never change."""
+
+    model_config = ConfigDict(extra="forbid")
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    status: Literal["active", "inactive"] | None = None
 
 
 def _duplicate() -> ApplicationProblem:
@@ -206,7 +220,7 @@ def create_department_route(
 ) -> DepartmentView:
     try:
         with engine.begin() as connection:
-            faculty = get_faculty(connection, body.faculty_id)
+            faculty = get_faculty(connection, body.faculty_id, lock=True)
             if faculty is None or faculty.status != "active":
                 raise ApplicationProblem(
                     422, "invalid_faculty", "The faculty does not exist or is inactive."
@@ -251,6 +265,96 @@ def create_academic_period_route(
             _audit_created(actor, connection, "academic_period", period.id, body.code)
     except DuplicateOrganizationCode as error:
         raise _duplicate() from error
+    return AcademicPeriodView(
+        id=period.id,
+        code=period.code,
+        name=period.name,
+        starts_on=period.starts_on,
+        ends_on=period.ends_on,
+        status=period.status,
+    )
+
+
+def _audit_updated(
+    actor: Principal,
+    connection: Connection,
+    resource_type: str,
+    resource_id: UUID,
+    before: dict[str, Any],
+    after: dict[str, Any],
+) -> None:
+    if not after:
+        return
+    record_audit(
+        connection,
+        action=f"organization.{resource_type}_updated",
+        resource_type=resource_type,
+        resource_id=resource_id,
+        actor_user_id=actor.user_id,
+        actor_role=None if actor.active_role is None else actor.active_role.role_code,
+        occurred_at=utc_now(),
+        details={"before": before, "after": after},
+    )
+
+
+def _not_found() -> ApplicationProblem:
+    return ApplicationProblem(404, "not_found", "Resource not found.")
+
+
+def _rule(error: OrganizationRuleError) -> ApplicationProblem:
+    return ApplicationProblem(409, error.code, error.message)
+
+
+@router.patch("/admin/faculties/{faculty_id}", response_model=FacultyView)
+def update_faculty_route(
+    faculty_id: UUID, body: UpdateUnitRequest, actor: Administrator, engine: EngineDependency
+) -> FacultyView:
+    try:
+        with engine.begin() as connection:
+            result = update_faculty(connection, faculty_id, name=body.name, status=body.status)
+            if result is None:
+                raise _not_found()
+            faculty, before, after = result
+            _audit_updated(actor, connection, "faculty", faculty_id, before, after)
+    except OrganizationRuleError as error:
+        raise _rule(error) from error
+    return FacultyView(id=faculty.id, code=faculty.code, name=faculty.name, status=faculty.status)
+
+
+@router.patch("/admin/departments/{department_id}", response_model=DepartmentView)
+def update_department_route(
+    department_id: UUID, body: UpdateUnitRequest, actor: Administrator, engine: EngineDependency
+) -> DepartmentView:
+    try:
+        with engine.begin() as connection:
+            result = update_department(
+                connection, department_id, name=body.name, status=body.status
+            )
+            if result is None:
+                raise _not_found()
+            department, before, after = result
+            _audit_updated(actor, connection, "department", department_id, before, after)
+    except OrganizationRuleError as error:
+        raise _rule(error) from error
+    return DepartmentView(
+        id=department.id,
+        faculty_id=department.faculty_id,
+        code=department.code,
+        name=department.name,
+        status=department.status,
+    )
+
+
+@router.patch("/admin/academic-periods/{period_id}", response_model=AcademicPeriodView)
+def update_academic_period_route(
+    period_id: UUID, body: UpdateUnitRequest, actor: Administrator, engine: EngineDependency
+) -> AcademicPeriodView:
+    with engine.begin() as connection:
+        result = update_academic_period(connection, period_id, name=body.name, status=body.status)
+        if result is None:
+            raise _not_found()
+        period, before, after = result
+        _audit_updated(actor, connection, "academic_period", period_id, before, after)
     return AcademicPeriodView(
         id=period.id,
         code=period.code,
