@@ -49,6 +49,12 @@ def test_faculty_counts_and_filters_come_from_published_records(
     assert by_faculty["total"] == 2
     assert {item["faculty"] for item in by_faculty["items"]} == {SCIENCE}
     assert body(public_get(app_factory, f"/research?department={CS}"))["total"] == 3
+    # "Other departments" links only to records published without their faculty, so the
+    # result matches the count shown beside it.
+    other = body(public_get(app_factory, f"/research?department={CS}&without_faculty=true"))
+    assert other["total"] == 1
+    assert [item["title"] for item in other["items"]] == ["Laboratory energy audit"]
+    assert all(item["faculty"] is None for item in other["items"])
     both = f"/research?faculty={SCIENCE}&department={CS}"
     assert body(public_get(app_factory, both))["total"] == 2
     # Exact values only: a partial name matches nothing.

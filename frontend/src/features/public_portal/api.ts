@@ -34,6 +34,8 @@ export interface PublicSearch {
   /** RM-097: one exact approved faculty or department name. */
   faculty: string;
   department: string;
+  /** Only records published without a faculty (the homepage's other departments). */
+  withoutFaculty?: boolean;
   page: number;
   /** The server's default (20) unless set, such as the homepage's six. */
   pageSize?: number;
@@ -73,6 +75,7 @@ export function searchPublicResearch(
   if (search.area) params.set("area", search.area);
   if (search.faculty) params.set("faculty", search.faculty);
   if (search.department) params.set("department", search.department);
+  if (search.withoutFaculty) params.set("without_faculty", "true");
   if (search.page > 1) params.set("page", String(search.page));
   if (search.pageSize) params.set("page_size", String(search.pageSize));
   const query = params.toString();
@@ -108,6 +111,7 @@ export function publicSearchUrl(filters: {
   area?: string;
   faculty?: string;
   department?: string;
+  without_faculty?: string;
 }): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {

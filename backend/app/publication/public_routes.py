@@ -143,6 +143,7 @@ def search_route(
     area: Annotated[str | None, Query(max_length=160)] = None,
     faculty: Annotated[str | None, Query(max_length=200)] = None,
     department: Annotated[str | None, Query(max_length=200)] = None,
+    without_faculty: bool = False,
     page: Annotated[int, Query(ge=1, le=10_000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = PAGE_SIZE,
 ) -> PublicResearchPage:
@@ -155,6 +156,7 @@ def search_route(
             area=area,
             faculty=faculty,
             department=department,
+            without_faculty=without_faculty,
             page=page,
             page_size=page_size,
         )

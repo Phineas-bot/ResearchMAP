@@ -201,6 +201,7 @@ def search_public_research(
     area: str | None = None,
     faculty: str | None = None,
     department: str | None = None,
+    without_faculty: bool = False,
     page: int = 1,
     page_size: int = PAGE_SIZE,
 ) -> PublicPage:
@@ -230,6 +231,9 @@ def search_public_research(
         conditions.append(_records.c.faculty_name == faculty.strip())
     if department and department.strip():
         conditions.append(_records.c.department_name == department.strip())
+    # The homepage's "Other departments": records published without their faculty.
+    if without_faculty:
+        conditions.append(_records.c.faculty_name.is_(None))
     total = connection.execute(
         select(func.count()).select_from(_records).where(*conditions)
     ).scalar_one()

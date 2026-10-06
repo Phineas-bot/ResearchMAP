@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
@@ -9,6 +9,8 @@ import { useInstitution } from "../../design/institution";
 import { Badge } from "../../ui/Badge";
 import { Brand } from "../../ui/Brand";
 import { Button } from "../../ui/Button";
+import { ErrorSummary } from "../../ui/ErrorSummary";
+import { summaryItems } from "../../ui/forms";
 import { Icon } from "../../ui/Icon";
 import { EmptyState, ProblemNotice, Skeleton } from "../../ui/States";
 import { useSession } from "../identity/session";
@@ -77,6 +79,15 @@ function CountRow({ to, name, count }: PublicCount & { to: string }) {
 function EntryAction({ size }: { size?: "lg" }) {
   const session = useSession();
   if (session.isPending) return null;
+  // The session couldn't be checked: the workspace checks it again and offers a retry,
+  // and sends a signed-out visitor to sign in.
+  if (session.isError) {
+    return (
+      <Button asChild variant="primary" size={size}>
+        <Link to={WORKSPACE}>Open the workspace</Link>
+      </Button>
+    );
+  }
   return session.data ? (
     <Button asChild variant="primary" size={size}>
       <Link to={WORKSPACE}>Go to your workspace</Link>
@@ -90,6 +101,14 @@ function EntryAction({ size }: { size?: "lg" }) {
 
 function InsideText() {
   const session = useSession();
+  if (session.isError) {
+    return (
+      <p>
+        We couldn't check whether you're signed in. Open the workspace to sign
+        in or carry on where you left off.
+      </p>
+    );
+  }
   return session.data ? (
     <p>
       You're signed in. Your proposals, research works and reviews are in your
@@ -122,11 +141,15 @@ function HomeHeader() {
 function Hero({ site }: { site: PublicSite }) {
   const institution = useInstitution();
   const navigate = useNavigate();
+  const [focusKey, setFocusKey] = useState(0);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { query: "" },
     shouldFocusError: false,
   });
+  const fields = [
+    { name: "query" as const, id: "home-search", label: "Search" },
+  ];
   const error = form.formState.errors.query?.message;
   return (
     <section className="home-hero" aria-labelledby="home-title">
@@ -143,10 +166,16 @@ function Hero({ site }: { site: PublicSite }) {
           className="home-search"
           role="search"
           noValidate
-          onSubmit={form.handleSubmit((values) =>
-            navigate(publicSearchUrl({ q: values.query })),
+          onSubmit={form.handleSubmit(
+            (values) => navigate(publicSearchUrl({ q: values.query })),
+            () => setFocusKey((count) => count + 1),
           )}
         >
+          <ErrorSummary
+            action="searching"
+            items={summaryItems(form.formState.errors, fields)}
+            focusKey={focusKey}
+          />
           <label htmlFor="home-search">Search published research</label>
           <div className="home-search__row">
             <div className="home-search__box">
@@ -368,7 +397,10 @@ function Explore() {
                   {others.map((department) => (
                     <li key={department.name}>
                       <CountRow
-                        to={publicSearchUrl({ department: department.name })}
+                        to={publicSearchUrl({
+                          department: department.name,
+                          without_faculty: "true",
+                        })}
                         {...department}
                       />
                     </li>

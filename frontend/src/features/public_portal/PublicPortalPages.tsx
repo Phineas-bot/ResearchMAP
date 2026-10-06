@@ -110,8 +110,17 @@ export function PublicSearchPage() {
   const author = params.get("author") ?? "";
   const faculty = params.get("faculty") ?? "";
   const department = params.get("department") ?? "";
+  const withoutFaculty = params.get("without_faculty") === "true";
   const page = Math.max(1, Number(params.get("page")) || 1);
-  const search = { query, area, author, faculty, department, page };
+  const search = {
+    query,
+    area,
+    author,
+    faculty,
+    department,
+    withoutFaculty,
+    page,
+  };
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { query, area },
@@ -138,6 +147,7 @@ export function PublicSearchPage() {
     if (merged.author) values.set("author", merged.author);
     if (merged.faculty) values.set("faculty", merged.faculty);
     if (merged.department) values.set("department", merged.department);
+    if (merged.withoutFaculty) values.set("without_faculty", "true");
     if (merged.page > 1) values.set("page", String(merged.page));
     setParams(values);
   }
@@ -187,14 +197,17 @@ export function PublicSearchPage() {
           </Button>
         </p>
       ) : null}
-      {faculty || department ? (
+      {faculty || department || withoutFaculty ? (
         <p className="public-filter">
           Showing research from{" "}
-          <strong>{[department, faculty].filter(Boolean).join(", ")}</strong>.{" "}
+          <strong>{[department, faculty].filter(Boolean).join(", ")}</strong>
+          {withoutFaculty ? " published without a faculty" : ""}.{" "}
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => go({ faculty: "", department: "" })}
+            onClick={() =>
+              go({ faculty: "", department: "", withoutFaculty: false })
+            }
           >
             Show all faculties
           </Button>
@@ -214,7 +227,7 @@ export function PublicSearchPage() {
         />
       ) : null}
       {data && data.total === 0 ? (
-        query || area || author || faculty || department ? (
+        query || area || author || faculty || department || withoutFaculty ? (
           <EmptyState icon="search" title="No published research matches">
             <p>Try other words or choose all research areas.</p>
           </EmptyState>

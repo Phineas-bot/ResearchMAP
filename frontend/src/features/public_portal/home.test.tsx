@@ -198,6 +198,74 @@ describe("public homepage (RM-097)", () => {
     expect(seen[0].searchParams.get("page_size")).toBe("6");
   });
 
+  it("doesn't guess the session when it can't be checked", async () => {
+    mockApi({
+      "GET /api/v1/me": () =>
+        problem(503, "service_unavailable", "Service unavailable."),
+      ...publicData(3),
+    });
+    renderAt("/");
+
+    const links = await screen.findAllByRole("link", {
+      name: "Open the workspace",
+    });
+    expect(links).toHaveLength(2);
+    for (const link of links)
+      expect(link).toHaveAttribute("href", "/workspace");
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+    expect(
+      screen.getByText(/We couldn't check whether you're signed in/),
+    ).toBeInTheDocument();
+  });
+
+  it("links other departments only to research published without a faculty", async () => {
+    mockApi({
+      "GET /api/v1/me": signedOut,
+      ...publicData(3),
+      "GET /api/v1/public/faculties": () =>
+        json(200, {
+          faculties: [],
+          other_departments: [{ name: "Public Health", count: 2 }],
+        }),
+    });
+    renderAt("/");
+
+    const others = await screen.findByRole("list", {
+      name: "Other departments",
+    });
+    expect(within(others).getByRole("link")).toHaveAttribute(
+      "href",
+      "/public/research?department=Public+Health&without_faculty=true",
+    );
+  });
+
+  it("focuses an error summary when the search is too long", async () => {
+    const seen: URL[] = [];
+    const data = publicData(3);
+    mockApi({
+      "GET /api/v1/me": signedOut,
+      ...data,
+      "GET /api/v1/public/research": (init, url) => {
+        seen.push(url);
+        return data["GET /api/v1/public/research"](init, url);
+      },
+    });
+    renderAt("/");
+
+    const search = await screen.findByRole("searchbox", {
+      name: "Search published research",
+    });
+    fireEvent.change(search, { target: { value: "x".repeat(201) } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+    const summary = await screen.findByRole("alert");
+    expect(summary).toHaveTextContent("Use 200 characters or fewer.");
+    await waitFor(() => expect(summary).toHaveFocus());
+    // Still on the homepage: nothing was searched.
+    expect(seen.every((url) => !url.searchParams.has("q"))).toBe(true);
+    expect(search).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("explains an empty portal and a failed load", async () => {
     mockApi({
       "GET /api/v1/me": signedOut,
