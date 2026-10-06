@@ -30,7 +30,9 @@ export type AgentActionStatus =
   | "failed"
   | "declined"
   | "expired"
-  | "cancelled";
+  | "cancelled"
+  /** The server stopped mid-run and the connection has ended: the outcome is unknown. */
+  | "interrupted";
 
 export interface AgentAction {
   id: string;
@@ -50,6 +52,12 @@ export interface AgentAction {
   created_at: string;
   expires_at: string;
   decided_at: string | null;
+  /** Confirmed, but still running after the run lease: the server stopped mid-run. */
+  stalled: boolean;
+  attempts: number;
+  /** Pending, or stalled: confirming then sends the same request again. */
+  can_confirm: boolean;
+  can_decline: boolean;
   result_status: number | null;
   result: unknown;
 }

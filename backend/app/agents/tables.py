@@ -36,12 +36,17 @@ agent_actions = Table(
     Column("created_at", _TIMESTAMP, nullable=False),
     Column("expires_at", _TIMESTAMP, nullable=False),
     Column("decided_at", _TIMESTAMP),
+    # When the current run of a confirmed action began. One still running after
+    # RUN_LEASE was interrupted, and its user can run it again (same idempotency key).
+    Column("run_started_at", _TIMESTAMP),
+    Column("attempts", Integer(), nullable=False, server_default="0"),
     Column("result_status", Integer()),
     Column("result", _JSON),
     CheckConstraint(
         "status IN ('PENDING', 'RUNNING', 'COMPLETED', 'FAILED', 'DECLINED', 'EXPIRED', "
-        "'CANCELLED')",
+        "'CANCELLED', 'INTERRUPTED')",
         name="status",
     ),
+    CheckConstraint("status <> 'RUNNING' OR run_started_at IS NOT NULL", name="running_since"),
     Index("ix_agent_actions_user_status", "user_id", "status"),
 )

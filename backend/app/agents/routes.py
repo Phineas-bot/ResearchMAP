@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
+import anyio
 from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection, Engine
@@ -92,7 +93,7 @@ class RedirectView(BaseModel):
 
 ConnectionStatus = Literal["active", "role_ended", "expired"]
 ActionStatus = Literal[
-    "pending", "running", "completed", "failed", "declined", "expired", "cancelled"
+    "pending", "running", "completed", "failed", "declined", "expired", "cancelled", "interrupted"
 ]
 
 
@@ -128,6 +129,11 @@ class ActionView(BaseModel):
     created_at: datetime
     expires_at: datetime
     decided_at: datetime | None
+    # Confirmed but still running after the run lease: the server stopped mid-run.
+    stalled: bool
+    attempts: int
+    can_confirm: bool
+    can_decline: bool
     result_status: int | None
     result: Any
 
@@ -153,6 +159,10 @@ def _action_view(action: AgentAction) -> ActionView:
         created_at=action.created_at,
         expires_at=action.expires_at,
         decided_at=action.decided_at,
+        stalled=action.stalled,
+        attempts=action.attempts,
+        can_confirm=action.can_confirm,
+        can_decline=action.can_decline,
         result_status=action.result_status,
         result=action.result,
     )
@@ -262,7 +272,13 @@ async def confirm_route(
     settings: Settings,
     request: Request,
 ) -> ActionView:
-    """The user's final click: the prepared request runs now, as them, in the agent's role."""
+    """The user's final click: the prepared request runs now, as them, in the agent's role.
+
+    The confirmation is recorded before the run, and the run and its result are shielded
+    from cancellation, so a closed browser can't lose them. If the server stops mid-run, the
+    action stays running until the run lease passes; the user can then confirm again, which
+    sends the same request with the same idempotency key.
+    """
 
     def claim() -> AgentAction:
         with _transaction(engine) as connection:
@@ -277,32 +293,37 @@ async def confirm_route(
     request_id = current_correlation_id()
     if request_id:
         headers["x-request-id"] = request_id
-    response = await call_api(
-        request.app,
-        AgentRequest(
-            connection_id=action.connection_id,
-            method=action.method,
-            path=action.path,
-            human_confirmed=True,
-        ),
-        query=[(pair[0], pair[1]) for pair in action.query],
-        headers=headers,
-        body=body,
-    )
-    result: Any = response.json() if response.is_json else None
+    finished: AgentAction | None = None
+    with anyio.CancelScope(shield=True):
+        response = await call_api(
+            request.app,
+            AgentRequest(
+                connection_id=action.connection_id,
+                method=action.method,
+                path=action.path,
+                human_confirmed=True,
+            ),
+            query=[(pair[0], pair[1]) for pair in action.query],
+            headers=headers,
+            body=body,
+        )
+        result: Any = response.json() if response.is_json else None
 
-    def finish() -> AgentAction:
-        with _transaction(engine) as connection:
-            return finish_confirmed(
-                connection,
-                person,
-                action,
-                result_status=response.status,
-                result=result,
-                now=utc_now(),
-            )
+        def finish() -> AgentAction:
+            with _transaction(engine) as connection:
+                return finish_confirmed(
+                    connection,
+                    person,
+                    action,
+                    result_status=response.status,
+                    result=result,
+                    now=utc_now(),
+                )
 
-    return _action_view(await run_in_threadpool(finish))
+        finished = await run_in_threadpool(finish)
+    # Only a cancelled scope ends early, and nothing cancels a shielded one.
+    assert finished is not None
+    return _action_view(finished)
 
 
 @router.post("/agent-actions/{action_id}/decline", response_model=ActionView)

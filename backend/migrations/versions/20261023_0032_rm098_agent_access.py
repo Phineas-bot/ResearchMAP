@@ -164,12 +164,18 @@ def upgrade() -> None:
         sa.Column("created_at", _TIMESTAMP, nullable=False),
         sa.Column("expires_at", _TIMESTAMP, nullable=False),
         sa.Column("decided_at", _TIMESTAMP),
+        sa.Column("run_started_at", _TIMESTAMP),
+        sa.Column("attempts", sa.Integer(), server_default="0", nullable=False),
         sa.Column("result_status", sa.Integer()),
         sa.Column("result", _JSON),
         sa.CheckConstraint(
             "status IN ('PENDING', 'RUNNING', 'COMPLETED', 'FAILED', 'DECLINED', 'EXPIRED', "
-            "'CANCELLED')",
+            "'CANCELLED', 'INTERRUPTED')",
             name=op.f("ck_agent_actions_status"),
+        ),
+        sa.CheckConstraint(
+            "status <> 'RUNNING' OR run_started_at IS NOT NULL",
+            name=op.f("ck_agent_actions_running_since"),
         ),
         sa.ForeignKeyConstraint(
             ["connection_id"],

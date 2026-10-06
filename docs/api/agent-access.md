@@ -68,7 +68,7 @@ ResearchMAP is the authorization server. The SDK's handlers implement the protoc
 - **Clients:**
   - Every client is public: PKCE with S256 is required, and no client secret is issued, even when one is asked for.
   - A redirect address must be https, http on this computer (`localhost`, `127.0.0.1`, `[::1]`), or a private-use app scheme such as `com.example.agent:/callback`. Other schemes and fragments get `400 invalid_redirect_uri`.
-- **Resource:** an authorization request naming another resource gets `error=invalid_target`.
+- **Resource:** every authorization request must name `PUBLIC_BASE_URL/api/mcp` as its `resource` (RFC 8707). A request naming another resource, or none, gets `error=invalid_target`.
 - **Scopes:**
   - `researchmap.read` is always granted.
   - `researchmap.write` is granted only when the client asks for it and the person allows writing.
@@ -139,8 +139,12 @@ A decision tool doesn't decide. It stores the exact request and returns:
   - a link to the record it concerns, where one exists;
   - every value it sends.
 
-  Then they confirm or decline. Confirming runs the stored request at once, as them, in the connection's role, and records the result.
-- **The agent follows up.** `get_prepared_action` reports the status (`pending`, `completed`, `failed`, `declined`, `expired` or `cancelled`) and the result. `cancel_prepared_action` takes it back while it is pending.
+  Then they confirm or decline. Confirming is recorded first. The stored request then runs at once, as them, in the connection's role, and its result is recorded; a closed browser can't interrupt either step.
+- **If the server stops mid-run:** the decision shows as running.
+  - Five minutes after the run started, it counts as interrupted and waits for the person again, who can **Confirm again**.
+  - That sends exactly the same request, with the same idempotency key. The API never applies one request twice: routes with idempotency keys answer with the result they recorded, and the others refuse what has already happened, for example `proposal already decided`.
+  - If the connection has ended by then, the decision can't be finished. It is marked `interrupted`, and the person checks the record it concerns.
+- **The agent follows up.** `get_prepared_action` reports the status and the result. The status is `pending`, `running`, `completed`, `failed`, `declined`, `expired`, `cancelled` or `interrupted`. `cancel_prepared_action` takes the decision back while it is pending.
 - **Unconfirmed decisions:** a decision expires after 24 hours, and is cancelled when its connection ends.
 
 ## Browser routes
@@ -154,13 +158,14 @@ These routes need the person's own session and its CSRF token. Agent requests ge
 | `POST /api/v1/agent-authorizations/deny` | `{token}` → `{redirect_to}` with `error=access_denied`. |
 | `GET /api/v1/agent-connections` | The person's connections: client, role, access, created, last used, and status (`active`, `role_ended` or `expired`). |
 | `DELETE /api/v1/agent-connections/{id}` | Revokes at once (`204`). It also cancels the connection's pending decisions. |
-| `GET /api/v1/agent-actions?pending=true` | Prepared decisions waiting for the person. |
-| `GET /api/v1/agent-actions/{id}` | One prepared decision with its values (secrets hidden) and, once decided, its result. |
-| `POST /api/v1/agent-actions/{id}/confirm` | Runs it now. `409 agent_action_decided` if it was already decided, has expired or was cancelled. |
-| `POST /api/v1/agent-actions/{id}/decline` | Declines it; nothing runs. |
+| `GET /api/v1/agent-actions?pending=true` | Decisions waiting for the person: pending ones, and confirmed ones still running or interrupted. |
+| `GET /api/v1/agent-actions/{id}` | One prepared decision with its values (secrets hidden) and, once decided, its result. `can_confirm` and `can_decline` say which answers are open; `stalled` marks an interrupted run. |
+| `POST /api/v1/agent-actions/{id}/confirm` | Runs it now, or runs an interrupted one again. `409 agent_action_running` while it runs; `409 agent_action_decided` once it is settled. |
+| `POST /api/v1/agent-actions/{id}/decline` | Declines a pending decision; nothing runs. A confirmed decision can't be declined. |
 
 ## Audit
 
 - **Agent requests:** every audit record written during one carries the connection (`agent_connection_id`). The audit search returns this as `via_agent`, shown as a "Via agent" badge.
-- **Tool calls:** each is recorded as `agent.tool_called`, with the tool name and HTTP status only.
-- **Connection events:** `agent.client_registered`, `agent.authorized`, `agent.authorization_denied`, `agent.connected`, `agent.connection_revoked` (with the reason), `agent.action_prepared`, `agent.action_confirmed` and `agent.action_declined`.
+- **Tool calls:** every call within the rate limit is recorded as `agent.tool_called`, with the tool name and HTTP status only. A prepared decision records `202`; a call refused before reaching the API records `403` (tool not available) or `422` (invalid arguments). Calls over the rate limit aren't recorded, so a runaway agent can't flood the log.
+- **Connection events:** `agent.client_registered`, `agent.authorized`, `agent.authorization_denied`, `agent.connected` and `agent.connection_revoked` (with the reason).
+- **Decision events:** `agent.action_prepared`, `agent.action_declined`, `agent.action_confirmed` (recorded before the request runs, with the attempt number) and `agent.action_finished` (with the HTTP status).

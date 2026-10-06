@@ -66,7 +66,7 @@ identity owns these tables:
 - **agent_connections:** one user, one role assignment and one client. A check constraint requires a revocation time and reason together.
 - **agent_tokens:** access and refresh tokens, as hashes, each with an expiry. A refresh token is also marked when rotated.
 
-agents owns agent_actions: the exact prepared request (method, path, query, body and idempotency key), its status, and its result once confirmed. A check constraint limits the status to the documented values. Secrets are removed from the body once it is decided.
+agents owns agent_actions: the exact prepared request (method, path, query, body and idempotency key), its status, when its current run started, how many runs were attempted, and its result once confirmed. Check constraints limit the status to the documented values, `INTERRUPTED` included, and require a start time while it runs. Secrets are removed from the body once it is decided.
 
 audit_records gains `agent_connection_id`, indexed, which is set while an agent request runs. No secret is stored in plain text.
 

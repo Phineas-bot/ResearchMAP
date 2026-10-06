@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import { requestJson } from "../../api/client";
+import { isApiProblemError, requestJson } from "../../api/client";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { PageHeader } from "../../ui/PageHeader";
@@ -20,10 +20,9 @@ import {
   isAgentAccessOff,
 } from "./api";
 
-const STATUS: Record<
-  AgentActionStatus,
-  { label: string; tone: "info" | "neutral" | "success" | "danger" }
-> = {
+type Tone = "info" | "neutral" | "success" | "warning" | "danger";
+
+const STATUS: Record<AgentActionStatus, { label: string; tone: Tone }> = {
   pending: { label: "Waiting for you", tone: "info" },
   running: { label: "Running", tone: "info" },
   completed: { label: "Done", tone: "success" },
@@ -31,7 +30,10 @@ const STATUS: Record<
   declined: { label: "Declined", tone: "neutral" },
   expired: { label: "Expired", tone: "neutral" },
   cancelled: { label: "Cancelled", tone: "neutral" },
+  interrupted: { label: "Interrupted", tone: "warning" },
 };
+// Confirmed, but the server stopped mid-run: it waits to be confirmed again.
+const STALLED = { label: "Interrupted", tone: "warning" as const };
 
 const OUTCOME: Partial<Record<AgentActionStatus, string>> = {
   declined: "You declined it. Nothing was changed.",
@@ -39,7 +41,13 @@ const OUTCOME: Partial<Record<AgentActionStatus, string>> = {
     "Nobody confirmed it within a day, so it expired. Nothing was changed.",
   cancelled:
     "It was cancelled: the agent took it back, or its connection ended. Nothing was changed.",
+  interrupted:
+    "ResearchMAP stopped while running it, and its agent connection has since ended, so it can't be finished. It may or may not have taken effect: check the record it concerns.",
 };
+
+function isRunning(error: unknown): boolean {
+  return isApiProblemError(error) && error.code === "agent_action_running";
+}
 
 /** Pages in ResearchMAP where the person can look at what a decision is about. */
 const TARGETS: readonly {
@@ -152,6 +160,10 @@ export function AgentActionPage({ me }: { me: Me }) {
   const confirm = useMutation({
     mutationFn: () => confirmAction(actionId, me.csrf_token),
     onSuccess: settle,
+    // Already running, for example after a first click that timed out: show its state.
+    onError: (error) => {
+      if (isRunning(error)) void action.refetch();
+    },
   });
   const decline = useMutation({
     mutationFn: () => declineAction(actionId, me.csrf_token),
@@ -192,9 +204,11 @@ export function AgentActionPage({ me }: { me: Me }) {
   }
 
   const item = action.data;
-  const status = STATUS[item.status];
-  const pending = item.status === "pending";
+  const status = item.stalled ? STALLED : STATUS[item.status];
   const busy = confirm.isPending || decline.isPending;
+  const answerError = isRunning(confirm.error)
+    ? null
+    : (confirm.error ?? decline.error);
   const problem = (item.result as { error?: { message?: string } } | null)
     ?.error?.message;
 
@@ -208,7 +222,7 @@ export function AgentActionPage({ me }: { me: Me }) {
       <section className="panel" aria-labelledby="agent-action-what">
         <div className="panel__head">
           <h2 id="agent-action-what" className="panel__title">
-            {pending ? "What will happen" : "What was asked"}
+            {item.can_confirm ? "What will happen" : "What was asked"}
           </h2>
         </div>
         <div className="panel__body agent-action__body">
@@ -234,7 +248,7 @@ export function AgentActionPage({ me }: { me: Me }) {
             <dd>
               <When value={item.created_at} />
             </dd>
-            {pending ? (
+            {item.status === "pending" ? (
               <>
                 <dt>Expires</dt>
                 <dd>
@@ -243,7 +257,7 @@ export function AgentActionPage({ me }: { me: Me }) {
               </>
             ) : item.decided_at ? (
               <>
-                <dt>Decided</dt>
+                <dt>{item.status === "running" ? "Confirmed" : "Decided"}</dt>
                 <dd>
                   <When value={item.decided_at} />
                 </dd>
@@ -254,16 +268,27 @@ export function AgentActionPage({ me }: { me: Me }) {
           <Values values={item.values} />
         </div>
       </section>
-      {pending ? (
+      {item.can_confirm ? (
         <>
-          <Notice tone="warning" title="Check it before you confirm">
-            <p>
-              It runs at once, as you, exactly as shown. Your agent can't
-              confirm it for you, and nothing happens until you do.
-            </p>
-          </Notice>
+          {item.stalled ? (
+            <Notice tone="warning" title="It was interrupted">
+              <p>
+                ResearchMAP stopped while running it, so it may already have
+                taken effect. Confirm again to finish it: ResearchMAP sends
+                exactly the same request, and never applies the same request
+                twice.
+              </p>
+            </Notice>
+          ) : (
+            <Notice tone="warning" title="Check it before you confirm">
+              <p>
+                It runs at once, as you, exactly as shown. Your agent can't
+                confirm it for you, and nothing happens until you do.
+              </p>
+            </Notice>
+          )}
           <ProblemNotice
-            error={confirm.error ?? decline.error}
+            error={answerError}
             fallback="Your answer couldn't be saved. Try again."
           />
           <div className="form-actions">
@@ -272,13 +297,33 @@ export function AgentActionPage({ me }: { me: Me }) {
               disabled={busy}
               onClick={() => confirm.mutate()}
             >
-              {confirm.isPending ? "Confirming…" : "Confirm"}
+              {confirm.isPending
+                ? "Confirming…"
+                : item.stalled
+                  ? "Confirm again"
+                  : "Confirm"}
             </Button>
-            <Button disabled={busy} onClick={() => decline.mutate()}>
-              Decline
-            </Button>
+            {item.can_decline ? (
+              <Button disabled={busy} onClick={() => decline.mutate()}>
+                Decline
+              </Button>
+            ) : null}
           </div>
         </>
+      ) : item.status === "running" ? (
+        <Notice
+          tone="info"
+          title="Running"
+          role="status"
+          actions={
+            <Button onClick={() => void action.refetch()}>Check again</Button>
+          }
+        >
+          <p>
+            You confirmed it, and it is running now. This page shows the result
+            when it is done.
+          </p>
+        </Notice>
       ) : item.status === "completed" ? (
         <Notice tone="success" title="Done" role="status">
           <p>ResearchMAP carried it out, as you.</p>
@@ -290,7 +335,11 @@ export function AgentActionPage({ me }: { me: Me }) {
           </p>
         </Notice>
       ) : OUTCOME[item.status] ? (
-        <Notice tone="info" title={status.label} role="status">
+        <Notice
+          tone={item.status === "interrupted" ? "warning" : "info"}
+          title={status.label}
+          role="status"
+        >
           <p>{OUTCOME[item.status]}</p>
         </Notice>
       ) : null}

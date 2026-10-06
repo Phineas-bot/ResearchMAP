@@ -30,7 +30,7 @@ The issue's first scope (owner decisions of 2026-10-05) kept every decision and 
 
 - **Clients:** they register themselves (dynamic client registration) as public clients. PKCE (S256) protects the code exchange, and no client secret is ever issued or stored.
 - **Redirects:** a redirect address is https, http only to this computer (loopback), or a private-use app scheme. `javascript:`, `data:`, `file:` and similar schemes are refused, and so is any address with a fragment.
-- **Resource:** an authorization request must name this server's MCP endpoint as its resource (RFC 8707). Any other resource is refused.
+- **Resource:** an authorization request must name this server's MCP endpoint as its resource (RFC 8707). A request naming another resource, or none, is refused.
 - **Consent:** the user signs in on a ResearchMAP screen and consents there. They choose one of their roles for the agent (decision D1) and either read and write, or read only. The consent request travels in the URL fragment, so it never reaches a server log. The page cannot be framed.
 - **Secrets:** consent requests, codes and tokens are random, opaque and stored only as SHA-256 hashes. None is ever logged.
   - Codes are single-use and last 5 minutes. A replayed code revokes the connection it created.
@@ -60,7 +60,10 @@ A tool is listed only when the role holds the capability the route requires. Rou
 
 - A Confirm tool stores the exact request (method, path, query, body and idempotency key) and returns a link to it.
 - The user opens the link signed in. They see what will run, as whom and in which role, then confirm or decline.
-- Confirming is the final click: the stored request runs at once, as the user, in the connection's role, and the result is recorded.
+- Confirming is the final click. It is audited first. The stored request then runs at once, as the user, in the connection's role, and the result is recorded. Cancellation can't interrupt the run or its record.
+- **If the server stops mid-run,** the decision stays running. After a 5-minute run lease it waits for the user again, who can confirm again:
+  - That sends the same request with the same idempotency key, and the API never applies one request twice. Keyed routes answer with their recorded result; the others refuse what already happened.
+  - If the connection has ended meanwhile, the decision is recorded as interrupted, because its outcome can't be learned there.
 - A prepared decision expires after 24 hours (decision D10). It is cancelled when the agent takes it back or the connection ends.
 - Secrets in a prepared body, such as a temporary password, are hidden on screen and from the agent, and removed once the decision is settled.
 - No agent can consent, confirm, decline, revoke, or list connections: those routes refuse agent identities outright.
@@ -74,8 +77,8 @@ A tool is listed only when the role holds the capability the route requires. Rou
 **Audit.**
 
 - Every audit record written during an agent request carries the connection's identity, shown as "Via agent".
-- Each tool call is recorded as `agent.tool_called`, with the tool name and HTTP status only, never arguments or results.
-- Consents, denials, connections and revocations are recorded, and so are prepared, confirmed and declined decisions.
+- Each tool call within the rate limit is recorded as `agent.tool_called`, with the tool name and HTTP status only, never arguments or results. A prepared decision records `202`, and a call refused before the API records `403` or `422`. Calls over the limit aren't recorded.
+- Consents, denials, connections and revocations are recorded. So are decisions: prepared, declined, confirmed (before the run) and finished (with the result's status).
 
 **Limits.**
 

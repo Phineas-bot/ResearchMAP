@@ -148,6 +148,8 @@ def _action_view(action: AgentAction, settings: AgentAccessSettings) -> dict[str
         "action_id": str(action.id),
         "tool": action.tool,
         "status": action.status.lower(),
+        # Confirmed, but the server stopped mid-run: the user can confirm it again.
+        "stalled": action.stalled,
         "confirm_url": settings.action_url(action.id),
         "expires_at": action.expires_at.isoformat(),
         "result_status": action.result_status,
@@ -338,14 +340,19 @@ class AgentGateway:
         if tool is None or not tool.available_to(
             role_capabilities(caller.role_code), can_write=caller.can_write
         ):
+            await self._audit_call(caller, params.name, 403)
             return error_result("tool_not_available", "This connection can't use that tool.")
         kind = _kind_for(tool, caller)
         try:
             prepared = prepare_request(tool, arguments, max_file_bytes=self.settings.max_file_bytes)
         except ToolInputError as error:
+            await self._audit_call(caller, tool.name, 422)
             return error_result("invalid_arguments", str(error))
         if kind is Kind.CONFIRM:
-            return await self._prepare(tool, prepared, caller)
+            result = await self._prepare(tool, prepared, caller)
+            # 202 Accepted: prepared, not done. It runs when the user confirms it.
+            await self._audit_call(caller, tool.name, 202)
+            return result
         headers = dict(prepared.headers)
         request_id = current_correlation_id()
         if request_id:
@@ -399,8 +406,10 @@ class AgentGateway:
         try:
             action_id = UUID(str(arguments.get("action_id")))
         except ValueError:
+            await self._audit_call(caller, name, 422)
             return error_result("invalid_arguments", "action_id must be a UUID.")
         if name == "cancel_prepared_action" and not caller.can_write:
+            await self._audit_call(caller, name, 403)
             return error_result("tool_not_available", "This connection can't use that tool.")
 
         def run() -> AgentAction:
@@ -416,11 +425,19 @@ class AgentGateway:
         try:
             action = await run_in_threadpool(run)
         except AgentActionError as error:
+            await self._audit_call(caller, name, error.status)
             return error_result(error.code, error.message)
         await self._audit_call(caller, name, 200)
         return message_result(_action_view(action, self.settings))
 
     async def _audit_call(self, caller: Caller, tool: str, status: int) -> None:
+        """Every call within the rate limit, by tool name and HTTP status only.
+
+        Refused calls record the status the API would have answered (403, 422), and
+        prepared decisions 202. Calls over the rate limit aren't recorded, so a runaway
+        agent can't flood the audit log.
+        """
+
         def write() -> None:
             with self._engine.begin() as connection, agent_audit_scope(caller.connection_id):
                 record_audit(
@@ -431,7 +448,8 @@ class AgentGateway:
                     actor_user_id=caller.user_id,
                     actor_role=caller.role_code,
                     occurred_at=utc_now(),
-                    details={"tool": tool, "status": status},
+                    # The name comes from the agent: keep it to a tool name's length.
+                    details={"tool": tool[:100], "status": status},
                 )
 
         await run_in_threadpool(write)

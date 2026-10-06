@@ -37,12 +37,25 @@ function RequestRow({ action }: { action: AgentAction }) {
         <p className="muted">
           {agentName(action.client_name)}, as {action.role_name}
         </p>
+        {action.status === "running" ? (
+          <span>
+            <Badge tone={action.stalled ? "warning" : "info"}>
+              {action.stalled ? "Interrupted" : "Running"}
+            </Badge>
+          </span>
+        ) : null}
       </div>
       <div className="muted">
         <When value={action.created_at} />
       </div>
       <div className="muted">
-        Expires <When value={action.expires_at} />
+        {action.status === "pending" ? (
+          <>
+            Expires <When value={action.expires_at} />
+          </>
+        ) : (
+          "—"
+        )}
       </div>
       <div className="agent-row__actions">
         <Button asChild size="sm" variant="primary">

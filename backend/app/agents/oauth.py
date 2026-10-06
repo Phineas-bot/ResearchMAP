@@ -110,9 +110,12 @@ class AgentOAuthProvider(
     async def authorize(
         self, client: OAuthClientInformationFull, params: AuthorizationParams
     ) -> str:
-        if params.resource and not _same_resource(params.resource, self._settings.resource_url):
+        # RFC 8707: every request names this server's MCP endpoint, so a token can't be
+        # issued for an unstated audience.
+        if not params.resource or not _same_resource(params.resource, self._settings.resource_url):
             raise AuthorizeError(
-                "invalid_target", "Tokens here are only for ResearchMAP's MCP server."
+                "invalid_target",
+                "Name ResearchMAP's MCP server as the resource: tokens here are only for it.",
             )
         try:
             token = await self._write(

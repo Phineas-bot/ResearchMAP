@@ -19,10 +19,26 @@ export function preparedAction(
     created_at: "2026-10-06T10:00:00Z",
     expires_at: "2026-10-07T10:00:00Z",
     decided_at: null,
+    stalled: false,
+    attempts: 0,
+    can_confirm: true,
+    can_decline: true,
     result_status: null,
     result: null,
     ...overrides,
   };
+}
+
+/** An action that no longer waits for its user: decided, finished or ended. */
+export function settledAction(
+  overrides: Partial<AgentAction> = {},
+): AgentAction {
+  return preparedAction({
+    decided_at: "2026-10-06T10:05:00Z",
+    can_confirm: false,
+    can_decline: false,
+    ...overrides,
+  });
 }
 
 export const connection: AgentConnection = {

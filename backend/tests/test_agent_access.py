@@ -390,9 +390,148 @@ def test_decisions_are_prepared_and_run_only_when_the_user_confirms(
     [confirmation] = audits(database, "agent.action_confirmed")
     assert confirmation.actor_user_id == people["coordinator"]
     assert confirmation.details["tool"] == "decide_proposal"
+    [finished] = audits(database, "agent.action_finished")
+    assert finished.details["result_status"] == 201
     [decision] = audits(database, "proposal.decided")
     assert decision.actor_user_id == people["coordinator"]
     assert decision.agent_connection_id == connection
+    # Every tool call is on record, prepared decisions as 202 Accepted.
+    calls = [
+        (row.details["tool"], row.details["status"])
+        for row in audits(database, "agent.tool_called")
+    ]
+    assert calls == [("decide_proposal", 202), ("get_prepared_action", 200)]
+
+
+def _confirmed_then_interrupted(
+    app_factory: AppFactory, monkeypatch: pytest.MonkeyPatch, title: str
+) -> tuple[Actor, Agent, str, str]:
+    """A decision whose confirmed run took effect, but the server stopped before recording it."""
+    researcher = signed_in(app_factory, "researcher", "researcher")
+    proposal = submitted_proposal(researcher, title)
+    coordinator = signed_in(app_factory, "coordinator", "department_coordinator")
+    agent = connect(app_factory, coordinator)
+    with agent.client:
+        prepared = call(
+            agent,
+            "decide_proposal",
+            {"version_id": proposal["current_revision"]["id"], "body": {"decision": "approve"}},
+        )
+    action = prepared["structuredContent"]["action_id"]
+
+    def server_stopped(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("the server stopped")
+
+    monkeypatch.setattr("app.agents.routes.finish_confirmed", server_stopped)
+    with pytest.raises(RuntimeError):
+        coordinator.client.post(
+            f"{API}/agent-actions/{action}/confirm", headers=csrf(coordinator.me)
+        )
+    monkeypatch.undo()
+    return coordinator, agent, action, f"{API}/proposals/{proposal['id']}/decisions"
+
+
+def _lease_passes(database: Engine, action: str) -> None:
+    with database.begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE agent_actions SET run_started_at = now() - interval '10 minutes' "
+                "WHERE id = :id"
+            ),
+            {"id": action},
+        )
+
+
+def test_an_interrupted_confirmation_runs_again_without_applying_twice(
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator, agent, action, decisions = _confirmed_then_interrupted(
+        app_factory, monkeypatch, "Interrupted while running"
+    )
+    confirm = f"{API}/agent-actions/{action}/confirm"
+    # The decision took effect, and the confirmation was recorded before it ran.
+    assert len(body(coordinator.client.get(decisions))["items"]) == 1
+    assert [row.details["attempt"] for row in audits(database, "agent.action_confirmed")] == [1]
+    running = body(coordinator.client.get(f"{API}/agent-actions/{action}"))
+    assert (running["status"], running["stalled"], running["can_confirm"]) == (
+        "running",
+        False,
+        False,
+    )
+    busy = coordinator.client.post(confirm, headers=csrf(coordinator.me))
+    assert busy.status_code == 409
+    assert busy.json()["error"]["code"] == "agent_action_running"
+    declined = coordinator.client.post(
+        f"{API}/agent-actions/{action}/decline", headers=csrf(coordinator.me)
+    )
+    assert declined.status_code == 409
+
+    # Past the run lease it waits for its user, who confirms again: the same request,
+    # which the API answers with the decision it already recorded.
+    _lease_passes(database, action)
+    stalled = body(coordinator.client.get(f"{API}/agent-actions/{action}"))
+    assert (stalled["stalled"], stalled["can_confirm"], stalled["can_decline"]) == (
+        True,
+        True,
+        False,
+    )
+    waiting = body(coordinator.client.get(f"{API}/agent-actions"))["items"]
+    assert [item["id"] for item in waiting] == [action]
+    with agent.client:
+        seen = call(agent, "get_prepared_action", {"action_id": action})["structuredContent"]
+    assert (seen["status"], seen["stalled"]) == ("running", True)
+    again = coordinator.client.post(confirm, headers=csrf(coordinator.me))
+    assert again.status_code == 200, again.text
+    assert (body(again)["status"], body(again)["result_status"], body(again)["attempts"]) == (
+        "completed",
+        200,
+        2,
+    )
+    assert len(body(coordinator.client.get(decisions))["items"]) == 1
+    assert len(audits(database, "proposal.decided")) == 1
+    assert [row.details["attempt"] for row in audits(database, "agent.action_confirmed")] == [
+        1,
+        2,
+    ]
+    [finished] = audits(database, "agent.action_finished")
+    assert finished.details["result_status"] == 200
+    assert finished.details["attempt"] == 2
+    assert body(coordinator.client.get(f"{API}/agent-actions"))["items"] == []
+
+
+def test_an_interrupted_run_whose_connection_ended_says_so(
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator, _, action, decisions = _confirmed_then_interrupted(
+        app_factory, monkeypatch, "Interrupted, then disconnected"
+    )
+    revoked = coordinator.client.delete(
+        f"{API}/agent-connections/{connection_id(database, people['coordinator'])}",
+        headers=csrf(coordinator.me),
+    )
+    assert revoked.status_code == 204
+    # Within the run lease it is still running; revoking doesn't rewrite a confirmed run.
+    assert body(coordinator.client.get(f"{API}/agent-actions/{action}"))["status"] == "running"
+    _lease_passes(database, action)
+    ended = body(coordinator.client.get(f"{API}/agent-actions/{action}"))
+    assert (ended["status"], ended["can_confirm"], ended["can_decline"]) == (
+        "interrupted",
+        False,
+        False,
+    )
+    refused = coordinator.client.post(
+        f"{API}/agent-actions/{action}/confirm", headers=csrf(coordinator.me)
+    )
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "agent_action_decided"
+    assert len(body(coordinator.client.get(decisions))["items"]) == 1
+    assert body(coordinator.client.get(f"{API}/agent-actions"))["items"] == []
 
 
 def test_declined_expired_and_cancelled_actions_never_run(
@@ -496,6 +635,8 @@ def test_a_read_only_connection_cannot_write(
         refused = call(agent, "create_proposal", {"body": {}})
     assert refused["isError"] is True
     assert payload(refused)["error"]["code"] == "tool_not_available"
+    [recorded] = audits(database, "agent.tool_called")
+    assert (recorded.details["tool"], recorded.details["status"]) == ("create_proposal", 403)
     # The identity itself refuses writes too, however the request is made.
     direct = forged(
         agent.client,
@@ -730,21 +871,21 @@ def test_clients_register_as_public_clients_for_this_server_only(
 
     client_id = register(client)
     _, challenge = pkce()
-    elsewhere = client.get(
-        "/api/oauth/authorize",
-        params={
+    # Every authorization request must name this server's MCP endpoint (RFC 8707).
+    for resource in ("https://other.example.org/mcp", None):
+        request = {
             "response_type": "code",
             "client_id": client_id,
             "redirect_uri": "http://localhost:9999/callback",
             "code_challenge": challenge,
             "code_challenge_method": "S256",
             "state": "s",
-            "resource": "https://other.example.org/mcp",
-        },
-        follow_redirects=False,
-    )
-    assert elsewhere.status_code == 302
-    assert "error=invalid_target" in elsewhere.headers["location"]
+        }
+        if resource is not None:
+            request["resource"] = resource
+        refused = client.get("/api/oauth/authorize", params=request, follow_redirects=False)
+        assert refused.status_code == 302, resource
+        assert "error=invalid_target" in refused.headers["location"], resource
 
     resource = client.get("/.well-known/oauth-protected-resource/api/mcp").json()
     assert resource["resource"] == RESOURCE
@@ -864,6 +1005,8 @@ def test_tool_calls_are_limited_per_connection(
         third = call(agent, "get_me")
     assert third["isError"] is True
     assert payload(third)["error"]["code"] == "rate_limited"
+    # Calls over the limit aren't recorded, so a runaway agent can't flood the audit log.
+    assert [row.details["status"] for row in audits(database, "agent.tool_called")] == [200, 200]
 
 
 def test_files_go_in_and_out_as_base64(
@@ -904,6 +1047,8 @@ def test_files_go_in_and_out_as_base64(
             {"submission_id": submission, "file_name": "x.pdf", "content_base64": "not base64!"},
         )
     assert payload(broken)["error"]["code"] == "invalid_arguments"
+    statuses = [row.details["status"] for row in audits(database, "agent.tool_called")]
+    assert statuses == [201, 200, 422]
 
 
 def test_agent_access_is_off_unless_turned_on(

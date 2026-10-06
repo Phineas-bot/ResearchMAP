@@ -97,6 +97,7 @@ Review date: 2026-10-06. Decision record: ADR-016. The feature is off unless
 - **Decisions:**
   - Every academic, publication and authorization decision is only prepared; it runs when its user confirms it (`test_decisions_are_prepared_and_run_only_when_the_user_confirms`).
   - Declined, expired and cancelled ones never run (`test_declined_expired_and_cancelled_actions_never_run`).
+  - A run the server stopped is recorded as confirmed. It can be confirmed again without applying twice, or is marked interrupted once its connection has ended (`test_an_interrupted_confirmation_runs_again_without_applying_twice`, `test_an_interrupted_run_whose_connection_ended_says_so`).
   - A test enumerates the decision operations (`test_every_decision_is_only_prepared`).
   - Agents can't consent, confirm, manage connections, sign out, change the password or switch role (`test_agents_never_sign_out_switch_role_consent_or_confirm`).
 - **OAuth:**
@@ -114,7 +115,9 @@ Review date: 2026-10-06. Decision record: ADR-016. The feature is off unless
   - nginx caps MCP bodies at 16 MB, and files at 10 MB.
   - Host and Origin checks stop DNS rebinding.
   - Every page sends `frame-ancestors 'none'`, so the consent screen can't be clickjacked.
-- **Audit:** every record an agent causes carries its connection and shows "Via agent". Tool calls record the tool and status only.
+- **Audit:**
+  - Every record an agent causes carries its connection and shows "Via agent".
+  - Every tool call within the rate limit records the tool and status only, prepared decisions (`202`) and refused calls (`403`, `422`) included.
 - **Dependencies:**
   - `mcp` 2.3, which brings `httpx2`, and `jsonschema` are locked.
   - `uvx pip-audit --disable-pip` on the frozen export (runtime and intelligence): no known vulnerabilities on 2026-10-06.

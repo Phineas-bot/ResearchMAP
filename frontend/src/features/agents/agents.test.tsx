@@ -13,7 +13,7 @@ import {
   signedOut,
   supervisorRole,
 } from "../../test/api";
-import { connection, preparedAction } from "../../test/agents";
+import { connection, preparedAction, settledAction } from "../../test/agents";
 import { leaveFor } from "./leave";
 
 vi.mock("./leave", () => ({ leaveFor: vi.fn() }));
@@ -301,14 +301,7 @@ describe("a decision an agent prepared", () => {
           title: "Low-cost sensor networks",
         }),
       "POST /api/v1/agent-actions/action-1/confirm": () =>
-        json(
-          200,
-          preparedAction({
-            status: "completed",
-            decided_at: "2026-10-06T10:05:00Z",
-            result_status: 201,
-          }),
-        ),
+        json(200, settledAction({ status: "completed", result_status: 201 })),
     });
 
     renderAt("/connected-agents/actions/action-1");
@@ -348,9 +341,8 @@ describe("a decision an agent prepared", () => {
       "GET /api/v1/agent-actions/action-1": () =>
         json(
           200,
-          preparedAction({
+          settledAction({
             status: "failed",
-            decided_at: "2026-10-06T10:05:00Z",
             result_status: 409,
             result: {
               error: {
@@ -388,13 +380,7 @@ describe("a decision an agent prepared", () => {
         ),
       "GET /api/v1/agent-actions": () => json(200, { items: [] }),
       "POST /api/v1/agent-actions/action-1/decline": () =>
-        json(
-          200,
-          preparedAction({
-            status: "declined",
-            decided_at: "2026-10-06T10:05:00Z",
-          }),
-        ),
+        json(200, settledAction({ status: "declined" })),
     });
 
     renderAt("/connected-agents/actions/action-1");
@@ -406,5 +392,92 @@ describe("a decision an agent prepared", () => {
     expect(
       await screen.findByText("You declined it. Nothing was changed."),
     ).toBeInTheDocument();
+  });
+
+  it("offers to confirm again after an interruption, and never to decline", async () => {
+    const calls = mockApi({
+      "GET /api/v1/me": asCoordinator,
+      "GET /api/v1/agent-actions/action-1": () =>
+        json(
+          200,
+          settledAction({
+            status: "running",
+            stalled: true,
+            attempts: 1,
+            can_confirm: true,
+          }),
+        ),
+      "GET /api/v1/agent-actions": () => json(200, { items: [] }),
+      "GET /api/v1/proposal-versions/v2": () =>
+        json(200, { id: "v2", proposal_id: "p1", title: "Sensors" }),
+      "POST /api/v1/agent-actions/action-1/confirm": () =>
+        json(
+          200,
+          settledAction({
+            status: "completed",
+            attempts: 2,
+            result_status: 200,
+          }),
+        ),
+    });
+
+    renderAt("/connected-agents/actions/action-1");
+
+    expect(await screen.findByText("It was interrupted")).toBeInTheDocument();
+    expect(screen.getByText("Interrupted")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Decline" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm again" }));
+
+    expect(
+      await screen.findByText("ResearchMAP carried it out, as you."),
+    ).toBeInTheDocument();
+    expect(
+      calls.filter(
+        (call) => call.key === "POST /api/v1/agent-actions/action-1/confirm",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("shows a confirmed action while it runs, and checks again", async () => {
+    mockApi({
+      "GET /api/v1/me": asCoordinator,
+      "GET /api/v1/agent-actions/action-1": [
+        () => json(200, settledAction({ status: "running" })),
+        () =>
+          json(200, settledAction({ status: "completed", result_status: 201 })),
+      ],
+      "GET /api/v1/proposal-versions/v2": () =>
+        json(200, { id: "v2", proposal_id: "p1", title: "Sensors" }),
+    });
+
+    renderAt("/connected-agents/actions/action-1");
+
+    expect(
+      await screen.findByText("Running", { selector: ".notice__title" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(
+      await screen.findByText("ResearchMAP carried it out, as you."),
+    ).toBeInTheDocument();
+  });
+
+  it("says when an interrupted action can't be finished", async () => {
+    mockApi({
+      "GET /api/v1/me": asCoordinator,
+      "GET /api/v1/agent-actions/action-1": () =>
+        json(200, settledAction({ status: "interrupted", attempts: 1 })),
+      "GET /api/v1/proposal-versions/v2": () =>
+        json(200, { id: "v2", proposal_id: "p1", title: "Sensors" }),
+    });
+
+    renderAt("/connected-agents/actions/action-1");
+
+    expect(
+      await screen.findByText(
+        /it can't be finished\. It may or may not have taken effect/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull();
   });
 });
