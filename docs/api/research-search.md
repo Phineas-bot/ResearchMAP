@@ -52,6 +52,33 @@ unavailable or stale, the endpoint remains available through PostgreSQL full-tex
 trigram ranking and labels the response `KEYWORD_ONLY`. A hidden stale projection cannot
 degrade another caller's response.
 
+### The query model in the API (RM-096)
+
+The API image (`runtime` stage) carries the same pinned, checksum-verified
+`all-MiniLM-L6-v2` model as the worker, offline and read-only, so it can embed queries.
+
+**Loading:**
+
+- the API loads the model once at startup, before it serves (decision D3);
+- a load failure is logged, not fatal: search keeps working with words only;
+- the Compose health check allows 60 seconds for startup.
+
+**Measured locally:**
+
+- the model loads in about 13 s, read-only and without network;
+- one query embedding takes about 8 ms.
+
+**How readiness is judged:** the index is compared with the pinned model even when the
+model can't load. A ready index therefore reports its real state, and the response names
+the model as the reason.
+
+| `degraded_reason` | `index_state` | Meaning | Discover notice |
+| --- | --- | --- | --- |
+| `null` (mode `HYBRID`) | `READY` | Search by words and meaning | none |
+| `model_unavailable` | any | The API couldn't load the search model | "Search by meaning is unavailable" |
+| `visible_index_incomplete` | `STALE` or `UNAVAILABLE` | Some visible research isn't indexed for meaning yet | "Search by meaning is limited for now" |
+| `no_authorized_index` | `UNAVAILABLE` | Nothing the caller can see is indexed for meaning | "Search by meaning isn't available yet" |
+
 ## Retention and rollback
 
 Search tables are rebuildable projections. Production rollback disables the search

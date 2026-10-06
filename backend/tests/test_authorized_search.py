@@ -18,7 +18,7 @@ from app.documents_submissions.processing_jobs import (
 )
 from app.documents_submissions.storage import SubmissionFileStore
 from app.integrations.documents import ExtractedDocument, ExtractedPage
-from app.intelligence.embeddings import EmbedderProvider
+from app.intelligence.embeddings import Embedder, EmbedderProvider, ModelUnavailableError
 from app.research_knowledge.search_jobs import search_job_handlers, search_outbox_handlers
 from app.system.work import relay_outbox, run_next_job
 
@@ -193,3 +193,61 @@ def test_visible_stale_state_degrades_without_exposing_failure_details(
     assert page["degraded_reason"] == "visible_index_incomplete"
     assert page["total"] == 1
     assert "index_unavailable" not in response.text
+
+
+def _missing_model() -> Embedder:
+    raise ModelUnavailableError("The model files are missing.")
+
+
+def test_a_ready_index_without_the_model_names_the_model_as_the_reason(
+    app_factory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
+) -> None:
+    """RM-096: the index is judged against the pinned model, not the loaded one."""
+    owner, _version = submitted_version(
+        app_factory,
+        database,
+        submission_store,
+        owner_name="researcher",
+        department="CS",
+        text_value="Solar microgrid planning and campus demand",
+    )
+    project_search(database)
+    ready = body(owner.client.get(f"{API}/research-search?q=solar+campus"))
+    assert (ready["mode"], ready["index_state"], ready["degraded_reason"]) == (
+        "HYBRID",
+        "READY",
+        None,
+    )
+
+    without_model = Actor(
+        app_factory(search_embedders=EmbedderProvider(_missing_model, spec=TEST_EMBEDDER.spec)),
+        "researcher",
+    )
+    page = body(without_model.client.get(f"{API}/research-search?q=solar+campus"))
+    assert (page["mode"], page["index_state"], page["degraded_reason"]) == (
+        "KEYWORD_ONLY",
+        "READY",
+        "model_unavailable",
+    )
+    assert page["model"] is None
+    assert page["total"] == 1
+    assert "missing" not in str(page)
+
+
+def test_the_api_loads_the_search_model_before_serving(app_factory) -> None:
+    loads: list[str] = []
+
+    def load() -> Embedder:
+        loads.append("loaded")
+        return TEST_EMBEDDER
+
+    with app_factory(search_embedders=EmbedderProvider(load)) as client:
+        assert loads == ["loaded"]
+        client.get(f"{API}/system/health")
+    assert loads == ["loaded"]
+    # A model that can't load leaves the API serving, with search keyword-only.
+    with app_factory(search_embedders=EmbedderProvider(_missing_model)) as client:
+        assert client.get(f"{API}/system/health").status_code == 200

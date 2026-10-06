@@ -139,6 +139,7 @@ def research_search_route(
             department_ids=tuple(department_id or ()),
             limit=limit,
             cursor=cursor,
+            pinned_model=embedders.spec,
         )
     return SearchPageView(
         query=" ".join(q.split()),

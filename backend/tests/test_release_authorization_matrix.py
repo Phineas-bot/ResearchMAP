@@ -28,6 +28,12 @@ PROTECTED_ACTIONS = [
     ("audit.governance_search", "GET", "/audit-records"),
     ("notification.own_read", "GET", "/notifications"),
     ("research_search.scoped_query", "GET", "/research-search?q=research"),
+    ("classification.propose", "POST", f"/research-works/{ZERO_ID}/classifications"),
+    (
+        "classification.decide",
+        "POST",
+        f"/research-works/{ZERO_ID}/classifications/research-areas/{ZERO_ID}/decision",
+    ),
     ("submission_file.download", "GET", f"/submission-versions/{ZERO_ID}/file"),
 ]
 

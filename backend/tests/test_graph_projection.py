@@ -37,6 +37,8 @@ from app.system.work import background_jobs, relay_outbox, run_next_job, utc_now
 WORK_ID = UUID("10000000-0000-0000-0000-000000000001")
 OWNER_ID = UUID("20000000-0000-0000-0000-000000000001")
 OUTPUT_ID = UUID("30000000-0000-0000-0000-000000000001")
+AREA_ID = UUID("40000000-0000-0000-0000-000000000001")
+TECHNOLOGY_ID = UUID("50000000-0000-0000-0000-000000000001")
 
 
 class Clock:
@@ -125,7 +127,33 @@ class MemoryGraph:
         pass
 
 
-def snapshot(*, title: str = "Verified research") -> GraphSnapshot:
+def snapshot(*, title: str = "Verified research", classified: bool = False) -> GraphSnapshot:
+    """A work's verified graph; `classified` adds a verified area and technology (RM-096)."""
+    classification_nodes = (
+        (
+            GraphNode("ResearchArea", AREA_ID, {"code": "ENERGY", "name": "Energy"}),
+            GraphNode("Technology", TECHNOLOGY_ID, {"code": "LORAWAN", "name": "LoRaWAN"}),
+        )
+        if classified
+        else ()
+    )
+    classification_relationships = (
+        (
+            GraphRelationship(
+                "BELONGS_TO",
+                "ResearchWork",
+                WORK_ID,
+                "ResearchArea",
+                AREA_ID,
+                {"basis": "VERIFIED"},
+            ),
+            GraphRelationship(
+                "USES", "ResearchWork", WORK_ID, "Technology", TECHNOLOGY_ID, {"basis": "VERIFIED"}
+            ),
+        )
+        if classified
+        else ()
+    )
     return GraphSnapshot.build(
         work_id=WORK_ID,
         nodes=(
@@ -136,9 +164,11 @@ def snapshot(*, title: str = "Verified research") -> GraphSnapshot:
                 {"title": title, "research_type": "BSC_PROJECT", "status": "active"},
             ),
             GraphNode("Researcher", OWNER_ID, {}),
+            *classification_nodes,
         ),
         relationships=(
             GraphRelationship("PRODUCED", "ResearchWork", WORK_ID, "ResearchOutput", OUTPUT_ID, {}),
+            *classification_relationships,
             GraphRelationship(
                 "CONTRIBUTED_TO",
                 "Researcher",
@@ -383,7 +413,7 @@ def test_real_neo4j_adapter_is_idempotent_and_removes_stale_managed_elements() -
         os.getenv("NEO4J_TEST_USER", "neo4j"),
         os.getenv("NEO4J_TEST_PASSWORD", "researchmap-local-only"),
     )
-    expected = snapshot()
+    expected = snapshot(classified=True)
     changed = GraphSnapshot.build(
         work_id=WORK_ID,
         nodes=tuple(node for node in expected.nodes if node.label != "ResearchOutput"),

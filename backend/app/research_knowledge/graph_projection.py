@@ -10,6 +10,8 @@ from app.research_knowledge.tables import (
     research_areas,
     research_relationships,
     research_work_areas,
+    research_work_technologies,
+    technologies,
 )
 from app.research_lifecycle.public import graph_work_ids, graph_work_source, work_scope
 
@@ -98,6 +100,36 @@ def authoritative_snapshot(connection: Connection, work_id: UUID) -> GraphSnapsh
                 work_id,
                 "ResearchArea",
                 area_id,
+                {
+                    "classification_record_id": str(row["id"]),
+                    "basis": "VERIFIED_CLASSIFICATION",
+                    "source_type": row["source_type"],
+                    "source_record_id": str(row["source_record_id"]),
+                    "validation_state": row["validation_state"],
+                    "validator_user_id": str(row["validated_by"]),
+                    "validated_at": row["validated_at"].isoformat(),
+                },
+            )
+        )
+    technology_rows = connection.execute(
+        select(research_work_technologies, technologies.c.code, technologies.c.name)
+        .join(technologies, technologies.c.id == research_work_technologies.c.technology_id)
+        .where(
+            research_work_technologies.c.research_work_id == work_id,
+            research_work_technologies.c.validation_state == "VERIFIED",
+        )
+        .order_by(technologies.c.code, technologies.c.id)
+    ).mappings()
+    for row in technology_rows:
+        technology_id = row["technology_id"]
+        add(GraphNode("Technology", technology_id, {"code": row["code"], "name": row["name"]}))
+        relationships.append(
+            GraphRelationship(
+                "USES",
+                "ResearchWork",
+                work_id,
+                "Technology",
+                technology_id,
                 {
                     "classification_record_id": str(row["id"]),
                     "basis": "VERIFIED_CLASSIFICATION",

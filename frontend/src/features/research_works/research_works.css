@@ -150,3 +150,53 @@
   flex-direction: column;
   gap: var(--space-3);
 }
+
+/* Research classification on the ResearchWork page (RM-096). Layout only; it follows
+   the Document metadata section. */
+.classification-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.classification-panel__title {
+  font-size: var(--text-md);
+}
+
+.classification-entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.classification-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-hairline);
+  font-size: var(--text-sm);
+}
+
+.classification-entry__line,
+.classification-propose__suggestions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.classification-entry__meta {
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.classification-decision {
+  margin-top: var(--space-2);
+}
+
+.classification-note {
+  font-size: var(--text-sm);
+}

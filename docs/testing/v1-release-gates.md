@@ -64,10 +64,33 @@ and every measured request below 3000 ms. The report records a safely quoted rep
 command and never records credentials. It refuses an output that aliases its
 configuration, including equivalent symlink or hard-link paths.
 
-Recorded result on the seeded Compose stack:
+Recorded result on the seeded Compose stack (RM-092, before the API embedded queries):
 
 - 200/200 expected responses; zero 5xx.
 - median 91.706 ms; p95 152.835 ms; maximum 226.867 ms.
+
+### Re-run with the search model in the API (RM-096, 2026-10-06)
+
+**Setup:** the API image now carries the pinned model and embeds every search query. The
+gate ran twice on a fresh, seeded, isolated local Compose stack.
+
+| Run | Responses | Median | p95 | Maximum |
+| --- | --- | --- | --- | --- |
+| 1 | 200/200 expected, zero 5xx | 96.037 ms | 518.986 ms | 630.586 ms |
+| 2 | 200/200 expected, zero 5xx | 98.546 ms | 527.640 ms | 634.451 ms |
+
+The gate passes, but the tail is longer.
+
+**Why the tail grew:** query embedding is CPU-bound in the single API process, so the
+search share of the 10 concurrent clients queues behind it.
+
+**Costs of the model in the API:**
+- **Memory:** the API uses about 480–510 MiB, against about 105 MiB for the worker
+  between jobs.
+- **Startup:** the model loads in about 13 s, offline and read-only.
+- **Per query:** one embedding takes about 8 ms on its own.
+
+This remains a regression gate, not a capacity claim.
 
 ## Resilience gate
 

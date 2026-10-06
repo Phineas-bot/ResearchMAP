@@ -38,6 +38,19 @@ Committed ResearchWork, team, workflow and output events queue a per-work backgr
 
 `graph_projection_states` is the operator checkpoint. It records the desired and last projected digest, status (`QUEUED`, `PROCESSING`, `SYNCED` or `FAILED`), attempt count, correlation ID and a sanitized failure code. A failed or unavailable Neo4j never rolls back or changes the ResearchWork, team or output records. Logs and checkpoints do not contain credentials, Cypher, driver traces or research content.
 
+## RM-096 technologies
+
+The projection is now `rm-096-v1`. Verified technologies project as `Technology` nodes,
+linked from their work by `USES`. Like `BELONGS_TO`, each `USES` edge keeps its basis,
+source, validator and validation time. Only `VERIFIED` classifications are projected:
+proposals and rejected entries never are.
+
+**Where classifications come from:** researcher proposals and staff decisions, described
+in [research classification](../api/research-classification.md).
+
+**When the graph updates:** any decision that changes what is verified queues the work's
+re-projection. Area exploration still traverses `BELONGS_TO` only.
+
 ## Operations and recovery
 
 Run commands inside the API container so they use the configured private database connections:

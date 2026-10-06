@@ -74,18 +74,31 @@ RUN groupadd --system --gid 10001 researchmap \
 USER researchmap
 CMD ["python", "-m", "app.worker"]
 
-# Runtime image (default target): production dependencies only, no tests.
+# Runtime image (default target), which the API runs: production dependencies and the
+# same pinned model as the worker, so search embeds queries offline (RM-096). The install
+# step matches the worker's, so the two images share its cached layer.
 FROM base AS runtime
+ARG UV_HTTP_TIMEOUT=300
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-install-project
+    UV_HTTP_TIMEOUT=${UV_HTTP_TIMEOUT} UV_CONCURRENT_DOWNLOADS=4 \
+    uv sync --frozen --no-dev --group intelligence --no-install-project
+COPY --from=model /opt/models /opt/models
+ENV HF_HUB_OFFLINE=1 \
+    TRANSFORMERS_OFFLINE=1 \
+    HF_HUB_DISABLE_PROGRESS_BARS=1 \
+    TQDM_DISABLE=1 \
+    HF_HOME=/tmp/huggingface \
+    XDG_CACHE_HOME=/tmp/cache \
+    OVERLAP_MODEL_DIR=/opt/models/all-MiniLM-L6-v2
 COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini ./
 
+# As in the worker, the environment and model stay root-owned and read-only.
 RUN groupadd --system --gid 10001 researchmap \
     && useradd --system --uid 10001 --gid researchmap --home /app researchmap \
     && mkdir -p /var/lib/researchmap/documents /tmp/worker \
-    && chown -R researchmap:researchmap /app /var/lib/researchmap /tmp/worker
+    && chown -R researchmap:researchmap /var/lib/researchmap /tmp/worker
 
 USER researchmap
 EXPOSE 8000

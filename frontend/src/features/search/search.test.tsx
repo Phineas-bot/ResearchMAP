@@ -89,6 +89,28 @@ describe("authorized research discovery", () => {
     expect(latest.length).toBeGreaterThan(1);
   });
 
+  it("names the missing model, not the index, when the model can't load", async () => {
+    mockApi({
+      "GET /api/v1/me": () => json(200, me()),
+      "GET /api/v1/research-search": () =>
+        json(200, {
+          ...searchPage,
+          mode: "KEYWORD_ONLY",
+          index_state: "READY",
+          degraded_reason: "model_unavailable",
+          model: null,
+        }),
+    });
+
+    renderAt("/discover?q=campus%20energy");
+
+    const notice = (
+      await screen.findByText("Search by meaning is unavailable")
+    ).closest("[role=status]") as HTMLElement;
+    expect(notice).toHaveTextContent("The search model couldn't be loaded");
+    expect(notice).not.toHaveTextContent(/index/i);
+  });
+
   it("labels keyword-only fallback and submits the global search", async () => {
     mockApi({
       "GET /api/v1/me": () => json(200, me()),
@@ -104,7 +126,7 @@ describe("authorized research discovery", () => {
     renderAt("/discover?q=campus%20energy");
 
     expect(
-      await screen.findByText("Semantic search is temporarily limited"),
+      await screen.findByText("Search by meaning is limited for now"),
     ).toBeInTheDocument();
     expect(screen.getByText("Keyword relevance")).toBeInTheDocument();
 

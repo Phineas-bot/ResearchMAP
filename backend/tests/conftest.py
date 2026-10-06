@@ -180,6 +180,7 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
         ai_gateway: AIGateway | None = None,
         email_sign_in: EmailSignInSettings | None = None,
         mail_sender: MailSender | None = None,
+        search_embedders: EmbedderProvider | None = None,
     ) -> TestClient:
         client = TestClient(
             create_app(
@@ -189,7 +190,7 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
                 submission_settings=TEST_SUBMISSION_SETTINGS,
                 submission_store=submission_store,
                 processing_settings=TEST_PROCESSING_SETTINGS,
-                search_embedders=EmbedderProvider(lambda: TEST_EMBEDDER),
+                search_embedders=search_embedders or EmbedderProvider(lambda: TEST_EMBEDDER),
                 graph_store=graph_store,
                 ai_gateway=ai_gateway,
                 email_sign_in=email_sign_in or EmailSignInSettings(),

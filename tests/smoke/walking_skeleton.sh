@@ -372,6 +372,21 @@ test "$(submit_draft)" = "201"
 test "$(submit_draft)" = "200"
 rm -rf "${upload_dir}"
 
+# The API embeds queries with the same pinned model as the worker (RM-096): once the
+# submitted version is indexed, the researcher's search is hybrid over a ready index.
+search_page=""
+for _attempt in $(seq 1 60); do
+  search_page="$(curl --fail --silent --show-error --cookie "${cookie_jar}" \
+    "${frontend_api}/research-search?q=smoke+draft+report")"
+  if grep --quiet '"index_state":"READY"' <<<"${search_page}"; then
+    break
+  fi
+  sleep 2
+done
+grep --quiet '"index_state":"READY"' <<<"${search_page}"
+grep --quiet '"mode":"HYBRID"' <<<"${search_page}"
+grep --quiet '"degraded_reason":null' <<<"${search_page}"
+
 supervisor_me="$(sign_in_as mathematician)"
 supervisor_csrf="$(csrf_of "${supervisor_me}")"
 supervisor_role="$(sed -E 's/.*"assignment_id":"([^"]+)","role_code":"supervisor".*/\1/' <<<"${supervisor_me}")"

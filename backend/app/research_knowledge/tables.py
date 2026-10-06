@@ -303,17 +303,21 @@ research_work_areas = Table(
     Column("source_type", String(50), nullable=False),
     Column("source_record_id", Uuid(), nullable=False),
     Column("validation_state", String(20), nullable=False),
+    # The decider of a VERIFIED or REJECTED entry (RM-096).
     Column("validated_by", Uuid(), ForeignKey("users.id")),
     Column("validated_at", _TIMESTAMP),
     Column("created_at", _TIMESTAMP, nullable=False),
+    # Who proposed it, for researcher proposals (RM-096).
+    Column("proposed_by", Uuid(), ForeignKey("users.id")),
+    Column("decision_note", String(500)),
     UniqueConstraint("research_work_id", "research_area_id"),
     CheckConstraint(
         "validation_state IN ('UNVERIFIED', 'VERIFIED', 'REJECTED')",
         name="validation_state",
     ),
     CheckConstraint(
-        "(validation_state = 'VERIFIED') = (validated_at IS NOT NULL AND validated_by IS NOT NULL)",
-        name="verified_evidence",
+        "(validation_state = 'UNVERIFIED') = (validated_at IS NULL AND validated_by IS NULL)",
+        name="decision_evidence",
     ),
     Index("ix_research_work_areas_area", "research_area_id", "validation_state"),
 )
@@ -343,17 +347,21 @@ research_work_technologies = Table(
     Column("source_type", String(50), nullable=False),
     Column("source_record_id", Uuid(), nullable=False),
     Column("validation_state", String(20), nullable=False),
+    # The decider of a VERIFIED or REJECTED entry (RM-096).
     Column("validated_by", Uuid(), ForeignKey("users.id")),
     Column("validated_at", _TIMESTAMP),
     Column("created_at", _TIMESTAMP, nullable=False),
+    # Who proposed it, for researcher proposals (RM-096).
+    Column("proposed_by", Uuid(), ForeignKey("users.id")),
+    Column("decision_note", String(500)),
     UniqueConstraint("research_work_id", "technology_id"),
     CheckConstraint(
         "validation_state IN ('UNVERIFIED', 'VERIFIED', 'REJECTED')",
         name="validation_state",
     ),
     CheckConstraint(
-        "(validation_state = 'VERIFIED') = (validated_at IS NOT NULL AND validated_by IS NOT NULL)",
-        name="verified_evidence",
+        "(validation_state = 'UNVERIFIED') = (validated_at IS NULL AND validated_by IS NULL)",
+        name="decision_evidence",
     ),
     Index("ix_research_work_technologies_technology", "technology_id", "validation_state"),
 )

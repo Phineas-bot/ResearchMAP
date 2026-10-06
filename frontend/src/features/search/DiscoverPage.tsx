@@ -382,6 +382,30 @@ function RelationshipPanel({
   );
 }
 
+/** Why results match words only, in the terms of the real cause (RM-096). */
+function keywordOnly(reason: string | null): { title: string; detail: string } {
+  switch (reason) {
+    case "model_unavailable":
+      return {
+        title: "Search by meaning is unavailable",
+        detail:
+          "The search model couldn't be loaded, so results match your words only. Tell the system administrator.",
+      };
+    case "no_authorized_index":
+      return {
+        title: "Search by meaning isn't available yet",
+        detail:
+          "Nothing you can see has been indexed for meaning yet, so results match your words only.",
+      };
+    default:
+      return {
+        title: "Search by meaning is limited for now",
+        detail:
+          "Some research you can see is still being indexed, so results match your words only until indexing finishes.",
+      };
+  }
+}
+
 export function DiscoverPage() {
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
@@ -471,16 +495,13 @@ export function DiscoverPage() {
           onRetry={() => void results.refetch()}
         />
       ) : null}
-      {first?.index_state !== "READY" && first ? (
+      {first?.mode === "KEYWORD_ONLY" ? (
         <Notice
           tone="warning"
-          title="Semantic search is temporarily limited"
+          title={keywordOnly(first.degraded_reason).title}
           role="status"
         >
-          <p>
-            Results use the authorized keyword index while the semantic index is{" "}
-            {first.index_state.toLowerCase()}.
-          </p>
+          <p>{keywordOnly(first.degraded_reason).detail}</p>
         </Notice>
       ) : null}
       {first ? (

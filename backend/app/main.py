@@ -1,7 +1,12 @@
+import logging
+import time
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
 from sqlalchemy import Engine
+from starlette.concurrency import run_in_threadpool
 
 from app.collaboration_recognition.collaboration_routes import router as collaboration_router
 from app.collaboration_recognition.routes import router as collaboration_recognition_router
@@ -26,7 +31,11 @@ from app.integrations.public import (
     build_ai_gateway,
     build_mail_sender,
 )
-from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
+from app.intelligence.embeddings import (
+    EmbedderProvider,
+    ModelUnavailableError,
+    SentenceTransformerEmbedder,
+)
 from app.intelligence.model import BASELINE_MODEL, ModelSpec
 from app.notifications.routes import router as notifications_router
 from app.organization.routes import router as organization_router
@@ -35,6 +44,7 @@ from app.publication.routes import router as publication_router
 from app.quality_integrity.routes import router as quality_integrity_router
 from app.quality_integrity.similarity_routes import router as similarity_router
 from app.research_knowledge.assistance_routes import router as ai_assistance_router
+from app.research_knowledge.classification_routes import router as classification_router
 from app.research_knowledge.coverage_routes import router as research_coverage_router
 from app.research_knowledge.discovery_routes import router as research_discovery_router
 from app.research_knowledge.graph_adapter import GraphStore
@@ -54,6 +64,37 @@ from app.system.routes import router as system_router
 from app.system.settings import ConfigurationError, RuntimeSettings
 
 NON_PRODUCTION_ENVIRONMENTS = frozenset({"development", "test"})
+LOGGER = logging.getLogger("researchmap.api")
+
+
+def load_search_model(provider: EmbedderProvider) -> None:
+    """Load the search model before serving, so no search pays for it (RM-096 D3).
+
+    A failure is logged, not raised: search then matches words only and says why.
+    """
+    started = time.perf_counter()
+    try:
+        embedder = provider.get()
+    except ModelUnavailableError as error:
+        LOGGER.warning(
+            # Shown even before logging is configured; the reason names no path or secret.
+            "search model unavailable, so search matches words only: %s",
+            error,
+        )
+        return
+    LOGGER.info(
+        "search model loaded",
+        extra={
+            "model": embedder.spec.name,
+            "load_ms": round((time.perf_counter() - started) * 1000),
+        },
+    )
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    await run_in_threadpool(load_search_model, app.state.search_embedders)
+    yield
 
 
 def create_app(
@@ -76,6 +117,7 @@ def create_app(
     app = FastAPI(
         title="ResearchMAP API",
         version="0.1.0",
+        lifespan=_lifespan,
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         responses={
@@ -113,7 +155,8 @@ def create_app(
     )
     app.state.processing_settings = processing_settings or ProcessingSettings.from_environment()
     app.state.search_embedders = search_embedders or EmbedderProvider(
-        lambda: SentenceTransformerEmbedder(Path(runtime.overlap_model_dir))
+        lambda: SentenceTransformerEmbedder(Path(runtime.overlap_model_dir)),
+        spec=BASELINE_MODEL,
     )
     # Optional and advisory (RM-080): disabled unless configured, and its provider is only
     # contacted when a caller runs a task, so an absent model never blocks startup.
@@ -146,6 +189,7 @@ def create_app(
     app.include_router(research_discovery_router, prefix="/api/v1", tags=["research discovery"])
     app.include_router(research_coverage_router, prefix="/api/v1", tags=["research coverage"])
     app.include_router(taxonomy_router, prefix="/api/v1", tags=["taxonomy"])
+    app.include_router(classification_router, prefix="/api/v1", tags=["research classification"])
     app.include_router(review_supervision_router, prefix="/api/v1", tags=["decisions"])
     app.include_router(submission_reviews_router, prefix="/api/v1", tags=["submission reviews"])
     app.include_router(research_works_router, prefix="/api/v1", tags=["research works"])

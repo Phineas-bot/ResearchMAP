@@ -30,6 +30,7 @@ from app.integrations.public import (
 )
 from app.integrations.sandboxed_documents import SandboxedDocumentParser
 from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
+from app.intelligence.model import BASELINE_MODEL
 from app.notifications.public import notification_outbox_handlers
 from app.publication.embargo import release_due_embargoes
 from app.quality_integrity.jobs import compliance_job_handlers, compliance_outbox_handlers
@@ -157,7 +158,9 @@ def main() -> None:
     # The model loads on the first related-work check, not at startup, so the
     # worker reports healthy while it is still reading the weights.
     model_dir = Path(settings.overlap_model_dir)
-    embedders = EmbedderProvider(lambda: SentenceTransformerEmbedder(model_dir))
+    embedders = EmbedderProvider(
+        lambda: SentenceTransformerEmbedder(model_dir), spec=BASELINE_MODEL
+    )
     graph = Neo4jGraphAdapter(
         settings.neo4j_uri,
         settings.neo4j_user,

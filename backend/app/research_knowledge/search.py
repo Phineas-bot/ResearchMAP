@@ -16,6 +16,7 @@ from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from app.documents_submissions.public import SearchSource, search_source
 from app.identity.public import Principal
 from app.intelligence.embeddings import Embedder, ModelUnavailableError
+from app.intelligence.model import ModelSpec
 from app.organization.public import get_department
 from app.research_knowledge import ranking
 from app.research_knowledge.public import stored_chunks_for_runs
@@ -196,9 +197,8 @@ def index_version(connection: Connection, embedder: Embedder, *, now: datetime) 
     ).scalar_one()
 
 
-def current_index_version(connection: Connection, embedder: Embedder) -> UUID | None:
-    """The index version of this embedder's model and preprocessing, if one exists."""
-    spec = embedder.spec
+def current_index_version(connection: Connection, spec: ModelSpec) -> UUID | None:
+    """The index version of this model and the current preprocessing, if one exists."""
     return connection.execute(
         select(knowledge_index_versions.c.id).where(
             knowledge_index_versions.c.model_name == spec.name,
@@ -300,7 +300,11 @@ def search(
     department_ids: tuple[UUID, ...],
     limit: int,
     cursor: str | None,
+    pinned_model: ModelSpec | None = None,
 ) -> SearchResponse:
+    """`embedder` is None when the model can't be loaded. The index is then judged against
+    `pinned_model`, so the response names the model, not the index, as the reason (RM-096).
+    """
     normalized = " ".join(query.split())
     if len(normalized) < 2 or len(normalized) > 200:
         raise SearchRuleError(422, "invalid_search_query", "Search must be 2 to 200 characters.")
@@ -398,9 +402,13 @@ def search(
     current_index_version_id: UUID | None = None
     query_vector: list[float] | None = None
     degraded_reason: str | None = None
-    if embedder is not None:
+    index_model = embedder.spec if embedder is not None else pinned_model
+    if index_model is not None:
+        current_index_version_id = current_index_version(connection, index_model)
+    if embedder is None:
+        degraded_reason = "model_unavailable"
+    else:
         try:
-            current_index_version_id = current_index_version(connection, embedder)
             query_vector = embedder.embed([normalized])[0]
             model = {
                 "name": embedder.spec.name,
@@ -412,7 +420,7 @@ def search(
         except (ModelUnavailableError, IndexError):
             degraded_reason = "model_unavailable"
 
-    states_ready = bool(rows) and all(
+    index_ready = bool(rows) and all(
         row["index_status"] == "READY"
         and row["source_digest"] == row["state_digest"]
         and row["embedding"] is not None
@@ -421,20 +429,18 @@ def search(
         for row in rows
     )
     mode: Literal["HYBRID", "KEYWORD_ONLY"] = (
-        "HYBRID" if query_vector is not None and states_ready else "KEYWORD_ONLY"
+        "HYBRID" if query_vector is not None and index_ready else "KEYWORD_ONLY"
     )
     if not rows:
         index_state: Literal["READY", "STALE", "UNAVAILABLE"] = "UNAVAILABLE"
         degraded_reason = degraded_reason or "no_authorized_index"
-    elif not states_ready:
+    elif not index_ready:
         index_state = (
             "STALE" if any(row["embedding"] is not None for row in rows) else "UNAVAILABLE"
         )
         degraded_reason = degraded_reason or "visible_index_incomplete"
-    elif query_vector is None:
-        index_state = "UNAVAILABLE"
-        degraded_reason = degraded_reason or "model_unavailable"
     else:
+        # Ready even without the model: keyword-only then, with the model as the reason.
         index_state = "READY"
 
     tokens = _tokens(normalized)

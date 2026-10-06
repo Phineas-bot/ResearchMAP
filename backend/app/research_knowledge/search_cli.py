@@ -22,6 +22,7 @@ from app.intelligence.embeddings import (
     ModelUnavailableError,
     SentenceTransformerEmbedder,
 )
+from app.intelligence.model import BASELINE_MODEL
 from app.research_knowledge.graph_cli import rebuild_authorized
 from app.research_knowledge.search_operations import (
     projection_counts,
@@ -125,7 +126,10 @@ def main(
             model_dir = Path(settings.overlap_model_dir)
             payload = _rebuild_payload(
                 settings,
-                embedders or EmbedderProvider(lambda: SentenceTransformerEmbedder(model_dir)),
+                embedders
+                or EmbedderProvider(
+                    lambda: SentenceTransformerEmbedder(model_dir), spec=BASELINE_MODEL
+                ),
                 resume=args.resume,
             )
     except ModelUnavailableError:

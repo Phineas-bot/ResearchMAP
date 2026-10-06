@@ -1267,6 +1267,129 @@
       ],
       "hidden_roles": [],
       "success_http_status": 200
+    },
+    {
+      "id": "classification.propose",
+      "resource": "research_work_classification",
+      "action": "propose-or-withdraw-on-participated-work",
+      "enforcement_evidence": [
+        "backend/tests/test_research_classification.py::test_researchers_propose_and_scoped_staff_decide_with_audit",
+        "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
+        "backend/tests/test_research_classification.py::test_research_administrators_decide_on_completed_work_they_can_see",
+        "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication"
+      ],
+      "required_capability": "workspace.research",
+      "hidden_roles": [
+        "reviewer",
+        "research_administrator",
+        "system_administrator"
+      ],
+      "success_http_status": 201,
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication",
+          "expected_http_status": 401
+        },
+        "researcher": {
+          "result": "allow",
+          "evidence": "backend/tests/test_research_classification.py::test_researchers_propose_and_scoped_staff_decide_with_audit",
+          "expected_http_status": 201
+        },
+        "supervisor": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
+          "expected_http_status": 403
+        },
+        "reviewer": {
+          "result": "hidden",
+          "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
+          "expected_http_status": 404
+        },
+        "department_coordinator": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
+          "expected_http_status": 403
+        },
+        "faculty_administrator": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
+          "expected_http_status": 403
+        },
+        "research_administrator": {
+          "result": "hidden",
+          "evidence": "backend/tests/test_research_classification.py::test_research_administrators_decide_on_completed_work_they_can_see",
+          "expected_http_status": 404
+        },
+        "system_administrator": {
+          "result": "hidden",
+          "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
+          "expected_http_status": 404
+        }
+      }
+    },
+    {
+      "id": "classification.decide",
+      "resource": "research_work_classification",
+      "action": "verify-or-reject-within-scope",
+      "enforcement_evidence": [
+        "backend/tests/test_research_classification.py::test_researchers_propose_and_scoped_staff_decide_with_audit",
+        "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
+        "backend/tests/test_research_classification.py::test_research_administrators_decide_on_completed_work_they_can_see",
+        "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication"
+      ],
+      "allowed_roles": [
+        "department_coordinator",
+        "faculty_administrator",
+        "research_administrator"
+      ],
+      "hidden_roles": [
+        "reviewer",
+        "system_administrator"
+      ],
+      "success_http_status": 200,
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication",
+          "expected_http_status": 401
+        },
+        "researcher": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
+          "expected_http_status": 403
+        },
+        "supervisor": {
+          "result": "deny",
+          "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
+          "expected_http_status": 403
+        },
+        "reviewer": {
+          "result": "hidden",
+          "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
+          "expected_http_status": 404
+        },
+        "department_coordinator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_research_classification.py::test_researchers_propose_and_scoped_staff_decide_with_audit",
+          "expected_http_status": 200
+        },
+        "faculty_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
+          "expected_http_status": 200
+        },
+        "research_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_research_classification.py::test_research_administrators_decide_on_completed_work_they_can_see",
+          "expected_http_status": 200
+        },
+        "system_administrator": {
+          "result": "hidden",
+          "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
+          "expected_http_status": 404
+        }
+      }
     }
   ]
 }

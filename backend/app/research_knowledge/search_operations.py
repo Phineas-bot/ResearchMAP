@@ -268,7 +268,7 @@ def rebuild_search(
     with engine.connect() as connection:
         version_ids = searchable_version_ids(connection)
         # A version embedded by another model is not current, even if its source is.
-        index_id = current_index_version(connection, embedders.get()) if resume else None
+        index_id = current_index_version(connection, embedders.get().spec) if resume else None
     projected = 0
     skipped = 0
     for version_id in version_ids:
