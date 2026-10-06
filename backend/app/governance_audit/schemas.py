@@ -23,6 +23,8 @@ class AuditRecordView(BaseModel):
     occurred_at: datetime
     result: str
     correlation_id: str | None
+    # RM-098: the connected agent the action came through, if any.
+    via_agent: bool = False
 
 
 class AuditRecordPage(BaseModel):

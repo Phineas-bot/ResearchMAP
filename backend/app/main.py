@@ -8,6 +8,9 @@ from fastapi import FastAPI
 from sqlalchemy import Engine
 from starlette.concurrency import run_in_threadpool
 
+from app.agents.routes import router as agent_router
+from app.agents.server import AgentGateway
+from app.agents.settings import AgentAccessSettings
 from app.collaboration_recognition.collaboration_routes import router as collaboration_router
 from app.collaboration_recognition.routes import router as collaboration_recognition_router
 from app.documents_submissions.processing_routes import router as processing_router
@@ -94,7 +97,13 @@ def load_search_model(provider: EmbedderProvider) -> None:
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncGenerator[None]:
     await run_in_threadpool(load_search_model, app.state.search_embedders)
-    yield
+    gateway: AgentGateway | None = app.state.agent_gateway
+    if gateway is None:
+        yield
+        return
+    # RM-098: the MCP transport's task group lives as long as the application.
+    async with gateway.run():
+        yield
 
 
 def create_app(
@@ -112,6 +121,7 @@ def create_app(
     import_staging_store: SubmissionFileStore | None = None,
     email_sign_in: EmailSignInSettings | None = None,
     mail_sender: MailSender | None = None,
+    agent_access: AgentAccessSettings | None = None,
 ) -> FastAPI:
     runtime = settings or RuntimeSettings.from_environment()
     app = FastAPI(
@@ -173,6 +183,8 @@ def create_app(
             )
         mail_sender = build_mail_sender(mail_settings)
     app.state.mail_sender = mail_sender
+    # User-directed agent access (RM-098, ADR-016): off unless AGENT_ACCESS_ENABLED is set.
+    app.state.agent_access = agent_access or AgentAccessSettings.from_environment()
     app.include_router(system_router, prefix="/api/v1/system", tags=["system"])
     app.include_router(identity_router, prefix="/api/v1", tags=["identity"])
     app.include_router(notifications_router, prefix="/api/v1", tags=["notifications"])
@@ -215,6 +227,13 @@ def create_app(
     app.include_router(
         collaboration_router, prefix="/api/v1", tags=["collaboration and recognition"]
     )
+    app.include_router(agent_router, prefix="/api/v1", tags=["agent access"])
+    # The MCP endpoint and the OAuth routes are added last, after every API route they call.
+    app.state.agent_gateway = None
+    if app.state.agent_access.enabled:
+        gateway = AgentGateway(app, app.state.database_engine, app.state.agent_access)
+        gateway.mount()
+        app.state.agent_gateway = gateway
     return app
 
 

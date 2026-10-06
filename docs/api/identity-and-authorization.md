@@ -110,6 +110,16 @@ Each record holds:
 
 A PostgreSQL trigger rejects any `UPDATE` or `DELETE` on the table.
 
+## Connected agents (RM-098)
+
+A person can connect an AI agent through MCP and OAuth; see [Agent access](agent-access.md) and ADR-016.
+
+- **Identity:** the agent acts as that person, in the one role chosen at consent, and every rule on this page applies to it.
+- **Agent requests:** they carry no session or CSRF token.
+- **Refused to agents:** signing out, changing the password and switching role answer agents `403 agent_not_allowed`.
+- **Revocation:** deactivating an account or resetting its password revokes its agent connections too.
+- **Audit:** records an agent causes carry its connection.
+
 ## Operations
 
 ```bash

@@ -1391,6 +1391,135 @@
           "expected_http_status": 404
         }
       }
+    },
+    {
+      "id": "agent.connect",
+      "resource": "agent_connection",
+      "action": "consent-for-own-agent-in-own-session",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication",
+          "expected_http_status": 401
+        },
+        "researcher": {
+          "result": "allow",
+          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+          "expected_http_status": 200
+        },
+        "supervisor": {
+          "result": "allow",
+          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+          "expected_http_status": 200
+        },
+        "reviewer": {
+          "result": "allow",
+          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+          "expected_http_status": 200
+        },
+        "department_coordinator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+          "expected_http_status": 200
+        },
+        "faculty_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+          "expected_http_status": 200
+        },
+        "research_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+          "expected_http_status": 200
+        },
+        "system_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+          "expected_http_status": 200
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+        "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication",
+        "backend/tests/test_agent_access.py::test_consent_shows_the_request_and_only_the_user_answers_it",
+        "backend/tests/test_agent_access.py::test_agents_never_sign_out_switch_role_consent_or_confirm"
+      ],
+      "allowed_roles": [
+        "researcher",
+        "supervisor",
+        "reviewer",
+        "department_coordinator",
+        "faculty_administrator",
+        "research_administrator",
+        "system_administrator"
+      ],
+      "hidden_roles": [],
+      "success_http_status": 200
+    },
+    {
+      "id": "agent.manage",
+      "resource": "agent_connection",
+      "action": "list-revoke-and-confirm-own-agents",
+      "expectations": {
+        "public": {
+          "result": "deny",
+          "evidence": "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication",
+          "expected_http_status": 401
+        },
+        "researcher": {
+          "result": "allow",
+          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+          "expected_http_status": 200
+        },
+        "supervisor": {
+          "result": "allow",
+          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+          "expected_http_status": 200
+        },
+        "reviewer": {
+          "result": "allow",
+          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+          "expected_http_status": 200
+        },
+        "department_coordinator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+          "expected_http_status": 200
+        },
+        "faculty_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+          "expected_http_status": 200
+        },
+        "research_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+          "expected_http_status": 200
+        },
+        "system_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+          "expected_http_status": 200
+        }
+      },
+      "enforcement_evidence": [
+        "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
+        "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication",
+        "backend/tests/test_agent_access.py::test_revoking_a_connection_stops_the_agent_at_once",
+        "backend/tests/test_agent_access.py::test_decisions_are_prepared_and_run_only_when_the_user_confirms",
+        "backend/tests/test_agent_access.py::test_declined_expired_and_cancelled_actions_never_run"
+      ],
+      "allowed_roles": [
+        "researcher",
+        "supervisor",
+        "reviewer",
+        "department_coordinator",
+        "faculty_administrator",
+        "research_administrator",
+        "system_administrator"
+      ],
+      "hidden_roles": [],
+      "success_http_status": 200
     }
   ]
 }

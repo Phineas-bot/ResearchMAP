@@ -12,6 +12,7 @@ Security review is required for changes affecting:
 - collaboration requests and notification recipients;
 - semantic search, graph traversal, analytics aggregation, or cache keys that may leak restricted records;
 - external AI/integrity providers, document egress policy and provider credentials;
+- user-directed agent access: MCP tools, OAuth clients and tokens, consent, and decisions agents prepare (ADR-016);
 - SQL, Cypher, template, command, path or prompt injection surfaces;
 - audit logs, personal data retention, backups, and deletion workflows;
 - new dependencies or container images.

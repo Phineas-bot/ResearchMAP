@@ -16,4 +16,5 @@ modules = [
   "governance_audit",
   "integrations",
   "imports",
+  "agents",
 ]

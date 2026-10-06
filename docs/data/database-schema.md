@@ -55,3 +55,19 @@ Triggers keep revisions and transitions append-only, let a request change only i
 columns, and let a recognition change only to record its revocation once.
 Migration 20261013_0022 may be removed only in a development or test environment, and only
 while every one of its tables is empty.
+
+## RM-098 agent access
+
+identity owns these tables:
+
+- **agent_clients:** dynamically registered public OAuth clients and their redirect addresses.
+- **agent_authorization_requests:** consent requests, kept only as a token hash, single-use, for 10 minutes.
+- **agent_authorization_codes:** single-use codes, as hashes, for 5 minutes, linked to the connection they created.
+- **agent_connections:** one user, one role assignment and one client. A check constraint requires a revocation time and reason together.
+- **agent_tokens:** access and refresh tokens, as hashes, each with an expiry. A refresh token is also marked when rotated.
+
+agents owns agent_actions: the exact prepared request (method, path, query, body and idempotency key), its status, when its current run started, how many runs were attempted, and its result once confirmed. Check constraints limit the status to the documented values, `INTERRUPTED` included, and require a start time while it runs. Secrets are removed from the body once it is decided.
+
+audit_records gains `agent_connection_id`, indexed, which is set while an agent request runs. No secret is stored in plain text.
+
+Migration 20261023_0032's downgrade refuses while any agent connection exists.

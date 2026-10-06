@@ -70,6 +70,10 @@ services:
       SMTP_TIMEOUT_SECONDS: ${SMTP_TIMEOUT_SECONDS:-10}
       MAIL_FROM: ${MAIL_FROM:-}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-ResearchMAP}
+      # User-directed agents over MCP (RM-098, ADR-016): off unless turned on; it then
+      # needs PUBLIC_BASE_URL, the address people and agents reach ResearchMAP at.
+      AGENT_ACCESS_ENABLED: ${AGENT_ACCESS_ENABLED:-false}
+      AGENT_TOOL_CALLS_PER_MINUTE: ${AGENT_TOOL_CALLS_PER_MINUTE:-60}
     ports:
       - "${API_PORT:-8000}:8000"
     volumes:

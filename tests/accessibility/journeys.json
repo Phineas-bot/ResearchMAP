@@ -289,6 +289,42 @@
           }
         ]
       }
+    },
+    {
+      "id": "agent_access",
+      "route": "/connect-agent",
+      "component": "frontend/src/features/agents/ConnectAgentPage.tsx",
+      "axe_case": "agent consent, connected agents and a prepared decision",
+      "evidence": {
+        "semantics": [
+          {
+            "path": "frontend/src/features/agents/ConnectAgentPage.tsx",
+            "contains": "aria-labelledby=\"connect-heading\""
+          },
+          {
+            "path": "frontend/src/features/agents/ConnectedAgentsPage.tsx",
+            "contains": "role=\"group\""
+          }
+        ],
+        "keyboard": [
+          {
+            "path": "frontend/src/ui/SegmentedControl.tsx",
+            "contains": "Arrow keys move between options"
+          }
+        ],
+        "focus": [
+          {
+            "path": "frontend/src/ui/ErrorSummary.tsx",
+            "contains": "focus()"
+          }
+        ],
+        "responsive": [
+          {
+            "path": "frontend/src/features/agents/agents.css",
+            "contains": "@media (max-width: 900px)"
+          }
+        ]
+      }
     }
   ]
 }

@@ -5,7 +5,9 @@ change, so the change and its evidence commit or roll back together. Details mus
 never contain secrets, password material, tokens, or document content.
 """
 
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -15,6 +17,22 @@ from sqlalchemy import Connection, select
 
 from app.governance_audit.tables import audit_records
 from app.system.observability import current_correlation_id
+
+# RM-098: the agent connection a request runs for. Every record written in that scope is
+# marked "via agent", whichever module writes it, so no domain code has to know.
+_agent_connection: ContextVar[UUID | None] = ContextVar(
+    "researchmap_agent_connection", default=None
+)
+
+
+@contextmanager
+def agent_audit_scope(connection_id: UUID) -> Generator[None]:
+    """Mark every audit record written in this scope as made through this agent connection."""
+    token = _agent_connection.set(connection_id)
+    try:
+        yield
+    finally:
+        _agent_connection.reset(token)
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +46,7 @@ class AuditRecord:
     resource_id: UUID | None
     request_id: str | None
     details: Mapping[str, Any]
+    agent_connection_id: UUID | None = None
 
 
 def record_audit(
@@ -53,6 +72,7 @@ def record_audit(
             resource_id=resource_id,
             request_id=current_correlation_id(),
             details=dict(details or {}),
+            agent_connection_id=_agent_connection.get(),
         )
     )
     return record_id
@@ -75,6 +95,7 @@ def audit_trail(connection: Connection, *, resource_id: UUID) -> list[AuditRecor
             resource_id=row["resource_id"],
             request_id=row["request_id"],
             details=row["details"],
+            agent_connection_id=row["agent_connection_id"],
         )
         for row in rows
     ]

@@ -19,5 +19,6 @@ ADRs capture durable architecture decisions. Historical decisions already approv
 | [013](013-provider-independent-integration-gateways.md) | Accepted | External services use replaceable adapters and gateways |
 | [014](014-imported-research-works.md) | Accepted | Imported ResearchWorks carry an import origin instead of a proposal |
 | [015](015-university-email-sign-in.md) | Accepted | University-email sign-in with an emailed personal code, upgradeable to SSO |
+| [016](016-user-directed-agent-access.md) | Accepted | User-directed AI agents work through MCP, and people confirm every decision |
 
 Use [the template](template.md) for future decisions. Never renumber an existing ADR; supersede it with a new one.

@@ -147,6 +147,9 @@ export function AuditPage() {
                     {record.actor.display_name ?? "System worker"}
                   </strong>
                   <p className="muted">{record.actor.role ?? "system"}</p>
+                  {record.via_agent ? (
+                    <Badge tone="info">Via agent</Badge>
+                  ) : null}
                 </div>
                 <ExactTime value={record.occurred_at} />
                 <div>

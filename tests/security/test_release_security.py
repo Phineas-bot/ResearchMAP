@@ -29,6 +29,8 @@ LEAKAGE_SURFACES = {
     "notifications",
     "graph",
     "public_projection",
+    # RM-098: a connected agent reads only what its user's role may (ADR-016).
+    "agent_access",
 }
 REVIEW_AREAS = {
     "authorization",

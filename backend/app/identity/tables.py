@@ -1,4 +1,5 @@
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Column,
@@ -11,10 +12,12 @@ from sqlalchemy import (
     Uuid,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 
 from app.system.database import metadata
 
 _TIMESTAMP = DateTime(timezone=True)
+_JSON = JSON().with_variant(JSONB(), "postgresql")
 
 users = Table(
     "users",
@@ -129,4 +132,87 @@ email_sign_in_codes = Table(
     CheckConstraint("email = lower(email)", name="email_normalized"),
     CheckConstraint("failed_attempts >= 0", name="failed_attempts"),
     CheckConstraint("(code_hash IS NULL) = (issued_at IS NULL)", name="code_issued"),
+)
+
+# RM-098: agents a user connects through the MCP server (ADR-016). ResearchMAP is the OAuth
+# authorization server. Every secret (consent links, authorization codes, access and
+# refresh tokens) is stored only as a SHA-256 hash.
+agent_clients = Table(
+    "agent_clients",
+    metadata,
+    Column("client_id", String(64), primary_key=True),
+    Column("client_name", String(200)),
+    Column("redirect_uris", _JSON, nullable=False),
+    # The public registration record. Clients are public (PKCE, no secret).
+    Column("registration", _JSON, nullable=False),
+    Column("created_at", _TIMESTAMP, nullable=False),
+)
+
+agent_authorization_requests = Table(
+    "agent_authorization_requests",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("token_hash", String(64), nullable=False, unique=True),
+    Column("client_id", String(64), ForeignKey("agent_clients.client_id"), nullable=False),
+    Column("redirect_uri", String(2000), nullable=False),
+    Column("redirect_uri_provided_explicitly", Boolean(), nullable=False),
+    Column("code_challenge", String(128), nullable=False),
+    Column("scopes", _JSON, nullable=False),
+    Column("resource", String(2000)),
+    Column("state", String(2000)),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    Column("expires_at", _TIMESTAMP, nullable=False),
+    Column("completed_at", _TIMESTAMP),
+)
+
+agent_connections = Table(
+    "agent_connections",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("user_id", Uuid(), ForeignKey("users.id"), nullable=False, index=True),
+    # The connection acts in this one role (decision D1).
+    Column("role_assignment_id", Uuid(), ForeignKey("user_roles.id"), nullable=False),
+    Column("client_id", String(64), ForeignKey("agent_clients.client_id"), nullable=False),
+    Column("scopes", _JSON, nullable=False),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    Column("last_used_at", _TIMESTAMP),
+    Column("revoked_at", _TIMESTAMP),
+    Column("revoked_reason", String(40)),
+    CheckConstraint("(revoked_at IS NULL) = (revoked_reason IS NULL)", name="revocation_reason"),
+)
+
+agent_authorization_codes = Table(
+    "agent_authorization_codes",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("code_hash", String(64), nullable=False, unique=True),
+    Column("client_id", String(64), ForeignKey("agent_clients.client_id"), nullable=False),
+    Column("user_id", Uuid(), ForeignKey("users.id"), nullable=False),
+    Column("role_assignment_id", Uuid(), ForeignKey("user_roles.id"), nullable=False),
+    Column("scopes", _JSON, nullable=False),
+    Column("code_challenge", String(128), nullable=False),
+    Column("redirect_uri", String(2000), nullable=False),
+    Column("redirect_uri_provided_explicitly", Boolean(), nullable=False),
+    Column("resource", String(2000)),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    Column("expires_at", _TIMESTAMP, nullable=False),
+    Column("used_at", _TIMESTAMP),
+    # The connection the code created; a replayed code revokes it.
+    Column("connection_id", Uuid(), ForeignKey("agent_connections.id")),
+)
+
+agent_tokens = Table(
+    "agent_tokens",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("connection_id", Uuid(), ForeignKey("agent_connections.id"), nullable=False, index=True),
+    Column("kind", String(10), nullable=False),
+    Column("token_hash", String(64), nullable=False, unique=True),
+    Column("scopes", _JSON, nullable=False),
+    Column("resource", String(2000)),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    Column("expires_at", _TIMESTAMP, nullable=False),
+    # A refresh token replaced by a newer one; presenting it again revokes the connection.
+    Column("rotated_at", _TIMESTAMP),
+    CheckConstraint("kind IN ('access', 'refresh')", name="kind"),
 )

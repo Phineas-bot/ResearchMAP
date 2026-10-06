@@ -126,6 +126,38 @@ No optional provider may be required for an unrelated core workflow. Outage or
 denied egress produces an unavailable/degraded state, not an academic failure or
 fabricated zero score.
 
+### 4.1 User-directed agent access
+
+*Amendment approved by the project owner on 2026-10-05 and 2026-10-06 (RM-098,
+[ADR-016](../adr/016-user-directed-agent-access.md)).*
+
+This is a separate category from the provider calls above: ResearchMAP makes no
+call. A signed-in person connects an AI agent of their own choice. The agent
+reads and works in ResearchMAP as that person, in one of their roles, through
+the MCP server.
+
+- **Owner acceptance.** The owner accepts that whatever the person's agent
+  reads leaves ResearchMAP for the provider the person chose. That includes
+  other people's work the role can see. The institution sets no provider, data
+  class, retention or residency terms for it.
+- **The person is responsible.** They are responsible for what their agent
+  reads and does. The consent screen states this in the owner's approved words
+  before anything is allowed, and the Connected agents screen repeats them:
+  "Your agent can do anything your role can do. Decisions it prepares
+  (approvals, rejections, reviews, publication, validations, assignments, and
+  account and role changes) run only after you confirm each one here. What your
+  agent reads leaves ResearchMAP and goes to the provider you chose, including
+  other people's work your role can see. You are responsible for what your agent
+  reads and does."
+- **The same rules as the UI.** An agent reads only what the person's role sees
+  in the UI. It can do the role's non-decision work directly.
+- **Decisions stay human.** Every academic, publication and authorization
+  decision is only prepared by the agent. It runs when the person confirms that
+  exact action in ResearchMAP.
+- **Off by default.** The deployment turns the feature on. The person can revoke
+  a connection at any time, and deactivation or an administrator password reset
+  revokes it too. Every agent action is audited "via agent".
+
 ## 5. Retention, deletion and archival
 
 V1 performs no automatic destructive deletion of authoritative research,

@@ -12,6 +12,8 @@ export interface AuditRecord {
   occurred_at: string;
   result: string;
   correlation_id: string | null;
+  /** RM-098: the action came through the actor's connected agent. */
+  via_agent: boolean;
 }
 
 export interface AuditPage {

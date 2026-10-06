@@ -35,6 +35,8 @@ PROTECTED_ACTIONS = [
         f"/research-works/{ZERO_ID}/classifications/research-areas/{ZERO_ID}/decision",
     ),
     ("submission_file.download", "GET", f"/submission-versions/{ZERO_ID}/file"),
+    ("agent.connect", "POST", "/agent-authorizations/approve"),
+    ("agent.manage", "GET", "/agent-connections"),
 ]
 
 
