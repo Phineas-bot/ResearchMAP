@@ -7,6 +7,10 @@ dependencies = [
   "alembic>=1.17,<2",
   "argon2-cffi>=25.1,<26",
   "fastapi>=0.115,<1",
+  # Agent tool arguments are checked against the API's own JSON Schema (RM-098).
+  "jsonschema>=4.25,<5",
+  # The MCP server and OAuth handlers for user-directed agent access (RM-098, ADR-016).
+  "mcp>=2.3,<3",
   "neo4j>=5.26,<7",
   "psycopg[binary]>=3.2,<4",
   "python-multipart>=0.0.20,<1",

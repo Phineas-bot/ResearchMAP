@@ -1,0 +1,59 @@
+/* Connected agents and their prepared decisions (RM-098). Colours come only from tokens. */
+
+.agents-page,
+.agent-action-page {
+  max-width: var(--content-max-width);
+}
+
+.agent-request-rows {
+  --rows-columns: minmax(0, 1fr) 8rem 10rem auto;
+}
+
+.agent-connection-rows {
+  --rows-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 7rem auto;
+}
+
+.agent-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.agent-row__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.agent-row__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  grid-column: 1 / -1;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-sunken);
+}
+
+.agent-action__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.agent-action__subtitle {
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 900px) {
+  .agent-request-row,
+  .agent-connection-row {
+    grid-template-columns: 1fr;
+  }
+
+  .agent-row__actions {
+    justify-content: flex-start;
+  }
+}

@@ -185,7 +185,8 @@ def test_governance_audit_search_is_authorized_scoped_and_minimal(
     coordinator = app_factory()
     sign_in(coordinator, "coordinator")
     found = coordinator.get(
-        f"{API}/audit-records", params={"action": "proposal.submitted", "target_id": proposal["id"]}
+        f"{API}/audit-records",
+        params={"action": "proposal.submitted", "target_id": str(proposal["id"])},
     )
     assert found.status_code == 200, found.text
     item = body(found)["items"][0]
@@ -197,7 +198,9 @@ def test_governance_audit_search_is_authorized_scoped_and_minimal(
         "occurred_at",
         "result",
         "correlation_id",
+        "via_agent",
     }
+    assert item["via_agent"] is False
     assert item["actor"]["user_id"] is not None
     assert item["action"] == "proposal.submitted"
     assert item["target"] == {"type": "research_proposal", "id": proposal["id"]}

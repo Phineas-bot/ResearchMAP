@@ -17,6 +17,9 @@ audit_records = Table(
     Column("resource_id", Uuid(), index=True),
     Column("request_id", String(64)),
     Column("details", JSON().with_variant(JSONB(), "postgresql"), nullable=False),
+    # RM-098: set when the action came through a user's connected agent ("via agent").
+    Column("agent_connection_id", Uuid()),
     Index("ix_audit_records_action_time", "action", "occurred_at"),
     Index("ix_audit_records_request_id", "request_id"),
+    Index("ix_audit_records_agent_connection_id", "agent_connection_id"),
 )

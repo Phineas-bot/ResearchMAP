@@ -9,6 +9,7 @@ from sqlalchemy import Connection, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.governance_audit.public import record_audit
+from app.identity.agents import revoke_user_agent_connections
 from app.identity.passwords import hash_password, password_problems
 from app.identity.policy import ROLE_DEFINITIONS, scope_matches_role
 from app.identity.service import (
@@ -231,6 +232,10 @@ def update_user(
     connection.execute(update(users).where(users.c.id == user_id).values(**changes, updated_at=now))
     if changes.get("status") == "inactive":
         revoke_user_sessions(connection, user_id, now=now)
+        # Decision D8 (RM-098): a deactivated account's agents stop at once.
+        revoke_user_agent_connections(
+            connection, user_id, reason="account_deactivated", actor=actor, now=now
+        )
     _audit(
         connection,
         actor,
@@ -274,6 +279,10 @@ def reset_password(
         )
     )
     revoke_user_sessions(connection, user_id, now=now)
+    # Decision D8 (RM-098): a reset suggests the account may be compromised.
+    revoke_user_agent_connections(
+        connection, user_id, reason="password_reset", actor=actor, now=now
+    )
     _audit(
         connection,
         actor,

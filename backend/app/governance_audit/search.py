@@ -152,6 +152,7 @@ def search_audit_records(
             occurred_at=row["occurred_at"],
             result=_result(row["action"], row["details"]),
             correlation_id=row["request_id"],
+            via_agent=row["agent_connection_id"] is not None,
         )
         for row in selected
     ], total

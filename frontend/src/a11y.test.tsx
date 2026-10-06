@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { RoleAssignment } from "./features/identity/api";
 import type { ProposalDetail, ProposalSummary } from "./features/proposals/api";
+import { connection as agentConnection, preparedAction } from "./test/agents";
 import { seriousViolations } from "./test/axe";
 import {
   json,
@@ -1558,6 +1559,44 @@ describe("accessibility of the restyled screens", () => {
 
     renderAt("/audit");
     await screen.findByRole("heading", { name: "No audit records found" });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("agent consent, connected agents and a prepared decision", async () => {
+    mockApi({
+      "GET /api/v1/me": researcher,
+      "POST /api/v1/agent-authorizations/lookup": () =>
+        json(200, {
+          client_name: "Claude Code",
+          redirect_target: "http://localhost:33418",
+          requested_write: true,
+          expires_at: "2026-10-06T12:10:00Z",
+        }),
+      "GET /api/v1/agent-connections": () =>
+        json(200, { items: [agentConnection] }),
+      "GET /api/v1/agent-actions": () =>
+        json(200, { items: [preparedAction()] }),
+      "GET /api/v1/agent-actions/action-1": () => json(200, preparedAction()),
+      "GET /api/v1/proposal-versions/v2": () =>
+        json(200, { id: "v2", proposal_id: "p1", title: revision.title }),
+    });
+
+    renderAt("/connect-agent#request=rmq_abcdefghijklmnopqrstuvwxyz");
+    await screen.findByRole("button", { name: "Allow" });
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/connected-agents");
+    await screen.findByRole("list", { name: "Agent requests" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Disconnect Claude Code" }),
+    );
+    await screen.findByRole("group", { name: "Disconnect Claude Code" });
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    renderAt("/connected-agents/actions/action-1");
+    await screen.findByRole("button", { name: "Confirm" });
     expect(await seriousViolations()).toEqual([]);
   });
 

@@ -59,6 +59,8 @@ class Principal:
     csrf_token: str
     password_change_required: bool
     active_role: RoleAssignment | None
+    # RM-098: set when a connected agent acts for the user (ADR-016); None for sessions.
+    agent_connection_id: UUID | None = None
 
     @property
     def capabilities(self) -> frozenset[Capability]:

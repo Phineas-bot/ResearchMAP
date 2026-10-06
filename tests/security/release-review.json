@@ -36,13 +36,19 @@
       "backend/tests/test_public_portal.py::test_unapproved_and_unselected_research_stays_private",
       "backend/tests/test_public_portal.py::test_public_read_path_uses_only_the_publication_projection",
       "backend/tests/test_public_homepage.py::test_hidden_research_never_reaches_the_homepage_data"
+    ],
+    "agent_access": [
+      "backend/tests/test_agent_access.py::test_tools_answer_exactly_what_the_user_sees_in_each_role",
+      "backend/tests/test_agent_access.py::test_agents_never_sign_out_switch_role_consent_or_confirm",
+      "backend/tests/test_agent_access.py::test_tokens_are_hashed_rotated_expiring_and_never_logged"
     ]
   },
   "security_review": {
     "authorization": [
       "tests/security/authorization-matrix.json",
       "backend/tests/test_identity_api.py",
-      "backend/tests/test_authorized_search.py"
+      "backend/tests/test_authorized_search.py",
+      "backend/tests/test_agent_access.py"
     ],
     "uploads_inputs": [
       "backend/tests/test_submission_versions.py",
@@ -51,7 +57,8 @@
     ],
     "provider_egress": [
       "backend/tests/test_ai_gateway.py",
-      "backend/tests/test_github_integration.py"
+      "backend/tests/test_github_integration.py",
+      "docs/adr/016-user-directed-agent-access.md"
     ],
     "containers": ["compose.yaml", "backend/Dockerfile", "frontend/Dockerfile"],
     "dependencies": [

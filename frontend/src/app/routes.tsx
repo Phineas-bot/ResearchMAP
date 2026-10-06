@@ -1,5 +1,8 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
+import { AgentActionPage } from "../features/agents/AgentActionPage";
+import { ConnectAgentPage } from "../features/agents/ConnectAgentPage";
+import { ConnectedAgentsPage } from "../features/agents/ConnectedAgentsPage";
 import type { Me } from "../features/identity/api";
 import { ChangePasswordPage } from "../features/identity/ChangePasswordPage";
 import { NAVIGATION } from "../features/identity/navigation";
@@ -72,8 +75,18 @@ function AuthenticatedApp({ me }: { me: Me }) {
   }
   return (
     <Routes>
+      {/* RM-098: consent to an agent, on its own page like sign-in. */}
+      <Route path="connect-agent" element={<ConnectAgentPage me={me} />} />
       <Route element={<AppShell me={me} />}>
         <Route path="workspace" element={<DashboardPage me={me} />} />
+        <Route
+          path="connected-agents"
+          element={<ConnectedAgentsPage me={me} />}
+        />
+        <Route
+          path="connected-agents/actions/:actionId"
+          element={<AgentActionPage me={me} />}
+        />
         <Route
           path="admin/users"
           element={<UserAdministrationPage me={me} />}
@@ -195,9 +208,10 @@ function RequireSession() {
     );
   }
   if (!session.data) {
-    return (
-      <Navigate to="/sign-in" replace state={{ from: location.pathname }} />
-    );
+    // The query and fragment come back too: an agent's consent link carries its
+    // request in the fragment (RM-098).
+    const from = location.pathname + location.search + location.hash;
+    return <Navigate to="/sign-in" replace state={{ from }} />;
   }
   return <AuthenticatedApp me={session.data} />;
 }

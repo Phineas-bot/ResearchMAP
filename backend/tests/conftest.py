@@ -10,6 +10,7 @@ from api_support import PASSWORD
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, RowMapping, Table, select, text
 
+from app.agents.settings import AgentAccessSettings
 from app.documents_submissions.processing_settings import ProcessingSettings
 from app.documents_submissions.settings import SubmissionSettings
 from app.documents_submissions.storage import SubmissionFileStore
@@ -93,7 +94,9 @@ def database(postgres_engine: Engine) -> Engine:
         # row triggers that keep workflow history and template versions immutable.
         connection.execute(
             text(
-                "TRUNCATE import_approvals, import_reconciliations, import_records, "
+                "TRUNCATE agent_actions, agent_tokens, agent_authorization_codes, "
+                "agent_connections, agent_authorization_requests, agent_clients, "
+                "import_approvals, import_reconciliations, import_records, "
                 "import_batches, "
                 "ai_assistance_reports, notification_deliveries, "
                 "notification_preferences, notifications, "
@@ -181,7 +184,10 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
         email_sign_in: EmailSignInSettings | None = None,
         mail_sender: MailSender | None = None,
         search_embedders: EmbedderProvider | None = None,
+        agent_access: AgentAccessSettings | None = None,
     ) -> TestClient:
+        # Agent access needs a localhost origin: the SDK accepts plain http only there.
+        base_url = agent_access.base_url if agent_access is not None else "http://testserver"
         client = TestClient(
             create_app(
                 readiness_service=ReadinessService(checkers=[]),
@@ -195,7 +201,9 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
                 ai_gateway=ai_gateway,
                 email_sign_in=email_sign_in or EmailSignInSettings(),
                 mail_sender=mail_sender or UnconfiguredMailSender(),
-            )
+                agent_access=agent_access or AgentAccessSettings(),
+            ),
+            base_url=base_url,
         )
         clients.append(client)
         return client

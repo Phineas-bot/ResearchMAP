@@ -18,8 +18,10 @@ from app.identity.passwords import password_problems
 from app.identity.public import (
     SESSION_COOKIE,
     authenticated_principal,
+    browser_principal,
     database_engine,
     require_principal,
+    require_session_principal,
     utc_now,
 )
 from app.identity.schemas import (
@@ -51,6 +53,9 @@ router = APIRouter()
 EngineDependency = Annotated[Engine, Depends(database_engine)]
 SessionPrincipal = Annotated[Principal, Depends(authenticated_principal)]
 WorkspacePrincipal = Annotated[Principal, Depends(require_principal)]
+# RM-098: a connected agent never signs out, changes the password or switches role.
+BrowserPrincipal = Annotated[Principal, Depends(browser_principal)]
+BrowserWorkspacePrincipal = Annotated[Principal, Depends(require_session_principal)]
 
 
 def _secure_cookies(request: Request) -> bool:
@@ -201,7 +206,7 @@ def email_code_sign_in_route(
 
 @router.post("/auth/sign-out", status_code=status.HTTP_204_NO_CONTENT)
 def sign_out_route(
-    principal: SessionPrincipal,
+    principal: BrowserPrincipal,
     request: Request,
     response: Response,
     engine: EngineDependency,
@@ -225,7 +230,7 @@ def sign_out_route(
 @router.post("/auth/password", status_code=status.HTTP_204_NO_CONTENT)
 def change_password_route(
     body: PasswordChangeRequest,
-    principal: SessionPrincipal,
+    principal: BrowserPrincipal,
     engine: EngineDependency,
 ) -> None:
     problems = password_problems(body.new_password)
@@ -257,7 +262,7 @@ def me_route(principal: SessionPrincipal, engine: EngineDependency) -> MeRespons
 @router.put("/me/active-role", response_model=MeResponse)
 def switch_role_route(
     body: ActiveRoleRequest,
-    principal: WorkspacePrincipal,
+    principal: BrowserWorkspacePrincipal,
     engine: EngineDependency,
 ) -> MeResponse:
     now = utc_now()

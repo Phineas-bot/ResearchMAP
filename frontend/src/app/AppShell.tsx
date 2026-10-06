@@ -1,6 +1,6 @@
 import { Dialog, DropdownMenu } from "radix-ui";
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 
 import {
   initialsOf,
@@ -18,6 +18,7 @@ import { Icon } from "../ui/Icon";
 import { ProblemNotice } from "../ui/States";
 import { GlobalSearch } from "../features/search/DiscoverPage";
 import { NotificationBell } from "../features/notifications/NotificationBell";
+import { useAgentAccess } from "../features/agents/api";
 
 function AccountMenu({
   me,
@@ -28,6 +29,8 @@ function AccountMenu({
   pending: boolean;
   onSignOut: () => void;
 }) {
+  // RM-098: shown only where a deployment accepts agents.
+  const agents = useAgentAccess();
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
@@ -48,6 +51,14 @@ function AccountMenu({
             <span className="menu__email">{me.user.email}</span>
           </DropdownMenu.Label>
           <DropdownMenu.Separator className="menu__separator" />
+          {agents.isSuccess ? (
+            <DropdownMenu.Item className="menu__item" asChild>
+              <Link to="/connected-agents">
+                <Icon name="lock" />
+                Connected agents
+              </Link>
+            </DropdownMenu.Item>
+          ) : null}
           <DropdownMenu.Item
             className="menu__item"
             disabled={pending}

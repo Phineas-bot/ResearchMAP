@@ -101,6 +101,9 @@ export function mockApi(given: Record<string, Handler | Handler[]>) {
     // University-email sign-in is off unless a test switches it on (RM-094).
     "GET /api/v1/auth/sign-in-options": () =>
       json(200, { email_code_enabled: false, email_code_domains: [] }),
+    // Agent access is off unless a test switches it on (RM-098).
+    "GET /api/v1/agent-connections": () =>
+      problem(404, "agent_access_disabled", "Agent access is turned off."),
     // Optional AI assistance is off unless a test switches it on (RM-081).
     "GET /api/v1/ai-assistance/status": () =>
       json(200, { state: "disabled", provider: null, model: null }),
