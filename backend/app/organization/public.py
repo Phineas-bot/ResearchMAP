@@ -50,10 +50,18 @@ class OrganizationRuleError(ValueError):
         self.message = message
 
 
-def get_faculty(connection: Connection, faculty_id: UUID) -> FacultyRef | None:
-    found = (
-        connection.execute(select(faculties).where(faculties.c.id == faculty_id)).mappings().first()
-    )
+def get_faculty(
+    connection: Connection, faculty_id: UUID, *, lock: bool = False
+) -> FacultyRef | None:
+    """With `lock`, the faculty is share-locked until the transaction ends.
+
+    Anything that makes a department active under a faculty reads it this way, so it
+    waits for, or holds off, a concurrent deactivation of that faculty (RM-095 D3).
+    """
+    statement = select(faculties).where(faculties.c.id == faculty_id)
+    if lock:
+        statement = statement.with_for_update(read=True)
+    found = connection.execute(statement).mappings().first()
     return None if found is None else _faculty(found)
 
 
@@ -251,7 +259,7 @@ def update_department(
         return None
     changes = _changes(current, name=name, status=status)
     if changes.get("status") == "active":
-        faculty = get_faculty(connection, current["faculty_id"])
+        faculty = get_faculty(connection, current["faculty_id"], lock=True)
         if faculty is None or faculty.status != "active":
             raise OrganizationRuleError(
                 "faculty_inactive", "Reactivate the department's faculty first."

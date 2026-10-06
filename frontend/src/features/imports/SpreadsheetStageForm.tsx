@@ -10,7 +10,7 @@ import { ErrorSummary, type SummaryItem } from "../../ui/ErrorSummary";
 import { Field, SelectInput } from "../../ui/Field";
 import {
   formLevelError,
-  serverFieldErrors,
+  serverFieldErrorPaths,
   summaryItems,
 } from "../../ui/forms";
 import { ProblemNotice } from "../../ui/States";
@@ -137,12 +137,19 @@ export function SpreadsheetStageForm({ me }: { me: Me }) {
       void queryClient.invalidateQueries({ queryKey: importKeys.all });
       void navigate(`/imports/${batch.id}`);
     } catch (error) {
-      const server = serverFieldErrors(error);
-      const mapped = server.flatMap((item) => {
-        const row = rowOfManifestField(item.field);
-        return row === null ? [] : [{ row, message: item.message }];
-      });
-      setProblems(rowItems(mapped));
+      // Every server field error is listed: by row when it names a record, else
+      // beside the form field it names, else against the spreadsheet.
+      const items = serverFieldErrorPaths(error).map(
+        ({ field, message }): SummaryItem => {
+          const row = rowOfManifestField(field);
+          if (row !== null) return rowItems([{ row, message }])[0];
+          const match = fields.find(({ name }) => name === field);
+          return match
+            ? { fieldId: match.id, label: match.label, message }
+            : { fieldId: sheetId, label: "Spreadsheet", message };
+        },
+      );
+      setProblems(items);
       setFailure(error);
       setFocusKey((value) => value + 1);
     } finally {

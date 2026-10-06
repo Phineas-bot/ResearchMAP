@@ -130,13 +130,13 @@ function OrganizationTab({ me }: { me: Me }) {
 
   return (
     <div className="reference-tab">
-      {faculties.data.items.length === 0 ? (
+      {faculties.data.length === 0 ? (
         <EmptyState icon="building" title="No faculties yet">
           <p>Add the first faculty with the form below.</p>
         </EmptyState>
       ) : null}
-      {faculties.data.items.map((faculty) => {
-        const own = departments.data.items.filter(
+      {faculties.data.map((faculty) => {
+        const own = departments.data.filter(
           (department) => department.faculty_id === faculty.id,
         );
         return (
@@ -245,7 +245,7 @@ function OrganizationTab({ me }: { me: Me }) {
             className="rows__list reference-rows"
             aria-label="Academic periods"
           >
-            {periods.data.items.map((period) => (
+            {periods.data.map((period) => (
               <li key={period.id} className="rows__row reference-row">
                 <div className="reference-row__who">
                   <span>{period.name}</span>

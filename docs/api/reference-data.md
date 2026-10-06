@@ -18,7 +18,7 @@ Nothing is ever deleted. Deactivating an entry stops new use but leaves it on th
 
 **Codes:** a code identifies a unit and never changes; only the name and status can.
 
-**Status rules:**
+**Status rules** (the faculty is locked while a department is created or reactivated, so the rules hold under concurrent edits):
 - `409 faculty_has_active_departments`: a faculty can be deactivated only once its departments are.
 - `409 faculty_inactive`: a department can be reactivated only in an active faculty.
 
@@ -41,7 +41,7 @@ Its existing works, people and history are unchanged.
 | `POST /api/v1/admin/taxonomy/{kind}` | Create `{name}`; returns `201` |
 | `PATCH /api/v1/admin/taxonomy/{kind}/{id}` | Rename or (de)activate: `{name?, active?}` |
 
-**Names:** names are 2 to 160 characters, with spaces collapsed. They are unique within each list ignoring case (`409 term_name_in_use`), because historical imports match terms by name. A database index enforces this (migration `20261020_0029`).
+**Names:** names are 2 to 160 characters, with spaces collapsed. They are unique within each list under the key historical import matches labels by: spaces collapsed and case folded, so `Straße lighting` and `STRASSE  lighting` clash (`409 term_name_in_use`). The check runs with the list locked against concurrent edits, and a `lower(name)` index backs it (migration `20261020_0029`, which refuses to upgrade while two existing names share a key).
 
 **Codes:** made from the first name and never changed. For example "Building energy" becomes `BUILDING-ENERGY`; accents fold to plain letters, and a clash gets a suffix (`-2`).
 

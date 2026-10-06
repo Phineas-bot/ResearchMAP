@@ -17,6 +17,7 @@ import {
   role,
 } from "../../test/api";
 import type { RoleAssignment } from "../identity/api";
+import { listDepartments } from "./api";
 
 afterEach(() => {
   cleanup();
@@ -222,6 +223,32 @@ describe("reference data (RM-095)", () => {
     expect(JSON.parse(String(deactivated?.init?.body))).toEqual({
       active: false,
     });
+  });
+
+  it("loads every page, so no department is out of reach", async () => {
+    const many = Array.from({ length: 101 }, (_, index) => ({
+      ...cs,
+      id: `d${index}`,
+      name: `Department ${index}`,
+    }));
+    const calls = mockApi({
+      "GET /api/v1/departments": (_init, url) => {
+        const number = Number(url.searchParams.get("page"));
+        return json(200, {
+          items: many.slice((number - 1) * 100, number * 100),
+          page: number,
+          page_size: 100,
+          total: many.length,
+        });
+      },
+    });
+
+    const departments = await listDepartments();
+
+    expect(departments.map((department) => department.id)).toEqual(
+      many.map((department) => department.id),
+    );
+    expect(calls).toHaveLength(2);
   });
 
   it("offers a retry when the organization can't be loaded", async () => {

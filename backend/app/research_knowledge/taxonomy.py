@@ -8,7 +8,8 @@ deleted:
 - A deactivated term stays on the works already verified with it, in coverage, the graph
   and area exploration (decision D1).
 - Codes are generated from the first name and never change (D4).
-- Names are unique per list, ignoring case, because imports match terms by name.
+- Names are unique per list under the key historical import matches them by (spaces
+  collapsed, case folded), so an import label can never fit two terms.
 
 Renaming an area changes what the graph shows, so the works that use it are queued for
 re-projection. Public records keep the names copied when they were approved.
@@ -21,7 +22,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from sqlalchemy import Connection, Table, func, select, update
+from sqlalchemy import Connection, Table, func, select, text, update
 from sqlalchemy.exc import IntegrityError
 
 from app.governance_audit.public import record_audit
@@ -79,6 +80,11 @@ def clean_name(name: str) -> str:
     return cleaned
 
 
+def name_key(name: str) -> str:
+    """The key historical import reconciliation matches a term's name by."""
+    return " ".join(name.split()).casefold()
+
+
 def code_for(name: str) -> str:
     """`Building energy` becomes `BUILDING-ENERGY`; accents fold to plain letters."""
     folded = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
@@ -128,11 +134,17 @@ def _get(connection: Connection, kind: Kind, term_id: UUID) -> TaxonomyTerm:
 def _name_taken(
     connection: Connection, kind: Kind, name: str, *, other_than: UUID | None = None
 ) -> bool:
+    """Whether another term has the same import key.
+
+    The `lower(name)` index can't express case folding, so the check runs in Python
+    while the list is locked against other writers until the transaction ends.
+    """
     terms = _LISTS[kind].terms
-    conditions = [func.lower(terms.c.name) == name.lower()]
-    if other_than is not None:
-        conditions.append(terms.c.id != other_than)
-    return connection.execute(select(terms.c.id).where(*conditions)).first() is not None
+    if connection.dialect.name == "postgresql":
+        connection.execute(text(f"LOCK TABLE {terms.name} IN SHARE ROW EXCLUSIVE MODE"))
+    key = name_key(name)
+    rows = connection.execute(select(terms.c.id, terms.c.name)).all()
+    return any(row.id != other_than and name_key(row.name) == key for row in rows)
 
 
 def _name_conflict() -> TaxonomyRuleError:

@@ -1,5 +1,7 @@
 """Research Administrators maintain the organization and the taxonomies (RM-095)."""
 
+import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -13,11 +15,12 @@ from test_historical_import import document, post, ready_batch
 from app.documents_submissions.storage import SubmissionFileStore
 from app.governance_audit.public import audit_trail
 from app.identity.email_sign_in import active_department_choices
+from app.organization.public import OrganizationRuleError, update_department, update_faculty
 from app.research_knowledge.coverage import _classifications  # pyright: ignore[reportPrivateUsage]
 from app.research_knowledge.graph_projection import authoritative_snapshot
 from app.research_knowledge.public import active_research_areas, verified_research_areas
 from app.research_knowledge.tables import graph_projection_states
-from app.research_knowledge.taxonomy import code_for
+from app.research_knowledge.taxonomy import code_for, name_key
 
 pytestmark = pytest.mark.postgres
 
@@ -208,6 +211,58 @@ def test_a_deactivated_department_takes_no_new_roles_sign_ups_or_imports(
     assert staged.status_code == 422, staged.text
 
 
+def test_a_department_reactivation_holds_off_its_faculty_deactivation(
+    curator: Actor, database: Engine
+) -> None:
+    """Both sides read the faculty under a lock, so neither can miss the other (D3)."""
+    faculty_id = body(
+        send(curator, "POST", f"{API}/admin/faculties", {"code": "LAW", "name": "Law"})
+    )["id"]
+    department_id = body(
+        send(
+            curator,
+            "POST",
+            f"{API}/admin/departments",
+            {"code": "PUB", "name": "Public law", "faculty_id": faculty_id},
+        )
+    )["id"]
+    url = f"{API}/admin/departments/{department_id}"
+    assert send(curator, "PATCH", url, {"status": "inactive"}).status_code == 200
+
+    def deactivate_faculty() -> object:
+        with database.begin() as connection:
+            connection.execute(text("SET LOCAL lock_timeout = '10s'"))
+            return update_faculty(connection, UUID(faculty_id), name=None, status="inactive")
+
+    with database.connect() as reactivation, ThreadPoolExecutor(max_workers=1) as pool:
+        with reactivation.begin():
+            update_department(reactivation, UUID(department_id), name=None, status="active")
+            pending = pool.submit(deactivate_faculty)
+            # The deactivation must wait for the reactivation's lock on the faculty.
+            deadline = time.monotonic() + 10
+            with database.connect() as observer:
+                while not observer.execute(
+                    text(
+                        "SELECT count(*) FROM pg_stat_activity "
+                        "WHERE wait_event_type = 'Lock' AND datname = current_database()"
+                    )
+                ).scalar_one():
+                    assert not pending.done(), "the faculty was deactivated without waiting"
+                    assert time.monotonic() < deadline, "the deactivation never waited"
+                    time.sleep(0.05)
+        with pytest.raises(OrganizationRuleError) as refused:
+            pending.result(timeout=10)
+
+    assert refused.value.code == "faculty_has_active_departments"
+    with database.connect() as connection:
+        assert (
+            connection.execute(
+                text("SELECT status FROM faculties WHERE id = :id"), {"id": faculty_id}
+            ).scalar_one()
+            == "active"
+        )
+
+
 # --- Taxonomies ---------------------------------------------------------------------------
 
 
@@ -217,6 +272,33 @@ def test_codes_come_from_names() -> None:
     # Too short to stand alone once symbols are dropped.
     assert code_for("C++") == "TERM"
     assert code_for("机器学习") == "TERM"
+
+
+def test_names_are_unique_under_the_import_matching_key(curator: Actor, database: Engine) -> None:
+    """Import matches labels with spaces collapsed and case folded; so do names."""
+    assert name_key("  Straße   Lighting ") == name_key("STRASSE lighting") == "strasse lighting"
+    with database.begin() as connection:
+        # A term from before RM-095, stored with irregular spacing.
+        connection.execute(
+            text(
+                "INSERT INTO technologies (id, code, name, active, created_at) "
+                "VALUES (:id, 'LEGACY-LORA', 'LoRa  WAN', true, now())"
+            ),
+            {"id": uuid4()},
+        )
+
+    spaced = send(curator, "POST", TECHNOLOGIES, {"name": "lora wan"})
+    assert spaced.status_code == 409
+    street = send(curator, "POST", AREAS, {"name": "Straße lighting"})
+    assert street.status_code == 201
+    folded = send(curator, "POST", AREAS, {"name": "STRASSE LIGHTING"})
+    assert folded.status_code == 409
+    assert folded.json()["error"]["code"] == "term_name_in_use"
+    # Renaming a term to another spelling of its own name is allowed.
+    respelled = send(
+        curator, "PATCH", f"{AREAS}/{body(street)['id']}", {"name": "Strasse lighting"}
+    )
+    assert body(respelled)["name"] == "Strasse lighting"
 
 
 def test_terms_are_curated_with_unique_names_and_audit(curator: Actor, database: Engine) -> None:

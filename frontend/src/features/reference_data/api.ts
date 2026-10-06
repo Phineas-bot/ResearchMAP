@@ -37,23 +37,29 @@ function writeHeaders(token: string): Record<string, string> {
   return { "X-CSRF-Token": token };
 }
 
+/** Every item of a paged list: the screen manages them all, however many there are. */
+async function listAll<T>(path: string, signal?: AbortSignal): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 1; ; page += 1) {
+    const result = await requestJson<Page<T>>(
+      `${API}/${path}?page=${page}&page_size=100`,
+      { signal },
+    );
+    items.push(...result.items);
+    if (result.items.length === 0 || items.length >= result.total) return items;
+  }
+}
+
 export function listFaculties(signal?: AbortSignal) {
-  return requestJson<Page<Faculty>>(`${API}/faculties?page_size=100`, {
-    signal,
-  });
+  return listAll<Faculty>("faculties", signal);
 }
 
 export function listDepartments(signal?: AbortSignal) {
-  return requestJson<Page<Department>>(`${API}/departments?page_size=100`, {
-    signal,
-  });
+  return listAll<Department>("departments", signal);
 }
 
 export function listPeriods(signal?: AbortSignal) {
-  return requestJson<Page<AcademicPeriod>>(
-    `${API}/academic-periods?page_size=100`,
-    { signal },
-  );
+  return listAll<AcademicPeriod>("academic-periods", signal);
 }
 
 export function createFaculty(

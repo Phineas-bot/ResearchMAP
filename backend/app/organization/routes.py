@@ -220,7 +220,7 @@ def create_department_route(
 ) -> DepartmentView:
     try:
         with engine.begin() as connection:
-            faculty = get_faculty(connection, body.faculty_id)
+            faculty = get_faculty(connection, body.faculty_id, lock=True)
             if faculty is None or faculty.status != "active":
                 raise ApplicationProblem(
                     422, "invalid_faculty", "The faculty does not exist or is inactive."

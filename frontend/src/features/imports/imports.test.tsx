@@ -464,4 +464,51 @@ describe("staging from a spreadsheet (RM-095)", () => {
       calls.some((call) => call.key === "POST /api/v1/import-batches"),
     ).toBe(false);
   });
+
+  it("shows every server problem, by row where it names a record", async () => {
+    mockApi({
+      "GET /api/v1/me": () => json(200, asAdministrator),
+      "GET /api/v1/import-batches": () => json(200, { items: [] }),
+      "GET /api/v1/departments": departmentsPage,
+      "POST /api/v1/import-batches": () =>
+        json(422, {
+          error: {
+            code: "validation_failed",
+            message: "The request is not valid.",
+            details: {
+              field_errors: [
+                {
+                  field: "body.manifest.records.0.lead.name",
+                  message: "String should have at most 200 characters",
+                },
+                {
+                  field: "body.manifest",
+                  message: "The manifest has too many records.",
+                },
+              ],
+            },
+            request_id: "req-2",
+          },
+        }),
+    });
+    renderAt("/imports");
+
+    await screen.findByRole("option", { name: "Computer Science" });
+    fillStaging(
+      sheet(
+        "LEGACY-1,BSc project,Occupancy-aware heating,,,2019/2020,archived,Rui Researcher,researcher@researchmap.test,,,,,LEGACY-1.pdf",
+      ),
+      [new File(["%PDF-1.7"], "LEGACY-1.pdf", { type: "application/pdf" })],
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Stage batch" }));
+
+    const summary = await screen.findByText(/Fix 2 problems before staging/);
+    const list = summary.closest("[role=alert]") as HTMLElement;
+    expect(list).toHaveTextContent(
+      "Row 2: String should have at most 200 characters",
+    );
+    expect(list).toHaveTextContent(
+      "Spreadsheet: The manifest has too many records.",
+    );
+  });
 });
