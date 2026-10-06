@@ -27,6 +27,8 @@ _NODE_MERGE_QUERIES: dict[str, LiteralString] = {
     "{kind: $kind, pg_id: $pg_id}) SET n = $properties",
     "ResearchArea": "MERGE (n:ResearchMAPProjection:ResearchArea "
     "{kind: $kind, pg_id: $pg_id}) SET n = $properties",
+    "Technology": "MERGE (n:ResearchMAPProjection:Technology "
+    "{kind: $kind, pg_id: $pg_id}) SET n = $properties",
 }
 _RELATIONSHIP_MERGE_QUERIES: dict[str, LiteralString] = {
     "CONTRIBUTED_TO": "MATCH (a:ResearchMAPProjection {kind: $start_kind, pg_id: $start_id}) "
@@ -44,6 +46,9 @@ _RELATIONSHIP_MERGE_QUERIES: dict[str, LiteralString] = {
     "BELONGS_TO": "MATCH (a:ResearchMAPProjection {kind: $start_kind, pg_id: $start_id}) "
     "MATCH (b:ResearchMAPProjection {kind: $end_kind, pg_id: $end_id}) "
     "MERGE (a)-[r:BELONGS_TO {research_work_id: $work_id}]->(b) SET r = $properties",
+    "USES": "MATCH (a:ResearchMAPProjection {kind: $start_kind, pg_id: $start_id}) "
+    "MATCH (b:ResearchMAPProjection {kind: $end_kind, pg_id: $end_id}) "
+    "MERGE (a)-[r:USES {research_work_id: $work_id}]->(b) SET r = $properties",
     "RELATED_TO": "MATCH (a:ResearchMAPProjection {kind: $start_kind, pg_id: $start_id}) "
     "MATCH (b:ResearchMAPProjection {kind: $end_kind, pg_id: $end_id}) "
     "MERGE (a)-[r:RELATED_TO {research_work_id: $work_id}]->(b) SET r = $properties",
@@ -173,6 +178,10 @@ class Neo4jGraphAdapter:
         ).consume()
         transaction.run(
             "MATCH (n:ResearchMAPProjection:ResearchArea) "
+            "WHERE NOT ()-[{researchmap_managed: true}]->(n) DETACH DELETE n"
+        ).consume()
+        transaction.run(
+            "MATCH (n:ResearchMAPProjection:Technology) "
             "WHERE NOT ()-[{researchmap_managed: true}]->(n) DETACH DELETE n"
         ).consume()
 

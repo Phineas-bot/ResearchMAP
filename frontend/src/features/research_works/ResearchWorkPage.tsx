@@ -14,6 +14,7 @@ import type { Me } from "../identity/api";
 import { RESEARCH_TYPE_LABELS } from "../proposals/api";
 import { roleLabel } from "../proposals/roles";
 import type { ResearchWork, Workflow } from "./api";
+import { ClassificationSection } from "./ClassificationSection";
 import { RESPONSIBLE_CAPTION, visibilityOf } from "./labels";
 import { NextStepPanel } from "./NextStepPanel";
 import { useResearchWork, useWorkflow } from "./queries";
@@ -226,6 +227,7 @@ export function ResearchWorkPage({ me }: { me: Me }) {
                 }
               />
               <MetadataSection me={me} workId={data.id} />
+              <ClassificationSection me={me} workId={data.id} />
               <OutputsSection
                 me={me}
                 workId={data.id}

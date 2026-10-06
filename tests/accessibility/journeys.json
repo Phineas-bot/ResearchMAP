@@ -225,6 +225,38 @@
           }
         ]
       }
+    },
+    {
+      "id": "research_classification",
+      "route": "/research-works/:id",
+      "component": "frontend/src/features/research_works/ClassificationSection.tsx",
+      "axe_case": "research classification on a research work",
+      "evidence": {
+        "semantics": [
+          {
+            "path": "frontend/src/features/research_works/ClassificationSection.tsx",
+            "contains": "aria-label={labels.title}"
+          }
+        ],
+        "keyboard": [
+          {
+            "path": "frontend/src/ui/SegmentedControl.tsx",
+            "contains": "Arrow keys move between options"
+          }
+        ],
+        "focus": [
+          {
+            "path": "frontend/src/ui/ErrorSummary.tsx",
+            "contains": "focus()"
+          }
+        ],
+        "responsive": [
+          {
+            "path": "frontend/src/features/research_works/research_works.css",
+            "contains": "classification-propose__suggestions {"
+          }
+        ]
+      }
     }
   ]
 }

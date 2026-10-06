@@ -51,7 +51,7 @@ Its existing works, people and history are unchanged.
 
 It stays on the works already verified with it, in coverage, the graph projection and area exploration.
 
-**Renames:** renaming an area queues a graph re-projection for every work verified with it. Published records keep the names copied when they were approved.
+**Renames:** renaming an area or a technology queues a graph re-projection for every work verified with it (technologies since RM-096). Published records keep the names copied when they were approved.
 
 **Audit actions:** `taxonomy.term_created` and `taxonomy.term_updated`, on resource type `research_area` or `technology`.
 

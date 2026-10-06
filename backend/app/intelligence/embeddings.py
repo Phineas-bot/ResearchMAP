@@ -107,8 +107,9 @@ class EmbedderProvider:
     means the deployment is wrong, and every check reports it until the worker restarts.
     """
 
-    def __init__(self, load: Callable[[], Embedder]) -> None:
+    def __init__(self, load: Callable[[], Embedder], *, spec: ModelSpec | None = None) -> None:
         self._load = load
+        self._spec = spec
         self._lock = threading.Lock()
         self._embedder: Embedder | None = None
         self._error: ModelUnavailableError | None = None
@@ -127,3 +128,11 @@ class EmbedderProvider:
                 raise self._error
             assert self._embedder is not None
             return self._embedder
+
+    @property
+    def spec(self) -> ModelSpec | None:
+        """The pinned model, known even when it can't be loaded; else the loaded one's."""
+        if self._spec is not None:
+            return self._spec
+        with self._lock:
+            return None if self._embedder is None else self._embedder.spec

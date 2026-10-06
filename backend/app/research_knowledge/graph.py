@@ -13,8 +13,10 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from uuid import UUID
 
-GRAPH_SCHEMA_VERSION = "rm-052-v1"
-NODE_LABELS = frozenset({"ResearchWork", "Researcher", "ResearchOutput", "ResearchArea"})
+GRAPH_SCHEMA_VERSION = "rm-096-v1"
+NODE_LABELS = frozenset(
+    {"ResearchWork", "Researcher", "ResearchOutput", "ResearchArea", "Technology"}
+)
 RELATIONSHIP_TYPES = frozenset(
     {
         "CONTRIBUTED_TO",
@@ -22,6 +24,7 @@ RELATIONSHIP_TYPES = frozenset(
         "REVIEWED",
         "PRODUCED",
         "BELONGS_TO",
+        "USES",
         "RELATED_TO",
         "EXTENDS",
         "INSPIRED_BY",

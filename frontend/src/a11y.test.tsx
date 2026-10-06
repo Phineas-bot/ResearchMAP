@@ -1680,4 +1680,73 @@ describe("accessibility of the restyled screens", () => {
     await screen.findByRole("list", { name: "Research areas" });
     expect(await seriousViolations()).toEqual([]);
   });
+
+  it("research classification on a research work", async () => {
+    const proposedBy = { id: "u1", display_name: "Rui Researcher" };
+    const entry = (overrides: Record<string, unknown>) => ({
+      id: "e1",
+      kind: "research-areas",
+      term: {
+        id: "a1",
+        code: "BUILDING-ENERGY",
+        name: "Building energy",
+        active: true,
+      },
+      state: "UNVERIFIED",
+      source_type: "RESEARCHER_PROPOSAL",
+      proposed_by: proposedBy,
+      proposed_at: "2026-10-01T09:00:00Z",
+      decided_by: null,
+      decided_at: null,
+      note: null,
+      ...overrides,
+    });
+    mockApi({
+      "GET /api/v1/me": () => json(200, me()),
+      "GET /api/v1/research-works/w1": () => json(200, researchWork()),
+      "GET /api/v1/research-works/w1/workflow": () =>
+        json(200, workflowAt("ACTIVE_RESEARCH")),
+      "GET /api/v1/research-works/w1/classifications": () =>
+        json(200, {
+          research_work_id: "w1",
+          research_areas: [
+            entry({}),
+            entry({
+              id: "e2",
+              term: {
+                id: "a2",
+                code: "WATER",
+                name: "Water quality",
+                active: true,
+              },
+              state: "REJECTED",
+              decided_by: { id: "u2", display_name: "Cora Coordinator" },
+              decided_at: "2026-10-02T09:00:00Z",
+              note: "Not what the study covers.",
+            }),
+          ],
+          technologies: [],
+          can_propose: true,
+          can_decide: false,
+          options: {
+            research_areas: [{ id: "a3", name: "Air quality" }],
+            technologies: [{ id: "t1", name: "LoRaWAN" }],
+          },
+        }),
+    });
+
+    renderAt("/research-works/w1");
+    await screen.findByRole("list", { name: "Research areas" });
+    expect(await seriousViolations()).toEqual([]);
+
+    fireEvent.click(
+      within(
+        screen.getByRole("form", { name: "Propose a technology" }),
+      ).getByRole("button", { name: "Propose" }),
+    );
+    await screen.findByText("Choose a technology to propose.", {
+      selector: "a, li, p, span",
+    });
+    expect(await seriousViolations()).toEqual([]);
+  });
 });

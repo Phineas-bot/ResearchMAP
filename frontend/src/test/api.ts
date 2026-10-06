@@ -106,6 +106,16 @@ export function mockApi(given: Record<string, Handler | Handler[]>) {
       json(200, { state: "disabled", provider: null, model: null }),
     "GET /api/v1/research-works/w1/outputs": () =>
       json(200, { items: [], allowed_types: [], can_create: false }),
+    // Nothing classified, and nothing the viewer may do, unless a test says so (RM-096).
+    "GET /api/v1/research-works/w1/classifications": () =>
+      json(200, {
+        research_work_id: "w1",
+        research_areas: [],
+        technologies: [],
+        can_propose: false,
+        can_decide: false,
+        options: { research_areas: [], technologies: [] },
+      }),
     ...given,
   };
   const calls: { key: string; init: RequestInit | undefined }[] = [];

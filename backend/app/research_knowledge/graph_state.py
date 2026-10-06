@@ -10,6 +10,13 @@ from app.research_knowledge.tables import graph_projection_states
 from app.system.work import enqueue_job
 
 GRAPH_PROJECTION_JOB = "project_verified_graph"
+# Re-queues every work once per projection version (RM-096). A migration that changes
+# what the graph contains inserts this job with the key below, in plain SQL.
+GRAPH_CATCH_UP_JOB = "catch_up_graph_projection"
+
+
+def graph_catch_up_key(schema_version: str) -> str:
+    return f"graph:catch-up:{schema_version}"
 
 
 def queue_graph_projection(
@@ -67,4 +74,9 @@ def queue_graph_projection(
     return job_id
 
 
-__all__ = ["GRAPH_PROJECTION_JOB", "queue_graph_projection"]
+__all__ = [
+    "GRAPH_CATCH_UP_JOB",
+    "GRAPH_PROJECTION_JOB",
+    "graph_catch_up_key",
+    "queue_graph_projection",
+]

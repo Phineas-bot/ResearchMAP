@@ -1,8 +1,10 @@
 """Verified Neo4j projection behavior (RM-051)."""
 
+import importlib.util
 import os
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
@@ -12,6 +14,7 @@ from research_support import Actor, approved_work
 from sqlalchemy import Engine, func, select
 
 from app.research_knowledge.graph import (
+    GRAPH_SCHEMA_VERSION,
     GraphNode,
     GraphRelationship,
     GraphSnapshot,
@@ -30,13 +33,25 @@ from app.research_knowledge.graph_operations import (
     reconcile_graph,
 )
 from app.research_knowledge.graph_projection import authoritative_snapshot
-from app.research_knowledge.graph_state import queue_graph_projection
+from app.research_knowledge.graph_state import (
+    GRAPH_CATCH_UP_JOB,
+    graph_catch_up_key,
+    queue_graph_projection,
+)
 from app.research_knowledge.tables import graph_projection_states
-from app.system.work import background_jobs, relay_outbox, run_next_job, utc_now
+from app.system.work import (
+    background_jobs,
+    enqueue_job,
+    relay_outbox,
+    run_next_job,
+    utc_now,
+)
 
 WORK_ID = UUID("10000000-0000-0000-0000-000000000001")
 OWNER_ID = UUID("20000000-0000-0000-0000-000000000001")
 OUTPUT_ID = UUID("30000000-0000-0000-0000-000000000001")
+AREA_ID = UUID("40000000-0000-0000-0000-000000000001")
+TECHNOLOGY_ID = UUID("50000000-0000-0000-0000-000000000001")
 
 
 class Clock:
@@ -125,7 +140,33 @@ class MemoryGraph:
         pass
 
 
-def snapshot(*, title: str = "Verified research") -> GraphSnapshot:
+def snapshot(*, title: str = "Verified research", classified: bool = False) -> GraphSnapshot:
+    """A work's verified graph; `classified` adds a verified area and technology (RM-096)."""
+    classification_nodes = (
+        (
+            GraphNode("ResearchArea", AREA_ID, {"code": "ENERGY", "name": "Energy"}),
+            GraphNode("Technology", TECHNOLOGY_ID, {"code": "LORAWAN", "name": "LoRaWAN"}),
+        )
+        if classified
+        else ()
+    )
+    classification_relationships = (
+        (
+            GraphRelationship(
+                "BELONGS_TO",
+                "ResearchWork",
+                WORK_ID,
+                "ResearchArea",
+                AREA_ID,
+                {"basis": "VERIFIED"},
+            ),
+            GraphRelationship(
+                "USES", "ResearchWork", WORK_ID, "Technology", TECHNOLOGY_ID, {"basis": "VERIFIED"}
+            ),
+        )
+        if classified
+        else ()
+    )
     return GraphSnapshot.build(
         work_id=WORK_ID,
         nodes=(
@@ -136,9 +177,11 @@ def snapshot(*, title: str = "Verified research") -> GraphSnapshot:
                 {"title": title, "research_type": "BSC_PROJECT", "status": "active"},
             ),
             GraphNode("Researcher", OWNER_ID, {}),
+            *classification_nodes,
         ),
         relationships=(
             GraphRelationship("PRODUCED", "ResearchWork", WORK_ID, "ResearchOutput", OUTPUT_ID, {}),
+            *classification_relationships,
             GraphRelationship(
                 "CONTRIBUTED_TO",
                 "Researcher",
@@ -373,6 +416,79 @@ def test_rebuild_is_deterministic_and_reconciliation_reports_global_drift(
     ]
 
 
+def _catch_up_migration():
+    path = (
+        Path(__file__).resolve().parents[1]
+        / "migrations/versions/20261022_0031_rm096_graph_catch_up.py"
+    )
+    spec = importlib.util.spec_from_file_location("rm096_graph_catch_up", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_a_projection_version_change_requeues_every_out_of_date_work(
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RM-096: a checkpoint left SYNCED on an earlier version is caught up, once."""
+    # The migration queues exactly the job the worker handles, for this version.
+    migration = _catch_up_migration()
+    assert migration.KIND == GRAPH_CATCH_UP_JOB
+    assert graph_catch_up_key(GRAPH_SCHEMA_VERSION) == migration.KEY
+
+    # Projected before the upgrade, under the earlier projection version.
+    monkeypatch.setattr("app.research_knowledge.graph.GRAPH_SCHEMA_VERSION", "rm-052-v1")
+    work_id = UUID(approved_work(app_factory))
+    relay_outbox(database, graph_outbox_handlers(), batch_size=200)
+    graph = MemoryGraph()
+    handlers = graph_job_handlers(graph)
+    while run_next_job(database, handlers, worker_id="graph-test", lease_seconds=30):
+        pass
+    earlier = graph.snapshots[work_id].digest
+    monkeypatch.undo()
+    with database.begin() as connection:
+        queued = enqueue_job(
+            connection,
+            kind=GRAPH_CATCH_UP_JOB,
+            payload={"projection_version": GRAPH_SCHEMA_VERSION},
+            idempotency_key=graph_catch_up_key(GRAPH_SCHEMA_VERSION),
+            correlation_id=uuid4(),
+            now=utc_now(),
+        )
+        again = enqueue_job(
+            connection,
+            kind=GRAPH_CATCH_UP_JOB,
+            payload={},
+            idempotency_key=graph_catch_up_key(GRAPH_SCHEMA_VERSION),
+            correlation_id=uuid4(),
+            now=utc_now(),
+        )
+    assert queued is not None and again is None
+
+    while run_next_job(database, handlers, worker_id="graph-test", lease_seconds=30):
+        pass
+
+    with database.connect() as connection:
+        snapshot = authoritative_snapshot(connection, work_id)
+        state = (
+            connection.execute(
+                select(graph_projection_states).where(
+                    graph_projection_states.c.research_work_id == work_id
+                )
+            )
+            .mappings()
+            .one()
+        )
+    assert snapshot is not None
+    assert snapshot.digest != earlier
+    assert (state["status"], state["projected_digest"]) == ("SYNCED", snapshot.digest)
+    assert graph.snapshots[work_id].digest == snapshot.digest
+
+
 @pytest.mark.postgres
 def test_real_neo4j_adapter_is_idempotent_and_removes_stale_managed_elements() -> None:
     uri = os.getenv("NEO4J_TEST_URI")
@@ -383,7 +499,7 @@ def test_real_neo4j_adapter_is_idempotent_and_removes_stale_managed_elements() -
         os.getenv("NEO4J_TEST_USER", "neo4j"),
         os.getenv("NEO4J_TEST_PASSWORD", "researchmap-local-only"),
     )
-    expected = snapshot()
+    expected = snapshot(classified=True)
     changed = GraphSnapshot.build(
         work_id=WORK_ID,
         nodes=tuple(node for node in expected.nodes if node.label != "ResearchOutput"),

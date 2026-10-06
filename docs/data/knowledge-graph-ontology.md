@@ -38,6 +38,28 @@ Committed ResearchWork, team, workflow and output events queue a per-work backgr
 
 `graph_projection_states` is the operator checkpoint. It records the desired and last projected digest, status (`QUEUED`, `PROCESSING`, `SYNCED` or `FAILED`), attempt count, correlation ID and a sanitized failure code. A failed or unavailable Neo4j never rolls back or changes the ResearchWork, team or output records. Logs and checkpoints do not contain credentials, Cypher, driver traces or research content.
 
+## RM-096 technologies
+
+The projection is now `rm-096-v1`. Verified technologies project as `Technology` nodes,
+linked from their work by `USES`. Like `BELONGS_TO`, each `USES` edge keeps its basis,
+source, validator and validation time. Only `VERIFIED` classifications are projected:
+proposals and rejected entries never are.
+
+**Where classifications come from:** researcher proposals and staff decisions, described
+in [research classification](../api/research-classification.md).
+
+**When the graph updates:** any decision that changes what is verified queues the work's
+re-projection. Area exploration still traverses `BELONGS_TO` only.
+
+**Upgrading to `rm-096-v1`:** the new version changes every work's digest, but existing
+checkpoints would stay `SYNCED` until something re-queued their work. Migration
+`20261022_0031` therefore queues the worker's one-time catch-up job
+(`catch_up_graph_projection`, keyed by the projection version). The job queues every work
+whose graph is out of date and skips works already current. No manual step is needed,
+and Neo4j isn't touched until each work's normal projection job runs.
+
+A future projection-version change should ship the same kind of migration.
+
 ## Operations and recovery
 
 Run commands inside the API container so they use the configured private database connections:

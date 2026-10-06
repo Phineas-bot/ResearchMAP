@@ -88,7 +88,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
-      start_period: 10s
+      # The API loads the pinned search model before it serves (RM-096).
+      start_period: 60s
     read_only: true
     tmpfs:
       - /tmp

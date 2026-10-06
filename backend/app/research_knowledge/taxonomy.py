@@ -261,14 +261,16 @@ def update_term(
         details={"before": {key: current[key] for key in changes}, "after": changes},
         now=now,
     )
-    if kind == "research-areas" and "name" in changes:
-        # The graph shows area names: re-project every work verified with this area.
+    if "name" in changes:
+        # The graph shows area and technology names (RM-096): re-project every work
+        # verified with this term.
         correlation_id = uuid4()
+        links = spec.links
         work_ids = connection.execute(
-            select(research_work_areas.c.research_work_id)
+            select(links.c.research_work_id)
             .where(
-                research_work_areas.c.research_area_id == term_id,
-                research_work_areas.c.validation_state == "VERIFIED",
+                links.c[spec.foreign_key] == term_id,
+                links.c.validation_state == "VERIFIED",
             )
             .distinct()
         ).scalars()
