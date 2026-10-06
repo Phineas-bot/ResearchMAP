@@ -348,7 +348,7 @@ describe("Research portfolio", () => {
         json(200, { status: "ready", dependencies: [] }),
       "GET /api/v1/research-works/summary": () => json(200, { views }),
     });
-    renderAt("/");
+    renderAt("/workspace");
 
     const counts = await screen.findByRole("list", {
       name: "Research work counts",

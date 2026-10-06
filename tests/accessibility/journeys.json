@@ -257,6 +257,38 @@
           }
         ]
       }
+    },
+    {
+      "id": "public_homepage",
+      "route": "/",
+      "component": "frontend/src/features/public_portal/HomePage.tsx",
+      "axe_case": "public homepage for a signed-out visitor",
+      "evidence": {
+        "semantics": [
+          {
+            "path": "frontend/src/features/public_portal/HomePage.tsx",
+            "contains": "<main id=\"content\""
+          }
+        ],
+        "keyboard": [
+          {
+            "path": "frontend/src/features/public_portal/HomePage.tsx",
+            "contains": "className=\"skip-link\""
+          }
+        ],
+        "focus": [
+          {
+            "path": "frontend/src/design/base.css",
+            "contains": ".skip-link:focus"
+          }
+        ],
+        "responsive": [
+          {
+            "path": "frontend/src/features/public_portal/public_portal.css",
+            "contains": "Phones: one column; the search button spans the width"
+          }
+        ]
+      }
     }
   ]
 }

@@ -93,6 +93,8 @@
   --text-xl: 1.1875rem;
   --text-2xl: 1.5rem;
   --text-3xl: 1.75rem;
+  /* The public homepage heading only (RM-097, approved mockup). */
+  --text-display: 2.25rem;
   /* Monospace identifiers sit slightly smaller than the text around them. */
   --text-identifier: 0.92em;
   --leading-tight: 1.25;

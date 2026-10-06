@@ -9,6 +9,11 @@ COPY . .
 ARG VITE_INSTITUTION_NAME=""
 ARG VITE_INSTITUTION_LOGO_URL=""
 ARG VITE_INSTITUTION_ACCENT=""
+# The public homepage's introduction, contact address and policy links (RM-097).
+ARG VITE_PUBLIC_INTRODUCTION=""
+ARG VITE_PUBLIC_CONTACT_EMAIL=""
+ARG VITE_PUBLIC_PRIVACY_URL=""
+ARG VITE_PUBLIC_ACCESSIBILITY_URL=""
 RUN pnpm build
 
 FROM nginxinc/nginx-unprivileged:1.28-alpine AS runtime

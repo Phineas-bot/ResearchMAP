@@ -242,7 +242,7 @@ describe("accessibility of the restyled screens", () => {
     mockApi({
       "GET /api/v1/me": () => json(200, me({ password_change_required: true })),
     });
-    renderAt("/");
+    renderAt("/workspace");
 
     await screen.findByRole("heading", { name: "Choose a new password" });
     expect(await seriousViolations()).toEqual([]);
@@ -255,7 +255,7 @@ describe("accessibility of the restyled screens", () => {
         page([summary, { ...summary, id: "p2", title: "Edge models" }]),
       "GET /api/v1/system/readiness": readiness,
     });
-    renderAt("/");
+    renderAt("/workspace");
 
     await screen.findByRole("heading", { name: "Your next step" });
     expect(await seriousViolations()).toEqual([]);
@@ -279,7 +279,7 @@ describe("accessibility of the restyled screens", () => {
         ),
       "GET /api/v1/system/readiness": readiness,
     });
-    renderAt("/");
+    renderAt("/workspace");
 
     await screen.findByRole("heading", { name: "Your workspace" });
     expect(await seriousViolations()).toEqual([]);
@@ -431,7 +431,7 @@ describe("accessibility of the restyled screens", () => {
       "GET /api/v1/proposals": () => page([summary]),
       "GET /api/v1/system/readiness": readiness,
     });
-    renderAt("/");
+    renderAt("/workspace");
 
     fireEvent.click(await screen.findByRole("button", { name: "Open menu" }));
     await screen.findByRole("dialog", { name: "Menu" });
@@ -823,7 +823,7 @@ describe("accessibility of the restyled screens", () => {
     expect(await seriousViolations()).toEqual([]);
     cleanup();
 
-    renderAt("/");
+    renderAt("/workspace");
     await screen.findByRole("list", { name: "Research work counts" });
     expect(await seriousViolations()).toEqual([]);
     cleanup();
@@ -1746,6 +1746,57 @@ describe("accessibility of the restyled screens", () => {
     );
     await screen.findByText("Choose a technology to propose.", {
       selector: "a, li, p, span",
+    });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("public homepage for a signed-out visitor", async () => {
+    const study = (n: number) => ({
+      identifier: `RM-${String(n).padStart(32, "0")}`,
+      title: `Published study ${n}`,
+      public_summary: "An approved summary.",
+      research_type: "MASTERS_THESIS",
+      output_type: "DATASET",
+      faculty: "Faculty of Science",
+      department: "Computer Science",
+      authors: ["Rui Researcher"],
+      research_areas: ["Building energy"],
+      published_on: "2026-10-01",
+      full_text: { available: n === 1, media_type: null, available_from: null },
+    });
+    mockApi({
+      "GET /api/v1/me": signedOut,
+      "GET /api/v1/public/research": () =>
+        json(200, {
+          items: [1, 2, 3, 4, 5, 6].map(study),
+          total: 24,
+          page: 1,
+          page_size: 6,
+        }),
+      "GET /api/v1/public/research-areas": () =>
+        json(200, {
+          items: [
+            { name: "Building energy", count: 14 },
+            { name: "Networks and IoT", count: 10 },
+          ],
+        }),
+      "GET /api/v1/public/faculties": () =>
+        json(200, {
+          faculties: [
+            {
+              name: "Faculty of Science",
+              count: 24,
+              departments: [{ name: "Computer Science", count: 24 }],
+            },
+          ],
+          other_departments: [{ name: "Public Health", count: 2 }],
+        }),
+    });
+
+    renderAt("/");
+    await screen.findByRole("region", { name: "Key figures" });
+    await screen.findByRole("list", {
+      name: "Departments of Faculty of Science",
     });
     expect(await seriousViolations()).toEqual([]);
   });

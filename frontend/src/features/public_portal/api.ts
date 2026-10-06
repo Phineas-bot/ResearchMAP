@@ -31,7 +31,26 @@ export interface PublicSearch {
   query: string;
   author: string;
   area: string;
+  /** RM-097: one exact approved faculty or department name. */
+  faculty: string;
+  department: string;
+  /** Only records published without a faculty (the homepage's other departments). */
+  withoutFaculty?: boolean;
   page: number;
+  /** The server's default (20) unless set, such as the homepage's six. */
+  pageSize?: number;
+}
+
+export interface PublicCount {
+  name: string;
+  count: number;
+}
+
+/** Public records by approved faculty and department names (RM-097). */
+export interface PublicOrganization {
+  faculties: (PublicCount & { departments: PublicCount[] })[];
+  /** Departments whose records were published without their faculty. */
+  other_departments: PublicCount[];
 }
 
 const PUBLIC_API = "/api/v1/public";
@@ -43,6 +62,7 @@ export const publicKeys = {
   record: (identifier: string) =>
     ["public-research", "record", identifier] as const,
   areas: ["public-research", "areas"] as const,
+  faculties: ["public-research", "faculties"] as const,
 };
 
 export function searchPublicResearch(
@@ -53,7 +73,11 @@ export function searchPublicResearch(
   if (search.query) params.set("q", search.query);
   if (search.author) params.set("author", search.author);
   if (search.area) params.set("area", search.area);
+  if (search.faculty) params.set("faculty", search.faculty);
+  if (search.department) params.set("department", search.department);
+  if (search.withoutFaculty) params.set("without_faculty", "true");
   if (search.page > 1) params.set("page", String(search.page));
+  if (search.pageSize) params.set("page_size", String(search.pageSize));
   const query = params.toString();
   return requestJson<PublicResearchPage>(
     PUBLIC_API + "/research" + (query ? "?" + query : ""),
@@ -73,6 +97,28 @@ export function getPublicAreas(signal?: AbortSignal) {
     PUBLIC_API + "/research-areas",
     { signal },
   );
+}
+
+export function getPublicOrganization(signal?: AbortSignal) {
+  return requestJson<PublicOrganization>(PUBLIC_API + "/faculties", {
+    signal,
+  });
+}
+
+/** The public search filtered to one approved value, as the homepage links to it. */
+export function publicSearchUrl(filters: {
+  q?: string;
+  area?: string;
+  faculty?: string;
+  department?: string;
+  without_faculty?: string;
+}): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params.set(key, value);
+  }
+  const query = params.toString();
+  return "/public/research" + (query ? "?" + query : "");
 }
 
 /** The download goes straight to the browser, so it is a plain link, not a fetch. */

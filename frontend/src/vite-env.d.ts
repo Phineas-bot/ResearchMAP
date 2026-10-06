@@ -4,6 +4,10 @@ interface ImportMetaEnv {
   readonly VITE_INSTITUTION_NAME?: string;
   readonly VITE_INSTITUTION_LOGO_URL?: string;
   readonly VITE_INSTITUTION_ACCENT?: string;
+  readonly VITE_PUBLIC_INTRODUCTION?: string;
+  readonly VITE_PUBLIC_CONTACT_EMAIL?: string;
+  readonly VITE_PUBLIC_PRIVACY_URL?: string;
+  readonly VITE_PUBLIC_ACCESSIBILITY_URL?: string;
 }
 
 interface ImportMeta {

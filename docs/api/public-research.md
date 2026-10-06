@@ -19,10 +19,11 @@ All are `GET` under `/api/v1/public` and need no authentication.
 
 | Path | Returns |
 | --- | --- |
-| `/research?q=&author=&area=&page=&page_size=` | Public records, newest publication first, with `items`, `total`, `page` and `page_size` (20 by default, at most 50). `q` (at most 200 characters) matches the title, public summary, faculty, department, author names and research areas, case-insensitively, as literal text. `author` and `area` match one exact approved value. |
+| `/research?q=&author=&area=&faculty=&department=&without_faculty=&page=&page_size=` | Public records, newest publication first, with `items`, `total`, `page` and `page_size` (20 by default, at most 50). `q` (at most 200 characters) matches the title, public summary, faculty, department, author names and research areas, case-insensitively, as literal text. `author`, `area`, `faculty` and `department` each match one exact approved value. `without_faculty=true` keeps only records published without a faculty. |
 | `/research/{identifier}` | One public record by its `RM-` identifier. |
 | `/research/{identifier}/full-text` | The approved file. |
 | `/research-areas` | Each approved area name with the number of public records that carry it. |
+| `/faculties` | Public records by approved faculty and department names, for the homepage (RM-097): `faculties`, each with `name`, `count` and its `departments` (`name`, `count`), and `other_departments` for records published with a department but no faculty. Largest first. |
 
 A record has:
 
@@ -62,3 +63,20 @@ See [controlled publication](controlled-publication.md#withdrawal-rm-071). Withd
 ## Authors and research areas
 
 Approved public authors and research areas are part of the publication request (see [controlled publication](controlled-publication.md#authors-and-research-areas-rm-071)). The public projection stores only their display values, so no user or area identifier can be reached publicly. Records approved before RM-071 have no authors or areas.
+
+## The public homepage (RM-097)
+
+The homepage at `/` reads only these endpoints:
+
+- the six newest records, from `/research?page_size=6`;
+- area counts, from `/research-areas`;
+- faculty and department counts, from `/faculties`.
+
+**Key figures:** published works, research areas and faculties represented appear once there are at least 10 public records.
+
+**Links:**
+- an area, faculty or department opens `/research` with that exact `area`, `faculty` or `department`;
+- a department under a faculty also passes the faculty;
+- an "Other departments" row also passes `without_faculty=true`, so its results match its count.
+
+**What it never shows:** like every endpoint here, these read only the publication projection. Unapproved, `ALL_CONTENT`-embargoed and withdrawn records never count. A name the publication left out (`null`) is never inferred.

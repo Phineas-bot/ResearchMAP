@@ -150,7 +150,7 @@ function ProposalOverview() {
 function WorkspaceAreas({ me }: { me: Me }) {
   const titleId = useId();
   const areas = navigationFor(me.capabilities).filter(
-    (item) => item.to !== "/",
+    (item) => item.to !== "/workspace",
   );
 
   if (areas.length === 0) {

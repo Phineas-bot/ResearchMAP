@@ -53,7 +53,7 @@ describe("researcher dashboard", () => {
       "GET /api/v1/system/readiness": readiness,
     });
 
-    renderAt("/");
+    renderAt("/workspace");
 
     expect(
       await screen.findByRole("heading", {
@@ -105,7 +105,7 @@ describe("researcher dashboard", () => {
       "GET /api/v1/system/readiness": readiness,
     });
 
-    renderAt("/");
+    renderAt("/workspace");
 
     const nextStep = (
       await screen.findByRole("heading", { name: "Your next step" })
@@ -126,7 +126,7 @@ describe("researcher dashboard", () => {
       "GET /api/v1/system/readiness": readiness,
     });
 
-    renderAt("/");
+    renderAt("/workspace");
 
     expect(
       await screen.findByText("Loading your proposals…"),
@@ -140,7 +140,7 @@ describe("researcher dashboard", () => {
       "GET /api/v1/system/readiness": readiness,
     });
 
-    renderAt("/");
+    renderAt("/workspace");
 
     expect(
       await screen.findByRole("heading", { name: "You have no proposals yet" }),
@@ -160,7 +160,7 @@ describe("researcher dashboard", () => {
       "GET /api/v1/system/readiness": readiness,
     });
 
-    renderAt("/");
+    renderAt("/workspace");
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Your proposals couldn't be loaded");
@@ -192,7 +192,7 @@ describe("dashboard for other roles", () => {
       "GET /api/v1/system/readiness": readiness,
     });
 
-    renderAt("/");
+    renderAt("/workspace");
 
     const areas = (
       await screen.findByRole("heading", { name: "Your workspace" })
@@ -214,7 +214,7 @@ describe("app shell", () => {
       "GET /api/v1/system/readiness": readiness,
     });
 
-    renderAt("/");
+    renderAt("/workspace");
 
     const skip = await screen.findByRole("link", {
       name: "Skip to main content",
@@ -233,7 +233,7 @@ describe("app shell", () => {
       "GET /api/v1/proposals": () => page([latest]),
       "GET /api/v1/system/readiness": readiness,
     });
-    renderAt("/");
+    renderAt("/workspace");
 
     fireEvent.click(await screen.findByRole("button", { name: "Open menu" }));
 

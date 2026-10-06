@@ -27,8 +27,10 @@ from app.publication.portal import (
     MAX_PAGE_SIZE,
     MAX_QUERY_CHARACTERS,
     PAGE_SIZE,
+    PublicDepartmentCount,
     PublicResearch,
     public_file,
+    public_organization_counts,
     public_research,
     public_research_areas,
     search_public_research,
@@ -88,6 +90,26 @@ class PublicAreaList(BaseModel):
     items: list[PublicAreaView]
 
 
+class PublicDepartmentView(BaseModel):
+    name: str
+    count: int
+
+
+class PublicFacultyView(BaseModel):
+    name: str
+    count: int
+    departments: list[PublicDepartmentView]
+
+
+class PublicOrganizationView(BaseModel):
+    faculties: list[PublicFacultyView]
+    other_departments: list[PublicDepartmentView]
+
+
+def _departments(items: tuple[PublicDepartmentCount, ...]) -> list[PublicDepartmentView]:
+    return [PublicDepartmentView(name=item.name, count=item.count) for item in items]
+
+
 def _view(item: PublicResearch) -> PublicResearchView:
     return PublicResearchView(
         identifier=item.identifier,
@@ -119,19 +141,47 @@ def search_route(
     q: Annotated[str | None, Query(max_length=MAX_QUERY_CHARACTERS)] = None,
     author: Annotated[str | None, Query(max_length=200)] = None,
     area: Annotated[str | None, Query(max_length=160)] = None,
+    faculty: Annotated[str | None, Query(max_length=200)] = None,
+    department: Annotated[str | None, Query(max_length=200)] = None,
+    without_faculty: bool = False,
     page: Annotated[int, Query(ge=1, le=10_000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = PAGE_SIZE,
 ) -> PublicResearchPage:
     response.headers["Cache-Control"] = NO_STORE
     with engine.connect() as connection:
         found = search_public_research(
-            connection, query=q, author=author, area=area, page=page, page_size=page_size
+            connection,
+            query=q,
+            author=author,
+            area=area,
+            faculty=faculty,
+            department=department,
+            without_faculty=without_faculty,
+            page=page,
+            page_size=page_size,
         )
     return PublicResearchPage(
         items=[_view(item) for item in found.items],
         total=found.total,
         page=found.page,
         page_size=found.page_size,
+    )
+
+
+@router.get("/faculties", response_model=PublicOrganizationView)
+def faculties_route(engine: EngineDependency, response: Response) -> PublicOrganizationView:
+    """Public records by approved faculty and department names, for the homepage (RM-097)."""
+    response.headers["Cache-Control"] = NO_STORE
+    with engine.connect() as connection:
+        found = public_organization_counts(connection)
+    return PublicOrganizationView(
+        faculties=[
+            PublicFacultyView(
+                name=item.name, count=item.count, departments=_departments(item.departments)
+            )
+            for item in found.faculties
+        ],
+        other_departments=_departments(found.other_departments),
     )
 
 

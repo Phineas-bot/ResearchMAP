@@ -169,7 +169,7 @@ describe("governance audit", () => {
       "GET /api/v1/system/readiness": () =>
         json(200, { status: "ready", dependencies: [] }),
     });
-    renderAt("/");
+    renderAt("/workspace");
     await screen.findByRole("heading", { name: "You have no proposals yet" });
     expect(
       screen.queryByRole("link", { name: "Audit" }),

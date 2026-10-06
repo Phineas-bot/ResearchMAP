@@ -199,6 +199,9 @@ def search_public_research(
     query: str | None = None,
     author: str | None = None,
     area: str | None = None,
+    faculty: str | None = None,
+    department: str | None = None,
+    without_faculty: bool = False,
     page: int = 1,
     page_size: int = PAGE_SIZE,
 ) -> PublicPage:
@@ -223,6 +226,14 @@ def search_public_research(
                 )
             )
         )
+    # RM-097: the homepage's faculty and department links match one exact approved value.
+    if faculty and faculty.strip():
+        conditions.append(_records.c.faculty_name == faculty.strip())
+    if department and department.strip():
+        conditions.append(_records.c.department_name == department.strip())
+    # The homepage's "Other departments": records published without their faculty.
+    if without_faculty:
+        conditions.append(_records.c.faculty_name.is_(None))
     total = connection.execute(
         select(func.count()).select_from(_records).where(*conditions)
     ).scalar_one()
@@ -281,3 +292,56 @@ def public_research_areas(connection: Connection) -> tuple[PublicAreaCount, ...]
         .order_by(name)
     ).all()
     return tuple(PublicAreaCount(row[0], int(row[1])) for row in rows)
+
+
+@dataclass(frozen=True, slots=True)
+class PublicDepartmentCount:
+    name: str
+    count: int
+
+
+@dataclass(frozen=True, slots=True)
+class PublicFacultyCount:
+    name: str
+    count: int
+    departments: tuple[PublicDepartmentCount, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PublicOrganizationCounts:
+    faculties: tuple[PublicFacultyCount, ...]
+    # Departments whose records were published without their faculty.
+    other_departments: tuple[PublicDepartmentCount, ...]
+
+
+def public_organization_counts(connection: Connection) -> PublicOrganizationCounts:
+    """Currently public records by approved faculty and department names (RM-097).
+
+    Only the display names a publication approved are counted; a name left out of a
+    record is not inferred. Hidden records never count.
+    """
+    faculty_rows = connection.execute(
+        select(_records.c.faculty_name, func.count())
+        .where(public_condition(), _records.c.faculty_name.is_not(None))
+        .group_by(_records.c.faculty_name)
+    ).all()
+    department_rows = connection.execute(
+        select(_records.c.faculty_name, _records.c.department_name, func.count())
+        .where(public_condition(), _records.c.department_name.is_not(None))
+        .group_by(_records.c.faculty_name, _records.c.department_name)
+    ).all()
+    departments: dict[str | None, list[PublicDepartmentCount]] = {}
+    for faculty, department, count in department_rows:
+        departments.setdefault(faculty, []).append(PublicDepartmentCount(department, int(count)))
+
+    def ordered(items: list[PublicDepartmentCount]) -> tuple[PublicDepartmentCount, ...]:
+        return tuple(sorted(items, key=lambda item: (-item.count, item.name)))
+
+    faculties = sorted(
+        (
+            PublicFacultyCount(name, int(count), ordered(departments.get(name, [])))
+            for name, count in faculty_rows
+        ),
+        key=lambda item: (-item.count, item.name),
+    )
+    return PublicOrganizationCounts(tuple(faculties), ordered(departments.get(None, [])))
