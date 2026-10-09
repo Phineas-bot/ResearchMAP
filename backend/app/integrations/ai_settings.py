@@ -2,27 +2,39 @@
 
 ``AI_GATEWAY_MODE`` is ``disabled`` by default. ``local`` needs a model server endpoint
 and a pinned model name and revision, so every result can say exactly what produced it.
-No setting can approve external egress: approvals are a reviewed code change in
-``ai_policy``.
+``cloud`` (RM-099) uses Google Gemini with ``AI_CLOUD_API_KEY``, under the temporary
+demonstration egress approval in ``ai_policy``. No other setting can approve egress:
+approvals are a reviewed code change. The API key is never logged or returned.
 """
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
+from app.integrations.ai_cloud import (
+    DEFAULT_ENDPOINT,
+    DEFAULT_MODEL,
+    CloudModelProvider,
+    validate_cloud_endpoint,
+)
 from app.integrations.ai_gateway import AIGateway, GatewayConfiguration
 from app.integrations.ai_local import LocalModelProvider, validate_endpoint
+from app.integrations.ai_policy import DEMO_EGRESS_POLICY
 from app.system.settings import ConfigurationError
 
 
 @dataclass(frozen=True, slots=True)
 class AIGatewaySettings:
-    mode: Literal["disabled", "local"] = "disabled"
+    mode: Literal["disabled", "local", "cloud"] = "disabled"
     local_endpoint: str | None = None
     local_model: str | None = None
     local_model_revision: str | None = None
     gateway: GatewayConfiguration = GatewayConfiguration()
+    cloud_endpoint: str = DEFAULT_ENDPOINT
+    cloud_model: str = DEFAULT_MODEL
+    # A secret: excluded from repr so it can't reach a log through this object.
+    cloud_api_key: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_environment(cls, environ: Mapping[str, str] | None = None) -> "AIGatewaySettings":
@@ -68,8 +80,20 @@ class AIGatewaySettings:
             max_output_tokens=whole("AI_MAX_OUTPUT_TOKENS", 1024, 64, 32_768),
         )
 
-        if mode not in {"disabled", "local"}:
-            errors.append("AI_GATEWAY_MODE must be disabled or local")
+        cloud_endpoint = text("AI_CLOUD_ENDPOINT") or DEFAULT_ENDPOINT
+        cloud_model = text("AI_CLOUD_MODEL") or DEFAULT_MODEL
+        cloud_key = text("AI_CLOUD_API_KEY")
+        if mode not in {"disabled", "local", "cloud"}:
+            errors.append("AI_GATEWAY_MODE must be disabled, local or cloud")
+        if mode == "cloud":
+            if cloud_key is None:
+                errors.append("AI_CLOUD_API_KEY is required when AI_GATEWAY_MODE is cloud")
+            try:
+                cloud_endpoint = validate_cloud_endpoint(cloud_endpoint)
+            except ValueError as error:
+                errors.append(f"AI_CLOUD_ENDPOINT {error}")
+            if len(cloud_model) > 200:
+                errors.append("AI_CLOUD_MODEL must name the model, in at most 200 characters")
         if mode == "local":
             if endpoint is None:
                 errors.append("AI_LOCAL_ENDPOINT is required when AI_GATEWAY_MODE is local")
@@ -90,10 +114,26 @@ class AIGatewaySettings:
             )
         if mode == "local":
             return cls("local", endpoint, model, revision, gateway)
+        if mode == "cloud":
+            return cls(
+                "cloud",
+                gateway=gateway,
+                cloud_endpoint=cloud_endpoint,
+                cloud_model=cloud_model,
+                cloud_api_key=cloud_key,
+            )
         return cls("disabled", gateway=gateway)
 
 
 def build_ai_gateway(settings: AIGatewaySettings) -> AIGateway:
+    if settings.mode == "cloud" and settings.cloud_api_key:
+        # The demonstration approval applies only to this mode (policy section 4.2).
+        provider = CloudModelProvider(
+            api_key=settings.cloud_api_key,
+            model=settings.cloud_model,
+            endpoint=settings.cloud_endpoint,
+        )
+        return AIGateway(provider, settings.gateway, policy=DEMO_EGRESS_POLICY)
     endpoint, model, revision = (
         settings.local_endpoint,
         settings.local_model,

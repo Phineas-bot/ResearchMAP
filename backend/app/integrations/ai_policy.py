@@ -13,7 +13,14 @@ removing too much, such as a long digit run that is not a telephone number.
 import re
 from dataclasses import dataclass
 
-from app.integrations.ai_contract import AIRequest, AITask, DataClass, ProviderLocality
+from app.integrations.ai_contract import (
+    AI_TASKS,
+    DATA_CLASSES,
+    AIRequest,
+    AITask,
+    DataClass,
+    ProviderLocality,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +45,20 @@ class EgressPolicy:
 # RM-001 approved no external provider, so V1 permits no external egress at all.
 V1_EGRESS_POLICY = EgressPolicy(
     version="v1-implementation-policies-2026-09-21", approvals=frozenset()
+)
+
+# RM-099 (policy section 4.2, ADR-017): a temporary approval for demonstrating ResearchMAP
+# on demonstration data. Google Gemini may receive every task and data class, but only
+# when a deployment explicitly sets AI_GATEWAY_MODE=cloud; every other mode keeps
+# V1_EGRESS_POLICY. Production use needs a fresh owner decision.
+DEMO_PROVIDER = "gemini"
+DEMO_EGRESS_POLICY = EgressPolicy(
+    version="v1-implementation-policies-2026-10-08-demonstration",
+    approvals=frozenset(
+        EgressApproval(DEMO_PROVIDER, task, data_class)
+        for task in AI_TASKS
+        for data_class in DATA_CLASSES
+    ),
 )
 
 

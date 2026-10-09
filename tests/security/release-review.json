@@ -58,7 +58,9 @@
     "provider_egress": [
       "backend/tests/test_ai_gateway.py",
       "backend/tests/test_github_integration.py",
-      "docs/adr/016-user-directed-agent-access.md"
+      "docs/adr/016-user-directed-agent-access.md",
+      "backend/tests/test_ai_cloud_provider.py",
+      "docs/adr/017-temporary-cloud-ai-for-demonstrations.md"
     ],
     "containers": ["compose.yaml", "backend/Dockerfile", "frontend/Dockerfile"],
     "dependencies": [
