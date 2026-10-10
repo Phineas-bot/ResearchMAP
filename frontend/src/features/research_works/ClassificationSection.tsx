@@ -41,17 +41,19 @@ const NOTE_MAX = 500;
 
 const KINDS: Record<
   ClassificationKind,
-  { title: string; singular: string; verified: string }
+  { title: string; singular: string; verified: string; hint: string }
 > = {
   "research-areas": {
     title: "Research areas",
     singular: "research area",
     verified: "Verified research areas",
+    hint: "From the institution's active list. The work's supervisor verifies each proposal.",
   },
   technologies: {
     title: "Technologies",
     singular: "technology",
     verified: "Verified technologies",
+    hint: "From the institution's active list. A technology counts as soon as you propose it.",
   },
 };
 
@@ -66,7 +68,7 @@ const STATE: Record<
 
 /**
  * Research areas from current, cited AI reports on the work's versions (RM-081). They
- * only fill in the proposal form; a person still proposes, and staff still verify.
+ * only fill in the proposal form; a person still proposes, and the supervisor verifies.
  */
 function useAreaSuggestions(workId: string, enabled: boolean): TermOption[] {
   const status = useAssistanceStatus();
@@ -255,7 +257,9 @@ function EntryRow({
         ) : (
           "Recorded from the historical import"
         )}
-        {entry.decided_by && entry.decided_at ? (
+        {entry.decided_by &&
+        entry.decided_at &&
+        entry.kind !== "technologies" ? (
           <>
             {" "}
             · {entry.state === "REJECTED" ? "Rejected" : "Verified"} by{" "}
@@ -392,7 +396,7 @@ function ProposeForm({
       <Field
         id={selectId}
         label={`Propose a ${singular}`}
-        hint="From the institution's active list. Staff verify each proposal."
+        hint={KINDS[kind].hint}
         error={form.formState.errors.term_id?.message}
       >
         <SelectInput {...form.register("term_id")}>
@@ -446,6 +450,7 @@ function KindPanel({
   suggestions,
   canPropose,
   canDecide,
+  awaitingSupervisor,
 }: {
   me: Me;
   workId: string;
@@ -455,11 +460,14 @@ function KindPanel({
   suggestions: TermOption[];
   canPropose: boolean;
   canDecide: boolean;
+  awaitingSupervisor: boolean;
 }) {
   const titleId = useId();
   const labels = KINDS[kind];
   const verified = entries.filter((entry) => entry.state === "VERIFIED");
   const present = new Set(entries.map((entry) => entry.term.id));
+  const waiting =
+    awaitingSupervisor && entries.some((entry) => entry.state === "UNVERIFIED");
   return (
     <section className="panel classification-panel" aria-labelledby={titleId}>
       <h3 id={titleId} className="classification-panel__title">
@@ -489,6 +497,12 @@ function KindPanel({
           ))}
         </ul>
       ) : null}
+      {waiting ? (
+        <p className="muted">
+          No supervisor is assigned to this work yet, so these proposals wait.
+          The supervisor verifies them once assigned.
+        </p>
+      ) : null}
       {canPropose ? (
         <ProposeForm
           me={me}
@@ -503,9 +517,10 @@ function KindPanel({
 }
 
 /**
- * What the work is about (RM-096). Its researchers propose research areas and
- * technologies; scoped staff verify or reject each one. Only verified ones count in
- * coverage, the graph, area exploration and publication.
+ * What the work is about (RM-096, RM-101). Its researchers propose research areas and
+ * technologies. A technology is verified when proposed; the work's assigned supervisor
+ * verifies or rejects each research area. Only verified ones count in coverage, the
+ * graph, area exploration and publication.
  */
 export function ClassificationSection({
   me,
@@ -550,6 +565,7 @@ export function ClassificationSection({
             suggestions={suggestions}
             canPropose={found.data.can_propose}
             canDecide={found.data.can_decide}
+            awaitingSupervisor={found.data.awaiting_supervisor}
           />
           <KindPanel
             me={me}
@@ -559,13 +575,14 @@ export function ClassificationSection({
             options={found.data.options.technologies}
             suggestions={[]}
             canPropose={found.data.can_propose}
-            canDecide={found.data.can_decide}
+            canDecide={false}
+            awaitingSupervisor={false}
           />
           <p className="muted classification-note">
             {found.data.can_decide
-              ? "You can verify or reject each entry, and reconsider a decision later. Only verified entries count in coverage, the research graph and publication."
+              ? "As the work's supervisor, you can verify or reject each research area, and reconsider a decision later. Technologies count as soon as they're proposed. Only verified entries count in coverage, the research graph and publication."
               : found.data.can_propose
-                ? "Staff verify each proposal. Only verified entries count in coverage, the research graph and publication."
+                ? "The work's supervisor verifies each research area; technologies count as soon as you propose them. Only verified entries count in coverage, the research graph and publication."
                 : "Only verified entries count in coverage, the research graph and publication."}
           </p>
         </>

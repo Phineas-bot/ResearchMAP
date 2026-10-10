@@ -361,14 +361,14 @@ OPERATIONS: tuple[Operation, ...] = (
         "DELETE",
         "/research-works/{research_work_id}/classifications/{kind}/{entry_id}",
         W,
-        "Withdraw a proposal nobody has decided yet.",
+        "Withdraw a research area proposal nobody has decided yet.",
     ),
     _op(
         "decide_classification",
         "POST",
         "/research-works/{research_work_id}/classifications/{kind}/{entry_id}/decision",
         C,
-        "Prepare verifying or rejecting a classification.",
+        "Prepare verifying or rejecting a research area (the work's supervisor).",
     ),
     # Submissions and documents
     _op(

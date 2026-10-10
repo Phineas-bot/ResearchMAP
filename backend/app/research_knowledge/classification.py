@@ -1,13 +1,18 @@
-"""Researchers propose what their ResearchWork is about; scoped staff decide (RM-096).
+"""Researchers propose what their ResearchWork is about (RM-096, RM-101).
 
 - The lead researcher or a co-researcher, acting as a researcher, proposes active
-  research areas and technologies. A proposal is ``UNVERIFIED`` until decided, and can be
-  withdrawn until then.
-- A Department Coordinator, Faculty Administrator or Research Administrator who can see
-  the work verifies or rejects each entry, unless they take part in it. A decision
-  records the decider, the time and an optional note; staff may reverse it later.
-- A rejected term can't be proposed again for the same work (decision D1), so decided
-  entries stay as history. Verifying needs an active term; rejecting doesn't (D2).
+  research areas and technologies.
+- A technology is ``VERIFIED`` as soon as it is proposed, with the proposer recorded as
+  its validator (owner decision, 2026-10-08). Nobody reviews, rejects or removes it.
+- A research area is ``UNVERIFIED`` until the work's assigned supervisor, acting in the
+  Supervisor role, verifies or rejects it; it can be withdrawn until then. A work with
+  no eligible supervisor keeps its proposals waiting, and says so. A decision records
+  the decider, the time and an optional note; the supervisor may reverse it later.
+- A rejected research area can't be proposed again for the same work (decision D1), so
+  decided entries stay as history. Verifying needs an active term; rejecting doesn't
+  (D2). A technology left unverified or rejected before RM-101, or recorded by another
+  source, is verified when a researcher proposes it, since technologies are no longer
+  reviewed.
 - Only ``VERIFIED`` entries reach coverage, the graph, area exploration and publication
   options. Changes to what is verified re-project the work's graph.
 - AI suggestions are never written here: a person submits every proposal and decision.
@@ -36,9 +41,6 @@ Kind = Literal["research-areas", "technologies"]
 State = Literal["UNVERIFIED", "VERIFIED", "REJECTED"]
 Decision = Literal["VERIFY", "REJECT"]
 SOURCE_TYPE = "RESEARCHER_PROPOSAL"
-DECIDER_AUDIENCES = frozenset(
-    {"department_coordinator", "faculty_administrator", "research_administrator"}
-)
 _DECIDED: dict[Decision, State] = {"VERIFY": "VERIFIED", "REJECT": "REJECTED"}
 
 
@@ -100,7 +102,10 @@ class WorkClassifications:
     research_areas: tuple[Entry, ...]
     technologies: tuple[Entry, ...]
     can_propose: bool
+    # Whether the caller may verify or reject research areas.
     can_decide: bool
+    # No eligible supervisor is assigned, so research areas wait for one.
+    awaiting_supervisor: bool
     # The active terms a researcher may propose; empty for anyone else.
     area_options: tuple[TermOption, ...]
     technology_options: tuple[TermOption, ...]
@@ -116,13 +121,21 @@ def proposal_refusal(access: WorkAccess) -> ClassificationRuleError | None:
     return None
 
 
-def decision_refusal(access: WorkAccess) -> ClassificationRuleError | None:
-    if access.audience not in DECIDER_AUDIENCES:
+def decision_refusal(access: WorkAccess, kind: Kind) -> ClassificationRuleError | None:
+    if kind == "technologies":
+        return ClassificationRuleError(
+            409,
+            "technology_not_reviewed",
+            "Technologies are verified when a researcher proposes them; nobody reviews them.",
+        )
+    if "supervisor" not in access.positions:
         return ClassificationRuleError(
             403,
             "classification_decision_not_permitted",
-            "Coordinators, faculty administrators and research administrators verify "
-            "classifications.",
+            "Only the work's assigned supervisor verifies its research areas."
+            if access.has_supervisor
+            else "Only the work's assigned supervisor verifies its research areas, and none "
+            "is assigned yet.",
         )
     if access.participates:
         return ClassificationRuleError(
@@ -201,7 +214,8 @@ def work_classifications(
             connection, "technologies", research_work_technologies.c.research_work_id == work_id
         ),
         can_propose=can_propose,
-        can_decide=decision_refusal(access) is None,
+        can_decide=decision_refusal(access, "research-areas") is None,
+        awaiting_supervisor=not access.has_supervisor,
         area_options=_options(connection, "research-areas") if can_propose else (),
         technology_options=_options(connection, "technologies") if can_propose else (),
     )
@@ -252,19 +266,24 @@ def propose(
     if term is None or not term.active:
         raise ClassificationRuleError(422, "invalid_term", "Choose an active term from the list.")
     existing = connection.execute(
-        select(spec.links.c.validation_state).where(
+        select(spec.links.c.id, spec.links.c.validation_state)
+        .where(
             spec.links.c.research_work_id == work_id,
             spec.links.c[spec.foreign_key] == term_id,
         )
-    ).scalar_one_or_none()
-    if existing == "REJECTED":
+        .with_for_update()
+    ).first()
+    if kind == "technologies" and existing is not None and existing.validation_state != "VERIFIED":
+        return _reinstate(connection, principal, work_id, existing.id, now=now)
+    if existing is not None and existing.validation_state == "REJECTED":
         raise ClassificationRuleError(
             409,
             "classification_rejected",
-            "This term was rejected for this work. A coordinator can reconsider it.",
+            "This research area was rejected for this work. Its supervisor can reconsider it.",
         )
     if existing is not None:
         raise _exists()
+    verified = kind == "technologies"
     entry_id = uuid4()
     try:
         with connection.begin_nested():
@@ -275,16 +294,65 @@ def propose(
                     **{spec.foreign_key: term_id},
                     source_type=SOURCE_TYPE,
                     source_record_id=work_id,
-                    validation_state="UNVERIFIED",
+                    validation_state="VERIFIED" if verified else "UNVERIFIED",
                     proposed_by=principal.user_id,
                     created_at=now,
+                    # A technology is verified by its proposal (RM-101).
+                    validated_by=principal.user_id if verified else None,
+                    validated_at=now if verified else None,
                 )
             )
     except IntegrityError as error:
         # A concurrent request proposed the same term.
         raise _exists() from error
     entry = _entry(connection, kind, entry_id)
-    _audit(connection, principal, entry, action="classification.proposed", work_id=work_id, now=now)
+    _audit(
+        connection,
+        principal,
+        entry,
+        action="classification.proposed",
+        work_id=work_id,
+        now=now,
+        state=entry.state,
+    )
+    if verified:
+        queue_graph_projection(connection, work_id, correlation_id=uuid4(), now=now)
+    return entry
+
+
+def _reinstate(
+    connection: Connection, principal: Principal, work_id: UUID, entry_id: UUID, *, now: datetime
+) -> Entry:
+    """Verify an existing technology entry, now that a researcher proposes it.
+
+    It was rejected or left unverified before RM-101, or recorded by another source; the
+    researcher's proposal makes it theirs. Its source stays as recorded.
+    """
+    links = _LISTS["technologies"].links
+    before = _entry(connection, "technologies", entry_id).state
+    connection.execute(
+        update(links)
+        .where(links.c.id == entry_id)
+        .values(
+            validation_state="VERIFIED",
+            proposed_by=principal.user_id,
+            validated_by=principal.user_id,
+            validated_at=now,
+            decision_note=None,
+        )
+    )
+    entry = _entry(connection, "technologies", entry_id)
+    _audit(
+        connection,
+        principal,
+        entry,
+        action="classification.proposed",
+        work_id=work_id,
+        now=now,
+        state=entry.state,
+        before=before,
+    )
+    queue_graph_projection(connection, work_id, correlation_id=uuid4(), now=now)
     return entry
 
 
@@ -315,11 +383,20 @@ def withdraw(
     *,
     now: datetime,
 ) -> None:
-    """A researcher withdraws a proposal nobody has decided yet."""
+    """A researcher withdraws a research area nobody has decided yet.
+
+    Technologies are verified on proposal, so they are never withdrawn.
+    """
     access = _access(connection, principal, work_id, now=now)
     if (refusal := proposal_refusal(access)) is not None:
         raise refusal
     entry = _locked(connection, kind, work_id, entry_id)
+    if kind == "technologies" and entry.state == "VERIFIED":
+        raise ClassificationRuleError(
+            409,
+            "technology_not_reviewed",
+            "A technology stays on the work once proposed; nobody removes it.",
+        )
     if entry.state != "UNVERIFIED":
         raise ClassificationRuleError(
             409, "classification_decided", "A decided classification can't be withdrawn."
@@ -342,9 +419,9 @@ def decide(
     note: str | None,
     now: datetime,
 ) -> Entry:
-    """Verify or reject one entry, or reverse an earlier decision."""
+    """The assigned supervisor verifies or rejects a research area, or reverses that."""
     access = _access(connection, principal, work_id, now=now)
-    if (refusal := decision_refusal(access)) is not None:
+    if (refusal := decision_refusal(access, kind)) is not None:
         raise refusal
     entry = _locked(connection, kind, work_id, entry_id)
     target = _DECIDED[decision]

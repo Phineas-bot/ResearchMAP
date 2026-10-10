@@ -22,7 +22,7 @@ from sqlalchemy import ColumnElement, Connection, Select, and_, exists, false, o
 
 from app.identity.public import Capability, Principal, display_names
 from app.organization.public import faculty_departments, get_department
-from app.research_lifecycle.access import ASSIGNED_CAPABILITY, work_audience
+from app.research_lifecycle.access import ASSIGNED_CAPABILITY, assigned_positions, work_audience
 from app.research_lifecycle.access import Audience as WorkAudience
 from app.research_lifecycle.contracts import SubmissionEvidence
 from app.research_lifecycle.proposals import (
@@ -385,6 +385,10 @@ class WorkAccess:
     # The person is the lead researcher or an active co-researcher, whatever role they
     # are acting in now (RM-033: staff validate their own work only as researchers).
     participates: bool = False
+    # The team positions ("supervisor", "examiner") the person holds and acts in now.
+    positions: frozenset[str] = frozenset()
+    # Whether the work has a supervisor who still holds the Supervisor role (RM-101).
+    has_supervisor: bool = False
 
     @property
     def as_participant(self) -> bool:
@@ -583,6 +587,8 @@ def work_access(
         title=work.title,
         participates=work.owner_user_id == principal.user_id
         or team.participation_of(principal.user_id) is not None,
+        positions=assigned_positions(principal, work, team),
+        has_supervisor=team.eligible_assignment("supervisor") is not None,
     )
 
 

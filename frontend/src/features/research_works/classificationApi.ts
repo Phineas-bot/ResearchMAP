@@ -1,6 +1,9 @@
 import { requestJson } from "../../api/client";
 
-/** What a ResearchWork is about: proposed by its researchers, decided by staff (RM-096). */
+/**
+ * What a ResearchWork is about, proposed by its researchers (RM-096). Technologies are
+ * verified when proposed; the assigned supervisor decides research areas (RM-101).
+ */
 const API = "/api/v1";
 
 export type ClassificationKind = "research-areas" | "technologies";
@@ -35,7 +38,10 @@ export interface WorkClassifications {
   research_areas: ClassificationEntry[];
   technologies: ClassificationEntry[];
   can_propose: boolean;
+  /** Whether the viewer may verify or reject research areas. */
   can_decide: boolean;
+  /** No supervisor is assigned yet, so research areas wait for one. */
+  awaiting_supervisor: boolean;
   /** Active terms the viewer may propose; empty unless they may propose. */
   options: { research_areas: TermOption[]; technologies: TermOption[] };
 }
