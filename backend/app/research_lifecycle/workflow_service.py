@@ -32,7 +32,7 @@ from sqlalchemy import Connection
 from app.governance_audit.public import record_audit
 from app.identity.public import Principal
 from app.organization.public import DepartmentRef, get_department
-from app.research_lifecycle.access import Audience, work_audience
+from app.research_lifecycle.access import Audience, assigned_positions, work_audience
 from app.research_lifecycle.contracts import SubmissionEvidence, SubmissionStep
 from app.research_lifecycle.events import workflow_transitioned
 from app.research_lifecycle.research_works import (
@@ -127,7 +127,13 @@ def refusal(
             "workflow_action_not_permitted",
             "Only the researcher who owns this work can do this.",
         )
-    if audience != responsible:
+    # An assigned stage needs that exact position; one person may hold both (RM-100).
+    acts = (
+        responsible in assigned_positions(principal, work, team)
+        if responsible in ASSIGNED_ROLES
+        else audience == responsible
+    )
+    if not acts:
         return WorkflowRuleError(
             "forbidden",
             "workflow_action_not_permitted",

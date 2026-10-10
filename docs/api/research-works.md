@@ -124,11 +124,11 @@ The researcher's approval notice, the coordinator's recorded decision and the re
   - They must hold the Researcher role in the department.
   - They can view the work and have no workflow authority in V1.
 - **Supervisors and examiners:**
-  - A supervisor holds the Supervisor role in the department, and an examiner holds the Reviewer / Examiner role there.
-  - Each work has at most one active supervisor and one active examiner.
+  - Both hold the Supervisor role in the department: supervisors also examine (RM-100).
+  - Each work has at most one active supervisor and one active examiner. The same person may hold both positions; each stage is decided by whoever holds the position it needs.
 - **Conflicts:**
   - The owner and active co-researchers are never assigned.
-  - Nobody is both the active supervisor and the active examiner.
+  - Nobody holds the same position twice (`409 assignment_conflict`).
   - An assignee is never added as a co-researcher.
 - **Eligibility:**
   - An assignment gives authority only while its holder has the matching role in the department now.
@@ -175,8 +175,7 @@ Each view is one query with authorization in its `WHERE` clause. A view's list a
 | Active role | Views |
 | --- | --- |
 | Researcher | `mine` (owned, or an active co-researcher); `waiting` |
-| Supervisor | `assigned` (an active supervisor assignment); `waiting` |
-| Reviewer / Examiner | `assigned` (an active examiner assignment); `waiting` |
+| Supervisor | `assigned` (an active supervisor or examiner assignment); `waiting` (stages that need a position the caller holds) |
 | Department Coordinator | `department`; `waiting`; `unassigned` (active works whose template has a supervisor or examiner stage and no eligible assignee for it) |
 | Faculty Administrator / Dean | `faculty`; `waiting` |
 | Research Administrator | `ready_to_archive`; `archival` (completed and archived works) |

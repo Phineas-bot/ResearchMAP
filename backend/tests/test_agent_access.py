@@ -227,7 +227,7 @@ def test_tools_answer_exactly_what_the_user_sees_in_each_role(
     with database.connect() as connection:
         cs = find_department_id(connection, science(database), "CS")
     grants = {
-        "rex": [{"role_code": "reviewer", "department_id": str(cs)}],
+        "rex": [{"role_code": "supervisor", "department_id": str(cs)}],
         "dean": [{"role_code": "faculty_administrator", "faculty_id": str(science(database))}],
         "ari": [{"role_code": "research_administrator"}],
     }
@@ -243,7 +243,7 @@ def test_tools_answer_exactly_what_the_user_sees_in_each_role(
     roles = [
         ("researcher", "researcher"),
         ("researcher", "supervisor"),
-        ("rex", "reviewer"),
+        ("rex", "supervisor"),
         ("coordinator", "department_coordinator"),
         ("dean", "faculty_administrator"),
         ("ari", "research_administrator"),
@@ -291,7 +291,7 @@ def test_every_role_connects_and_manages_only_its_own_agents(
     with database.connect() as connection:
         cs = str(find_department_id(connection, science(database), "CS"))
     grants = {
-        "rex": [{"role_code": "reviewer", "department_id": cs}],
+        "rex": [{"role_code": "supervisor", "department_id": cs}],
         "dean": [{"role_code": "faculty_administrator", "faculty_id": str(science(database))}],
         "ari": [{"role_code": "research_administrator"}],
     }
@@ -302,7 +302,7 @@ def test_every_role_connects_and_manages_only_its_own_agents(
     roles = [
         ("researcher", "researcher"),
         ("researcher", "supervisor"),
-        ("rex", "reviewer"),
+        ("rex", "supervisor"),
         ("coordinator", "department_coordinator"),
         ("dean", "faculty_administrator"),
         ("ari", "research_administrator"),

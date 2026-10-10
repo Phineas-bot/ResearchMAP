@@ -246,6 +246,26 @@ describe("user administration", () => {
     );
   });
 
+  it("offers no Reviewer / Examiner role: supervisors also examine (RM-100)", async () => {
+    mockApi({
+      "GET /api/v1/me": administrator,
+      "GET /api/v1/admin/users": () => users([amina]),
+      "GET /api/v1/departments": () =>
+        json(200, { items: [], page: 1, page_size: 100, total: 0 }),
+    });
+    renderAt("/admin/users");
+
+    fireEvent.click(await screen.findByText("Grant a role"));
+    const form = screen.getByRole("form", {
+      name: "Grant role to Amina Okafor",
+    });
+    const options = within(within(form).getByLabelText("Role"))
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(options).toContain("Supervisor");
+    expect(options).not.toContain("Reviewer / Examiner");
+  });
+
   it("asks for a department before granting a department role", async () => {
     const calls = mockApi({
       "GET /api/v1/me": administrator,

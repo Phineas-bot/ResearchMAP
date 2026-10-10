@@ -132,7 +132,6 @@ export const ROLE_OPTIONS: readonly {
 }[] = [
   { code: "researcher", name: "Researcher", scope: "department" },
   { code: "supervisor", name: "Supervisor", scope: "department" },
-  { code: "reviewer", name: "Reviewer / Examiner", scope: "department" },
   {
     code: "department_coordinator",
     name: "Department Coordinator",

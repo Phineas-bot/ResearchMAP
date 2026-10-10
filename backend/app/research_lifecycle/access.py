@@ -3,9 +3,9 @@
 - The owner, acting in a role with ``workspace.research`` for the work's department.
 - Department Coordinators of the work's department.
 - Faculty Administrators / Deans of the department's faculty.
-- The assigned supervisor or examiner, while acting in that role in the work's
+- The assigned supervisor or examiner, while acting in the Supervisor role in the work's
   department. Both conditions are checked on every request, so revoking the role or
-  ending the assignment ends access at once.
+  ending the assignment ends access at once. One person may hold both positions (RM-100).
 - Active co-researchers, acting in a role with ``workspace.research`` for the department.
 - Research Administrators, once the work is completed or archived.
 
@@ -55,15 +55,13 @@ def work_audience(
         return "department_coordinator"
     if principal.can(Capability.WORKSPACE_FACULTY) and role.scope.faculty_id == faculty_id:
         return "faculty_administrator"
-    for assigned, capability in ASSIGNED_CAPABILITY.items():
-        held = team.active_assignment(assigned)
-        if (
-            principal.can(capability)
-            and in_department
-            and held is not None
-            and held.user_id == principal.user_id
-        ):
-            return "supervisor" if assigned == "supervisor" else "examiner"
+    positions = assigned_positions(principal, work, team)
+    # Someone holding both positions is seen as the supervisor; authority to act at a
+    # stage is checked against every position they hold (``assigned_positions``).
+    if "supervisor" in positions:
+        return "supervisor"
+    if "examiner" in positions:
+        return "examiner"
     participation = team.participation_of(principal.user_id)
     if researcher and participation is not None and participation.contribution_role != "lead":
         return "co_researcher"
@@ -73,3 +71,17 @@ def work_audience(
     ):
         return "research_administrator"
     return None
+
+
+def assigned_positions(principal: Principal, work: ResearchWork, team: Team) -> frozenset[str]:
+    """The team positions the principal holds on the work and can act in right now."""
+    role = principal.active_role
+    if role is None or role.scope.department_id != work.department_id:
+        return frozenset()
+    return frozenset(
+        position
+        for position, capability in ASSIGNED_CAPABILITY.items()
+        if principal.can(capability)
+        and (held := team.active_assignment(position)) is not None
+        and held.user_id == principal.user_id
+    )

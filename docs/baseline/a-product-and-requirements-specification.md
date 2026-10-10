@@ -54,7 +54,7 @@ flowchart TB
 |---|---|
 | Researcher | Propose research, participate in a ResearchWork, upload submissions and manage outputs |
 | Supervisor | Guide assigned work, review versions and request corrections |
-| Reviewer / Examiner | Review authorized submissions and evidence; record academic decisions |
+| Reviewer / Examiner | Review authorized submissions and evidence; record academic decisions *(Superseded by RM-100: the Supervisor role now examines; see [V1 implementation policies §1.4](../product/v1-implementation-policies.md#14-supervisors-also-examine).)* |
 | Department Coordinator | Review proposals, assign supervisors and oversee departmental workflows |
 | Faculty Administrator / Dean | Govern standards, escalations, final approvals and publication policy |
 | Research Administrator | Import historical work, validate metadata and curate taxonomies |

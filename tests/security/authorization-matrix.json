@@ -5,7 +5,6 @@
     "public",
     "researcher",
     "supervisor",
-    "reviewer",
     "department_coordinator",
     "faculty_administrator",
     "research_administrator",
@@ -33,11 +32,6 @@
           "expected_http_status": 201
         },
         "supervisor": {
-          "result": "deny",
-          "evidence": "backend/tests/test_proposals_api.py::test_the_owner_must_act_in_their_drafting_role",
-          "expected_http_status": 403
-        },
-        "reviewer": {
           "result": "deny",
           "evidence": "backend/tests/test_proposals_api.py::test_the_owner_must_act_in_their_drafting_role",
           "expected_http_status": 403
@@ -93,11 +87,6 @@
           "evidence": "backend/tests/test_research_workflows.py::test_hidden_work_returns_not_found_to_every_other_viewer",
           "expected_http_status": 404
         },
-        "reviewer": {
-          "result": "hidden",
-          "evidence": "backend/tests/test_research_workflows.py::test_hidden_work_returns_not_found_to_every_other_viewer",
-          "expected_http_status": 404
-        },
         "department_coordinator": {
           "result": "hidden",
           "evidence": "backend/tests/test_research_workflows.py::test_hidden_work_returns_not_found_to_every_other_viewer",
@@ -127,7 +116,6 @@
       "required_capability": "workspace.research",
       "hidden_roles": [
         "supervisor",
-        "reviewer",
         "department_coordinator",
         "faculty_administrator",
         "research_administrator",
@@ -154,11 +142,6 @@
           "result": "allow",
           "evidence": "backend/tests/test_research_teams.py::test_an_assigned_supervisor_sees_the_work_and_performs_its_stage",
           "expected_http_status": 200
-        },
-        "reviewer": {
-          "result": "hidden",
-          "evidence": "backend/tests/test_research_workflows.py::test_supervisor_stages_wait_for_an_assignment_nobody_can_bypass",
-          "expected_http_status": 404
         },
         "department_coordinator": {
           "result": "hidden",
@@ -189,7 +172,6 @@
       "required_capability": "workspace.supervision",
       "hidden_roles": [
         "researcher",
-        "reviewer",
         "department_coordinator",
         "faculty_administrator",
         "research_administrator",
@@ -213,11 +195,6 @@
           "expected_http_status": 404
         },
         "supervisor": {
-          "result": "hidden",
-          "evidence": "backend/tests/test_submission_reviews.py::test_exact_version_case_is_visible_only_to_the_current_reviewer",
-          "expected_http_status": 404
-        },
-        "reviewer": {
           "result": "allow",
           "evidence": "backend/tests/test_submission_reviews.py::test_exact_version_case_is_visible_only_to_the_current_reviewer",
           "expected_http_status": 200
@@ -250,7 +227,6 @@
       "required_capability": "workspace.review",
       "hidden_roles": [
         "researcher",
-        "supervisor",
         "department_coordinator",
         "faculty_administrator",
         "research_administrator",
@@ -274,11 +250,6 @@
           "expected_http_status": 404
         },
         "supervisor": {
-          "result": "hidden",
-          "evidence": "backend/tests/test_proposal_decisions.py::test_other_departments_are_concealed_and_drafts_cannot_be_decided",
-          "expected_http_status": 404
-        },
-        "reviewer": {
           "result": "hidden",
           "evidence": "backend/tests/test_proposal_decisions.py::test_other_departments_are_concealed_and_drafts_cannot_be_decided",
           "expected_http_status": 404
@@ -314,7 +285,6 @@
       "hidden_roles": [
         "researcher",
         "supervisor",
-        "reviewer",
         "faculty_administrator",
         "research_administrator",
         "system_administrator"
@@ -337,11 +307,6 @@
           "expected_http_status": 404
         },
         "supervisor": {
-          "result": "hidden",
-          "evidence": "backend/tests/test_research_teams.py::test_only_the_departments_coordinator_changes_the_team",
-          "expected_http_status": 404
-        },
-        "reviewer": {
           "result": "hidden",
           "evidence": "backend/tests/test_research_teams.py::test_only_the_departments_coordinator_changes_the_team",
           "expected_http_status": 404
@@ -376,7 +341,6 @@
       "hidden_roles": [
         "researcher",
         "supervisor",
-        "reviewer",
         "faculty_administrator",
         "research_administrator",
         "system_administrator"
@@ -399,11 +363,6 @@
           "expected_http_status": 403
         },
         "supervisor": {
-          "result": "deny",
-          "evidence": "backend/tests/test_standards_compliance.py::test_only_scoped_faculty_administrator_can_create_standard_draft",
-          "expected_http_status": 403
-        },
-        "reviewer": {
           "result": "deny",
           "evidence": "backend/tests/test_standards_compliance.py::test_only_scoped_faculty_administrator_can_create_standard_draft",
           "expected_http_status": 403
@@ -457,11 +416,6 @@
           "evidence": "backend/tests/test_publication.py::test_request_authorization_eligibility_and_request_idempotency",
           "expected_http_status": 404
         },
-        "reviewer": {
-          "result": "hidden",
-          "evidence": "backend/tests/test_publication.py::test_request_authorization_eligibility_and_request_idempotency",
-          "expected_http_status": 404
-        },
         "department_coordinator": {
           "result": "hidden",
           "evidence": "backend/tests/test_publication.py::test_request_authorization_eligibility_and_request_idempotency",
@@ -492,7 +446,6 @@
       "hidden_roles": [
         "researcher",
         "supervisor",
-        "reviewer",
         "department_coordinator",
         "research_administrator",
         "system_administrator"
@@ -515,11 +468,6 @@
           "expected_http_status": 403
         },
         "supervisor": {
-          "result": "deny",
-          "evidence": "backend/tests/test_research_coverage.py::test_non_governance_roles_cannot_read_coverage",
-          "expected_http_status": 403
-        },
-        "reviewer": {
           "result": "deny",
           "evidence": "backend/tests/test_research_coverage.py::test_non_governance_roles_cannot_read_coverage",
           "expected_http_status": 403
@@ -578,11 +526,6 @@
           "evidence": "backend/tests/test_historical_import.py::test_only_research_administrators_stage_and_the_report_is_deterministic",
           "expected_http_status": 403
         },
-        "reviewer": {
-          "result": "deny",
-          "evidence": "backend/tests/test_historical_import.py::test_only_research_administrators_stage_and_the_report_is_deterministic",
-          "expected_http_status": 403
-        },
         "department_coordinator": {
           "result": "deny",
           "evidence": "backend/tests/test_historical_import.py::test_only_research_administrators_stage_and_the_report_is_deterministic",
@@ -628,11 +571,6 @@
           "expected_http_status": 403
         },
         "supervisor": {
-          "result": "deny",
-          "evidence": "backend/tests/test_historical_import.py::test_commit_checks_research_administrator_before_batch_lookup",
-          "expected_http_status": 403
-        },
-        "reviewer": {
           "result": "deny",
           "evidence": "backend/tests/test_historical_import.py::test_commit_checks_research_administrator_before_batch_lookup",
           "expected_http_status": 403
@@ -687,11 +625,6 @@
           "evidence": "backend/tests/test_identity_api.py::test_profile_reads_are_limited_to_scope_without_leaking_records",
           "expected_http_status": 404
         },
-        "reviewer": {
-          "result": "hidden",
-          "evidence": "backend/tests/test_identity_api.py::test_profile_reads_are_limited_to_scope_without_leaking_records",
-          "expected_http_status": 404
-        },
         "department_coordinator": {
           "result": "allow",
           "evidence": "backend/tests/test_identity_api.py::test_profile_reads_are_limited_to_scope_without_leaking_records",
@@ -721,7 +654,6 @@
       "hidden_roles": [
         "researcher",
         "supervisor",
-        "reviewer",
         "research_administrator"
       ],
       "success_http_status": 200
@@ -742,11 +674,6 @@
           "expected_http_status": 403
         },
         "supervisor": {
-          "result": "deny",
-          "evidence": "backend/tests/test_identity_api.py::test_non_administrators_cannot_administer_identity",
-          "expected_http_status": 403
-        },
-        "reviewer": {
           "result": "deny",
           "evidence": "backend/tests/test_identity_api.py::test_non_administrators_cannot_administer_identity",
           "expected_http_status": 403
@@ -803,11 +730,6 @@
           "evidence": "backend/tests/test_email_sign_in.py::test_first_sign_in_asks_for_a_department_then_creates_a_researcher",
           "expected_http_status": 200
         },
-        "reviewer": {
-          "result": "allow",
-          "evidence": "backend/tests/test_email_sign_in.py::test_first_sign_in_asks_for_a_department_then_creates_a_researcher",
-          "expected_http_status": 200
-        },
         "department_coordinator": {
           "result": "allow",
           "evidence": "backend/tests/test_email_sign_in.py::test_first_sign_in_asks_for_a_department_then_creates_a_researcher",
@@ -839,7 +761,6 @@
         "public",
         "researcher",
         "supervisor",
-        "reviewer",
         "department_coordinator",
         "faculty_administrator",
         "research_administrator",
@@ -864,11 +785,6 @@
           "expected_http_status": 403
         },
         "supervisor": {
-          "result": "deny",
-          "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
-          "expected_http_status": 403
-        },
-        "reviewer": {
           "result": "deny",
           "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
           "expected_http_status": 403
@@ -924,11 +840,6 @@
           "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
           "expected_http_status": 403
         },
-        "reviewer": {
-          "result": "deny",
-          "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
-          "expected_http_status": 403
-        },
         "department_coordinator": {
           "result": "deny",
           "evidence": "backend/tests/test_research_administration.py::test_other_roles_cannot_administer_the_organization_or_taxonomies",
@@ -976,11 +887,6 @@
           "expected_http_status": 403
         },
         "supervisor": {
-          "result": "deny",
-          "evidence": "backend/tests/test_notifications_audit.py::test_governance_audit_search_is_authorized_scoped_and_minimal",
-          "expected_http_status": 403
-        },
-        "reviewer": {
           "result": "deny",
           "evidence": "backend/tests/test_notifications_audit.py::test_governance_audit_search_is_authorized_scoped_and_minimal",
           "expected_http_status": 403
@@ -1039,11 +945,6 @@
           "evidence": "backend/tests/test_notifications_audit.py::test_notification_read_state_and_institutional_channel_policy",
           "expected_http_status": 200
         },
-        "reviewer": {
-          "result": "allow",
-          "evidence": "backend/tests/test_notifications_audit.py::test_notification_read_state_and_institutional_channel_policy",
-          "expected_http_status": 200
-        },
         "department_coordinator": {
           "result": "allow",
           "evidence": "backend/tests/test_notifications_audit.py::test_notification_read_state_and_institutional_channel_policy",
@@ -1072,7 +973,6 @@
       "allowed_roles": [
         "researcher",
         "supervisor",
-        "reviewer",
         "department_coordinator",
         "faculty_administrator",
         "research_administrator",
@@ -1097,11 +997,6 @@
           "expected_http_status": 200
         },
         "supervisor": {
-          "result": "allow",
-          "evidence": "backend/tests/test_authorized_search.py::test_hidden_stronger_match_cannot_influence_any_search_observable",
-          "expected_http_status": 200
-        },
-        "reviewer": {
           "result": "allow",
           "evidence": "backend/tests/test_authorized_search.py::test_hidden_stronger_match_cannot_influence_any_search_observable",
           "expected_http_status": 200
@@ -1135,7 +1030,6 @@
       "allowed_roles": [
         "researcher",
         "supervisor",
-        "reviewer",
         "department_coordinator",
         "faculty_administrator",
         "research_administrator"
@@ -1159,11 +1053,6 @@
           "expected_http_status": 200
         },
         "supervisor": {
-          "result": "allow",
-          "evidence": "backend/tests/test_submission_versions.py::test_downloads_are_attachments_whose_bytes_match_the_checksum",
-          "expected_http_status": 200
-        },
-        "reviewer": {
           "result": "allow",
           "evidence": "backend/tests/test_submission_versions.py::test_downloads_are_attachments_whose_bytes_match_the_checksum",
           "expected_http_status": 200
@@ -1197,12 +1086,13 @@
       "allowed_roles": [
         "researcher",
         "supervisor",
-        "reviewer",
         "department_coordinator",
         "faculty_administrator",
         "research_administrator"
       ],
-      "hidden_roles": ["system_administrator"],
+      "hidden_roles": [
+        "system_administrator"
+      ],
       "success_http_status": 200
     },
     {
@@ -1221,11 +1111,6 @@
           "expected_http_status": 200
         },
         "supervisor": {
-          "result": "allow",
-          "evidence": "backend/tests/test_public_portal.py::test_public_search_and_detail_expose_only_the_approved_snapshot",
-          "expected_http_status": 200
-        },
-        "reviewer": {
           "result": "allow",
           "evidence": "backend/tests/test_public_portal.py::test_public_search_and_detail_expose_only_the_approved_snapshot",
           "expected_http_status": 200
@@ -1260,7 +1145,6 @@
         "public",
         "researcher",
         "supervisor",
-        "reviewer",
         "department_coordinator",
         "faculty_administrator",
         "research_administrator",
@@ -1281,7 +1165,6 @@
       ],
       "required_capability": "workspace.research",
       "hidden_roles": [
-        "reviewer",
         "research_administrator",
         "system_administrator"
       ],
@@ -1301,11 +1184,6 @@
           "result": "deny",
           "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
           "expected_http_status": 403
-        },
-        "reviewer": {
-          "result": "hidden",
-          "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
-          "expected_http_status": 404
         },
         "department_coordinator": {
           "result": "deny",
@@ -1345,7 +1223,6 @@
         "research_administrator"
       ],
       "hidden_roles": [
-        "reviewer",
         "system_administrator"
       ],
       "success_http_status": 200,
@@ -1364,11 +1241,6 @@
           "result": "deny",
           "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
           "expected_http_status": 403
-        },
-        "reviewer": {
-          "result": "hidden",
-          "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
-          "expected_http_status": 404
         },
         "department_coordinator": {
           "result": "allow",
@@ -1412,11 +1284,6 @@
           "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
           "expected_http_status": 200
         },
-        "reviewer": {
-          "result": "allow",
-          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
-          "expected_http_status": 200
-        },
         "department_coordinator": {
           "result": "allow",
           "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
@@ -1447,7 +1314,6 @@
       "allowed_roles": [
         "researcher",
         "supervisor",
-        "reviewer",
         "department_coordinator",
         "faculty_administrator",
         "research_administrator",
@@ -1472,11 +1338,6 @@
           "expected_http_status": 200
         },
         "supervisor": {
-          "result": "allow",
-          "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
-          "expected_http_status": 200
-        },
-        "reviewer": {
           "result": "allow",
           "evidence": "backend/tests/test_agent_access.py::test_every_role_connects_and_manages_only_its_own_agents",
           "expected_http_status": 200
@@ -1512,7 +1373,6 @@
       "allowed_roles": [
         "researcher",
         "supervisor",
-        "reviewer",
         "department_coordinator",
         "faculty_administrator",
         "research_administrator",

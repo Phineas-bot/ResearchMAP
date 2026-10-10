@@ -26,10 +26,11 @@ from app.research_lifecycle.tables import research_participants, work_assignment
 
 AssignmentRole = Literal["supervisor", "examiner"]
 ContributionRole = Literal["lead", "co_researcher"]
-# The institutional role each team position needs in the work's department.
+# The institutional role each team position needs in the work's department. Supervisors
+# also examine (RM-100), so both positions are filled from Supervisor role holders.
 ROLE_CODES: dict[str, str] = {
     "supervisor": "supervisor",
-    "examiner": "reviewer",
+    "examiner": "supervisor",
     "co_researcher": "researcher",
 }
 
@@ -80,7 +81,7 @@ class Team:
         return None if found is None or found.id in self.ineligible else found
 
     def assignment_of(self, user_id: UUID) -> Assignment | None:
-        """The person's active assignment on this work, if any."""
+        """One of the person's active assignments on this work, if any."""
         return next(
             (
                 item

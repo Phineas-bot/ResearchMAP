@@ -22,8 +22,8 @@ from sqlalchemy import ColumnElement, Connection, Select, and_, exists, false, o
 
 from app.identity.public import Capability, Principal, display_names
 from app.organization.public import faculty_departments, get_department
+from app.research_lifecycle.access import ASSIGNED_CAPABILITY, work_audience
 from app.research_lifecycle.access import Audience as WorkAudience
-from app.research_lifecycle.access import work_audience
 from app.research_lifecycle.contracts import SubmissionEvidence
 from app.research_lifecycle.proposals import (
     Audience,
@@ -608,17 +608,18 @@ def visible_work_condition(principal: Principal) -> ColumnElement[bool]:
             in_department,
             or_(research_works.c.owner_user_id == principal.user_id, participates),
         )
-    assigned_role = None
-    if principal.can(Capability.WORKSPACE_SUPERVISION):
-        assigned_role = "supervisor"
-    elif principal.can(Capability.WORKSPACE_REVIEW):
-        assigned_role = "examiner"
-    if assigned_role is not None:
+    # Every position the active role can act in; a supervisor also examines (RM-100).
+    positions = [
+        position
+        for position, capability in ASSIGNED_CAPABILITY.items()
+        if principal.can(capability)
+    ]
+    if positions:
         assigned = exists(
             select(work_assignments.c.id).where(
                 work_assignments.c.research_work_id == research_works.c.id,
                 work_assignments.c.user_id == principal.user_id,
-                work_assignments.c.role == assigned_role,
+                work_assignments.c.role.in_(positions),
                 work_assignments.c.ended_at.is_(None),
             )
         )

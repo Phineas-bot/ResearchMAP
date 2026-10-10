@@ -57,14 +57,13 @@ A user may hold several role assignments. Each assignment has an organizational 
 | Role | Scope | Capabilities |
 | --- | --- | --- |
 | Researcher | Department | `workspace.research` |
-| Supervisor | Department | `workspace.supervision` |
-| Reviewer / Examiner | Department | `workspace.review` |
+| Supervisor | Department | `workspace.supervision`, `workspace.review` |
 | Department Coordinator | Department | `workspace.department`, `users.read_scoped` |
 | Faculty Administrator / Dean | Faculty | `workspace.faculty`, `users.read_scoped` |
 | Research Administrator | Institution | `workspace.research_administration` |
 | System Administrator | Institution | `identity.administration`, `users.read_scoped` |
 
-Technical administration grants no academic workspace capability. The frontend may use capabilities to choose navigation, but every rule is enforced by the backend.
+The former Reviewer / Examiner role was retired by RM-100: supervisors also examine, and granting `reviewer` returns `422 unknown_role`. Technical administration grants no academic workspace capability. The frontend may use capabilities to choose navigation, but every rule is enforced by the backend.
 
 **Profile visibility.** `GET /users/{id}` succeeds for:
 - your own profile;
