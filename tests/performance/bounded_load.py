@@ -95,9 +95,25 @@ class HttpFetcher:
         self.password = password
         self.timeout_seconds = timeout_seconds
         self.local = threading.local()
+        self._sign_in_lock = threading.Lock()
+        self._session: CookieJar | None = None
 
-    def _signed_in_client(self) -> OpenerDirector:
-        client = build_opener(HTTPCookieProcessor(CookieJar()))
+    def _session_cookies(self) -> CookieJar:
+        """Sign in once and share the session with every worker thread.
+
+        Sign-in is setup, not a measured target. It verifies a deliberately slow password
+        hash while holding the account's row lock, so workers signing in together queue
+        behind each other, and on a busy runner the last one exceeded the request budget.
+        The run's warm-up signs in before the measured requests start.
+        """
+        with self._sign_in_lock:
+            if self._session is None:
+                cookies = CookieJar()
+                self._sign_in(build_opener(HTTPCookieProcessor(cookies)))
+                self._session = cookies
+            return self._session
+
+    def _sign_in(self, client: OpenerDirector) -> None:
         body = json.dumps({"email": self.email, "password": self.password}).encode()
         request = Request(
             f"{self.base_url}/api/v1/auth/sign-in",
@@ -108,7 +124,6 @@ class HttpFetcher:
         with client.open(request, timeout=self.timeout_seconds) as response:
             if response.status != 200:
                 raise RuntimeError(f"sign-in returned HTTP {response.status}")
-        return client
 
     def _client(self, authenticated: bool) -> OpenerDirector:
         if not authenticated:
@@ -116,7 +131,8 @@ class HttpFetcher:
                 self.local.public_client = build_opener()
             return self.local.public_client
         if not hasattr(self.local, "signed_in_client"):
-            self.local.signed_in_client = self._signed_in_client()
+            # CookieJar is thread-safe; each thread keeps its own opener.
+            self.local.signed_in_client = build_opener(HTTPCookieProcessor(self._session_cookies()))
         return self.local.signed_in_client
 
     def __call__(self, target: dict[str, Any]) -> Observation:
