@@ -29,7 +29,11 @@ def test_settings_default_to_the_approved_limits() -> None:
     settings = SubmissionSettings.from_environment({})
 
     assert settings.max_bytes == 50 * MiB
-    assert settings.allowed_kinds == ("pdf", "docx")
+    # RM-103: uploads are PDF only.
+    assert settings.allowed_kinds == ("pdf",)
+    assert SubmissionSettings.from_environment(
+        {"SUBMISSION_ALLOWED_TYPES": "pdf"}
+    ).allowed_kinds == ("pdf",)
     assert (settings.scanner, settings.clamd_host, settings.clamd_port) == (
         "clamav",
         "scanner",
@@ -43,6 +47,7 @@ def test_settings_default_to_the_approved_limits() -> None:
         ({"SUBMISSION_MAX_BYTES": str(HARD_MAX_BYTES + 1)}, "SUBMISSION_MAX_BYTES"),
         ({"SUBMISSION_MAX_BYTES": "fifty"}, "SUBMISSION_MAX_BYTES must be a whole number"),
         ({"SUBMISSION_ALLOWED_TYPES": "pdf,exe"}, "SUBMISSION_ALLOWED_TYPES"),
+        ({"SUBMISSION_ALLOWED_TYPES": "pdf,docx"}, "uploads are PDF only"),
         ({"SUBMISSION_WORK_QUOTA_BYTES": "1024"}, "at least SUBMISSION_MAX_BYTES"),
         ({"MALWARE_SCANNER": "none"}, "MALWARE_SCANNER must be clamav or fake"),
         ({"MALWARE_SCANNER": "fake"}, "only when RESEARCHMAP_ENV is test"),
@@ -119,7 +124,9 @@ def test_a_word_document_is_accepted_and_disallowed_kinds_are_not(tmp_path: Path
         validate_upload(
             path, size=len(content), filename="thesis.docx", declared_type=None, allowed=("pdf",)
         )
-    assert (refused.value.status, refused.value.code) == (415, "unsupported_file_type")
+    # Where only PDF is accepted (RM-103), a Word file is told how to fix it.
+    assert (refused.value.status, refused.value.code) == (415, "pdf_required")
+    assert "Save your document as a PDF" in refused.value.message
 
 
 def test_a_startxref_offset_outside_the_file_is_malformed(tmp_path: Path) -> None:

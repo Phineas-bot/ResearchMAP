@@ -32,9 +32,9 @@ Every accepted upload becomes an immutable `SubmissionVersion` (ADR-011): its nu
 
 - **Who uploads:** the lead researcher and active co-researchers, acting in their researcher role. A staff member uploads only as an active participant acting in that capacity.
 - **When:** only while the requirement is open. Several uploads per round are allowed; each gets the next number.
-- **Formats:** PDF and Word (`.docx`). The content decides: its signature and structure must agree with the extension and with the declared type (a generic type such as `application/octet-stream` defers to the content).
+- **Formats:** PDF only, for new submissions and historical imports (RM-103, owner decision 2026-10-08/09). A Word file is refused with `415 pdf_required`, which says how to save it as a PDF. Word versions uploaded before RM-103 stay readable as extracted text and downloadable. The content decides: its signature and structure must agree with the extension and with the declared type (a generic type such as `application/octet-stream` defers to the content).
   - **PDF:** a `%PDF-` header, a `startxref` offset inside the file that points at a cross-reference table or stream, a document catalogue, and `%%EOF` at the end. Encrypted PDFs are rejected.
-  - **DOCX:** an Office Open XML ZIP package whose content types declare a Word document, with its relationships and main part present. Rejected: macros or macro-enabled types, encrypted entries or password-protected (OLE) packages, absolute, `..`, backslash or duplicate paths, more than 2,000 entries, an entry over 100 times its compressed size, and more than 256 MiB uncompressed. Every entry is decompressed under a hard cap, so declared sizes are never trusted on their own.
+  - **DOCX** (only where Word is still accepted, which no deployment does since RM-103): an Office Open XML ZIP package whose content types declare a Word document, with its relationships and main part present. Rejected: macros or macro-enabled types, encrypted entries or password-protected (OLE) packages, absolute, `..`, backslash or duplicate paths, more than 2,000 entries, an entry over 100 times its compressed size, and more than 256 MiB uncompressed. Every entry is decompressed under a hard cap, so declared sizes are never trusted on their own.
 - **Size:** `SUBMISSION_MAX_BYTES`, 50 MiB by default, with a hard ceiling of 200 MiB. It is enforced while the body streams (a declared `Content-Length` over the limit is refused before reading) and by the proxy.
 - **Limits:** `SUBMISSION_UPLOADS_PER_HOUR` accepted uploads per person in a rolling hour (20 by default), and `SUBMISSION_WORK_QUOTA_BYTES` of stored versions per ResearchWork (1 GiB by default), counting every version whatever its scan state.
 - **Duplicates:** content whose SHA-256 matches any version of the same requirement is refused. The database enforces it too.
@@ -76,7 +76,8 @@ A transition that submits a deliverable (`SUBMIT_DRAFT`, `SUBMIT_FINAL_VERSION`,
 | `GET /api/v1/submissions/{id}` | One submission, its state and visible versions |
 | `POST /api/v1/submissions/{id}/versions` | Upload the next version: `multipart/form-data` with one `file` part and an optional `sha256` field (the client's own checksum), with `Idempotency-Key` and `X-CSRF-Token`. Returns `201`, or `200` for a retry with the same key and file. |
 | `GET /api/v1/submission-versions/{id}` | One version: number, filename, media type, size, full `sha256`, uploader, time, `scan_status`, `scan_unavailable`, `submitted` and `can_download` |
-| `GET /api/v1/submission-versions/{id}/file` | The original file, for a clean version the caller may see |
+| `GET /api/v1/submission-versions/{id}/file` | The original file, for a clean version the caller may see, as an attachment |
+| `GET /api/v1/submission-versions/{id}/view` | A clean **PDF** version shown in the browser (RM-103): the same access, scan and checksum checks and the same headers as the file download, with `Content-Disposition: inline`. Audited as `submission_version.viewed`. A Word version gives `409 view_not_available`. |
 | `POST /api/v1/submissions/{id}/submit` | Submit the deliverable: `{"submission_version_id", "action", "workflow_revision", "comment"}`, with `Idempotency-Key` and `X-CSRF-Token`. Returns `201`, or `200` for a retry, with the bound version and the workflow revision the step created. |
 | `GET /api/v1/research-works/{id}/outputs` | The work's outputs, newest first, with `allowed_types` and whether the caller can add one (`can_create`) |
 | `POST /api/v1/research-works/{id}/outputs` | Add an output: `{"output_type", "title", "description"}`, with `Idempotency-Key` and `X-CSRF-Token`. Returns `201`, or `200` for a retry. |
@@ -91,7 +92,8 @@ Checks run in this order: `404` for anything hidden, then an idempotent retry (`
 | `403 output_not_permitted`, `403 upload_not_permitted` | The caller can see the work but is not a participant acting as a researcher |
 | `403 workflow_action_not_permitted` | Submitting: only the lead researcher performs the step |
 | `413 file_too_large` | The file is over `SUBMISSION_MAX_BYTES`. `details.max_bytes` gives the limit. |
-| `415 unsupported_file_type` | Not a PDF or Word (.docx) file, or a type this deployment doesn't accept |
+| `415 unsupported_file_type` | Not a PDF file |
+| `415 pdf_required` | A Word (.docx) file: uploads are PDF only since RM-103 |
 | `415 file_type_mismatch` | The content disagrees with the extension or the declared type |
 | `422 file_empty`, `422 file_malformed`, `422 file_encrypted`, `422 file_contains_macros`, `422 file_unsafe_package`, `422 checksum_mismatch`, `422 upload_invalid` | The file or the multipart body was refused; `details.field_errors` names `file` |
 | `422 output_invalid` | The type isn't allowed for this research type, or the title or description breaks the rules |

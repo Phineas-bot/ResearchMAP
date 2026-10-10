@@ -23,7 +23,8 @@ import type {
 const researcher = () => json(200, me());
 const POLICY: SubmissionList["upload_policy"] = {
   max_bytes: 50 * 1024 * 1024,
-  allowed_types: ["pdf", "docx"],
+  // New uploads are PDF only (RM-103).
+  allowed_types: ["pdf"],
 };
 const SHA = "3f9a1c2e".padEnd(56, "0") + "7d41b09e";
 
@@ -257,10 +258,20 @@ describe("Deliverables", () => {
       "title",
       SHA,
     );
+    // A clean PDF opens in the browser (RM-103) and can be downloaded.
     const links = within(versions).getAllByRole("link");
-    expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAccessibleName("Download version 1");
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAccessibleName(
+      "View version 1 (opens in a new tab)",
+    );
     expect(links[0]).toHaveAttribute(
+      "href",
+      "/api/v1/submission-versions/v1/view",
+    );
+    expect(links[0]).toHaveAttribute("target", "_blank");
+    expect(links[0]).toHaveAttribute("rel", "noopener noreferrer");
+    expect(links[1]).toHaveAccessibleName("Download version 1");
+    expect(links[1]).toHaveAttribute(
       "href",
       "/api/v1/submission-versions/v1/file",
     );
@@ -349,7 +360,7 @@ describe("Deliverables", () => {
     );
     const input = within(section).getByLabelText("File");
     expect(input).toHaveAccessibleDescription(
-      "PDF or Word (.docx), up to 50 MB. Each upload becomes a new version; earlier versions stay unchanged.",
+      "PDF, up to 50 MB. Each upload becomes a new version; earlier versions stay unchanged.",
     );
     const file = new File(["%PDF-1.7"], "Draft report.pdf", {
       type: "application/pdf",
@@ -418,6 +429,37 @@ describe("Deliverables", () => {
     ).toBeVisible();
   }, 10000);
 
+  it("offers only a download for a Word version from before PDF-only uploads", async () => {
+    page({
+      "GET /api/v1/research-works/w1/submissions": () =>
+        json(
+          200,
+          listOf(
+            submission({
+              versions: [
+                version({
+                  original_filename: "Draft report.docx",
+                  media_type:
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                }),
+              ],
+            }),
+          ),
+        ),
+    });
+    renderAt("/research-works/w1");
+
+    const section = await screen.findByRole("region", { name: "Deliverables" });
+    const versions = await within(section).findByRole("list", {
+      name: "Versions of the draft report",
+    });
+    expect(
+      within(versions)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("aria-label")),
+    ).toEqual(["Download version 1"]);
+  });
+
   it("checks the file type and size before sending anything", async () => {
     const calls = page({
       "GET /api/v1/research-works/w1/submissions": () =>
@@ -443,7 +485,14 @@ describe("Deliverables", () => {
     });
     fireEvent.click(upload);
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Choose a PDF or Word (.docx) file.",
+      "Choose a PDF file.",
+    );
+    fireEvent.change(input, {
+      target: { files: [new File(["PK"], "Thesis.docx")] },
+    });
+    fireEvent.click(upload);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Word documents are no longer accepted. Save your document as a PDF",
     );
     const big = new File(["x"], "big.pdf");
     Object.defineProperty(big, "size", { value: 60 * 1024 * 1024 });

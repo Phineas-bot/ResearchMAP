@@ -1,8 +1,9 @@
 """What a governed upload must be (RM-031), as approved on issue #23.
 
-Only PDF and Word (.docx) files are accepted. The content decides the type: the file's
-signature and structure must agree with its extension and with the type the browser
-declared. These are structural checks made before a file is accepted, not a parser: text
+New uploads are PDF only (RM-103); the Word (.docx) checks stay for callers that still
+allow it. Only PDF and Word (.docx) files are ever accepted. The content decides the type:
+the file's signature and structure must agree with its extension and with the type the
+browser declared. These are structural checks made before a file is accepted, not a parser: text
 extraction happens later, in the worker, on clean files only.
 
 - **PDF:** a ``%PDF-`` header, a ``startxref`` offset inside the file that points at a
@@ -72,8 +73,19 @@ class AcceptedFile:
     filename: str
 
 
-def _unsupported() -> FileRejected:
+def _unsupported(allowed: tuple[FileKind, ...]) -> FileRejected:
+    if allowed == ("pdf",):
+        return FileRejected(415, "unsupported_file_type", "Upload a PDF file.")
     return FileRejected(415, "unsupported_file_type", "Upload a PDF or Word (.docx) file.")
+
+
+def _pdf_required() -> FileRejected:
+    return FileRejected(
+        415,
+        "pdf_required",
+        "Word documents are no longer accepted. Save your document as a PDF "
+        "(in Word: File, Save As, PDF), then upload the PDF.",
+    )
 
 
 def _malformed(kind: FileKind) -> FileRejected:
@@ -122,8 +134,10 @@ def validate_upload(
     """Accept the received file or raise ``FileRejected`` saying why."""
     shown = display_filename(filename)
     kind = EXTENSIONS.get(PurePosixPath(shown.lower()).suffix)
+    if kind == "docx" and "docx" not in allowed:
+        raise _pdf_required()
     if kind is None or kind not in allowed:
-        raise _unsupported()
+        raise _unsupported(allowed)
     if size == 0:
         raise FileRejected(422, "file_empty", "This file is empty. Choose the file again.")
     with path.open("rb") as handle:
@@ -142,7 +156,7 @@ def validate_upload(
             "Remove the password or save it as .docx, then upload it again.",
         )
     if detected is None:
-        raise _unsupported()
+        raise _unsupported(allowed)
     declared = (declared_type or "").split(";")[0].strip().lower()
     if detected != kind or (declared not in GENERIC_TYPES and declared not in DECLARED_TYPES[kind]):
         raise FileRejected(

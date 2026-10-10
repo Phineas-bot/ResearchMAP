@@ -143,6 +143,13 @@ export function versionFileUrl(versionId: string): string {
   return `${API}/submission-versions/${versionId}/file`;
 }
 
+/** Where the browser shows a clean PDF version, checked like a download (RM-103). */
+export function versionViewUrl(versionId: string): string {
+  return `${API}/submission-versions/${versionId}/view`;
+}
+
+export const PDF_MEDIA_TYPE = "application/pdf";
+
 export const submissionKeys = {
   outputs: (id: string) => ["research-works", id, "outputs"] as const,
   submissions: (id: string) => ["research-works", id, "submissions"] as const,

@@ -1,7 +1,12 @@
 import { Badge } from "../../ui/Badge";
 import { cx } from "../../ui/cx";
 import { When } from "../../ui/When";
-import { type SubmissionVersion, versionFileUrl } from "./api";
+import {
+  PDF_MEDIA_TYPE,
+  type SubmissionVersion,
+  versionFileUrl,
+  versionViewUrl,
+} from "./api";
 import { ProcessingState } from "./ProcessingState";
 import type { Me } from "../identity/api";
 import { CompliancePanel } from "../compliance/CompliancePanel";
@@ -42,7 +47,8 @@ function Checksum({ value }: { value: string }) {
 
 /**
  * A submission's immutable versions, newest first, in the style of the revision trail.
- * Only clean versions have a download link; the server authorizes every download again.
+ * Only clean versions have a download link; a clean PDF also opens in the browser
+ * (RM-103). The server authorizes every view and download again.
  */
 export function VersionList({
   label,
@@ -92,6 +98,21 @@ export function VersionList({
                 {version.uploaded_by.display_name},{" "}
                 <When value={version.uploaded_at} /> ·{" "}
                 <Checksum value={version.sha256} />
+                {version.can_download &&
+                version.media_type === PDF_MEDIA_TYPE ? (
+                  <>
+                    {" · "}
+                    <a
+                      className="link-quiet"
+                      href={versionViewUrl(version.id)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`View version ${version.version_number} (opens in a new tab)`}
+                    >
+                      View
+                    </a>
+                  </>
+                ) : null}
                 {version.can_download ? (
                   <>
                     {" · "}

@@ -243,6 +243,19 @@ def test_only_research_administrators_stage_and_the_report_is_deterministic(
         headers=csrf(archivist.me),
     )
     assert wrong_type.status_code == 415
+    # Historical imports accept PDF only (RM-103).
+    word = archivist.client.post(
+        f"{API}/import-records/{first['id']}/file",
+        files={
+            "file": (
+                "LEGACY-1.docx",
+                docx_bytes("Legacy thesis"),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+        headers=csrf(archivist.me),
+    )
+    assert (word.status_code, body(word)["error"]["code"]) == (415, "pdf_required")
     assert upload(archivist, first["id"], good).status_code == 200
     scan_all(database, staging)
 
@@ -484,7 +497,7 @@ def test_commit_creates_provenanced_records_atomically_and_safely_retries(
     staging: SubmissionFileStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    contents = {"P-1": document("Pilot one"), "P-2": docx_bytes("Pilot two")}
+    contents = {"P-1": document("Pilot one"), "P-2": document("Pilot two")}
     staged = body(
         stage(
             archivist,
@@ -498,7 +511,7 @@ def test_commit_creates_provenanced_records_atomically_and_safely_retries(
                     supervisor=None,
                     co_researchers=[],
                     document={
-                        "filename": "P-2.docx",
+                        "filename": "P-2.pdf",
                         "sha256": hashlib.sha256(contents["P-2"]).hexdigest(),
                     },
                 ),
@@ -507,18 +520,8 @@ def test_commit_creates_provenanced_records_atomically_and_safely_retries(
     )
     items = records_by_source(staged)
     assert upload(archivist, items["P-1"]["id"], contents["P-1"]).status_code == 200
-    docx = archivist.client.post(
-        f"{API}/import-records/{items['P-2']['id']}/file",
-        files={
-            "file": (
-                "P-2.docx",
-                contents["P-2"],
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            )
-        },
-        headers=csrf(archivist.me),
-    )
-    assert docx.status_code == 200, docx.text
+    second = upload(archivist, items["P-2"]["id"], contents["P-2"], filename="P-2.pdf")
+    assert second.status_code == 200, second.text
     scan_all(database, staging)
     post(archivist, f"/import-batches/{staged['id']}/validation")
     approved = post(

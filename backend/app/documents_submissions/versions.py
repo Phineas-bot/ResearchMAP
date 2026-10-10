@@ -501,19 +501,21 @@ def record_download(
     access: WorkAccess,
     *,
     now: datetime,
+    viewed: bool = False,
 ) -> None:
-    """Refuse anything but a clean file, then audit the download."""
+    """Refuse anything but a clean file, then audit the download or in-browser view."""
+    verb = "opened" if viewed else "downloaded"
     if version.scan_status != "CLEAN":
         raise SubmissionRuleError(
             409,
             "version_not_available",
-            "This version hasn't passed its malware scan, so it can't be downloaded."
+            f"This version hasn't passed its malware scan, so it can't be {verb}."
             if version.scan_status == "PENDING_SCAN"
-            else "This version was rejected by the malware scan and can't be downloaded.",
+            else f"This version was rejected by the malware scan and can't be {verb}.",
         )
     record_audit(
         connection,
-        action="submission_version.downloaded",
+        action="submission_version.viewed" if viewed else "submission_version.downloaded",
         resource_type="submission_version",
         resource_id=version.id,
         actor_user_id=principal.user_id,

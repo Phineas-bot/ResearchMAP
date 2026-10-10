@@ -38,7 +38,12 @@ from app.documents_submissions.upload_stream import (
     UploadMalformed,
     receive_upload,
 )
-from app.documents_submissions.validation import AcceptedFile, FileRejected, validate_upload
+from app.documents_submissions.validation import (
+    PDF_TYPE,
+    AcceptedFile,
+    FileRejected,
+    validate_upload,
+)
 from app.documents_submissions.versions import (
     ScanStatus,
     SubmissionRuleError,
@@ -449,7 +454,7 @@ async def upload_version_route(
     return view
 
 
-def _disposition(filename: str) -> str:
+def _disposition(filename: str, *, inline: bool = False) -> str:
     fallback = (
         "".join(
             character
@@ -458,7 +463,8 @@ def _disposition(filename: str) -> str:
         ).strip()
         or "submission"
     )
-    return f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(filename, safe='')}"
+    kind = "inline" if inline else "attachment"
+    return f"{kind}; filename=\"{fallback}\"; filename*=UTF-8''{quote(filename, safe='')}"
 
 
 @router.get(
@@ -470,9 +476,43 @@ def version_file_route(
     version_id: UUID, principal: Viewer, engine: EngineDependency, store: Store
 ) -> StreamingResponse:
     """The original file, re-authorized and checked against its checksum on every request."""
+    return _stored_file(version_id, principal, engine, store, inline=False)
+
+
+@router.get(
+    "/submission-versions/{version_id}/view",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def version_view_route(
+    version_id: UUID, principal: Viewer, engine: EngineDependency, store: Store
+) -> StreamingResponse:
+    """A PDF version shown in the browser (RM-103), checked exactly as a download is.
+
+    Only PDF versions open inline. A Word version from before RM-103 stays readable as
+    extracted text and can still be downloaded.
+    """
+    return _stored_file(version_id, principal, engine, store, inline=True)
+
+
+def _stored_file(
+    version_id: UUID,
+    principal: Principal,
+    engine: Engine,
+    store: SubmissionFileStore,
+    *,
+    inline: bool,
+) -> StreamingResponse:
     with _transaction(engine, write=True) as connection:
         now = utc_now()
         version, access = visible_version(connection, principal, version_id, now=now)
+        if inline and version.media_type != PDF_TYPE:
+            raise ApplicationProblem(
+                409,
+                "view_not_available",
+                "Only PDF versions open in the browser. Download this file, or read its "
+                "extracted text.",
+            )
         if version.scan_status == "CLEAN":
             path = store.path(version.storage_id, "clean")
             if not path.is_file() or file_sha256(path) != version.sha256:
@@ -486,7 +526,7 @@ def version_file_route(
                     "This file failed its integrity check, so it can't be downloaded. "
                     "The problem has been logged.",
                 )
-        record_download(connection, principal, version, access, now=now)
+        record_download(connection, principal, version, access, now=now, viewed=inline)
     digest = base64.b64encode(bytes.fromhex(version.sha256)).decode("ascii")
     chunks: Iterator[bytes] = read_chunks(store.path(version.storage_id, "clean"))
     return StreamingResponse(
@@ -494,8 +534,10 @@ def version_file_route(
         media_type=version.media_type,
         headers={
             "Content-Length": str(version.size_bytes),
-            "Content-Disposition": _disposition(version.original_filename),
+            "Content-Disposition": _disposition(version.original_filename, inline=inline),
             "X-Content-Type-Options": "nosniff",
+            # The PDF still renders in the browser's viewer under this sandbox (checked in
+            # Edge for RM-103); nothing in the file runs with the application's origin.
             "Content-Security-Policy": "sandbox; default-src 'none'",
             "Cache-Control": "private, no-store",
             "Repr-Digest": f"sha-256=:{digest}:",

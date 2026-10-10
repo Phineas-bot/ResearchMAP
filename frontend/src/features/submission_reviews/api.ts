@@ -24,6 +24,8 @@ export interface ReviewSummary {
     sha256: string;
     submitted_at: string;
     file_url: string;
+    /** Opens the file in the browser; only PDF versions have one (RM-103). */
+    view_url: string | null;
   };
   can_decide: boolean;
   created_at: string;

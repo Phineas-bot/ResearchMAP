@@ -32,7 +32,7 @@ A Research Administrator doesn't need to write JSON. In **Historical import**, *
    | `co_researchers` | Several, separated by `;`, each written `Name <email>` |
    | `supervisor_name`, `supervisor_email` | Both, or neither |
    | `research_areas` | Names of active research areas (see [reference data](../api/reference-data.md)), separated by `;` |
-   | `file_name` | The record's PDF or Word file, exactly as named on disk |
+   | `file_name` | The record's PDF file, exactly as named on disk (PDF only since RM-103) |
 
 2. Fill in one row per record. Save it as CSV: Excel's comma- and semicolon-separated (French) CSV formats both work.
 3. Choose the department, name the batch, then choose the spreadsheet and all the record files.
@@ -80,7 +80,7 @@ A structurally invalid manifest is refused whole, with errors such as `manifest.
 
 ## 2. Stage and upload
 
-Choose the department, name the batch and stage the spreadsheet or manifest. With a spreadsheet, the files are uploaded for you; with a manifest, upload each record's PDF or Word file on the batch page. Uploads use the normal type, size and malware checks. A batch's department must be active.
+Choose the department, name the batch and stage the spreadsheet or manifest. With a spreadsheet, the files are uploaded for you; with a manifest, upload each record's PDF file on the batch page. Word files are refused (`415 pdf_required`). Uploads use the normal type, size and malware checks. A batch's department must be active.
 
 Staged files sit in `<DOCUMENT_STORAGE_PATH>/import-staging`, outside every authoritative table and outside the submission store, so storage reconciliation never removes them.
 

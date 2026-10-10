@@ -232,7 +232,7 @@ export function SpreadsheetStageForm({ me }: { me: Me }) {
       <Field
         id={filesId}
         label="Record files"
-        hint="The PDF or Word file named in each row's file_name column. They are checked against the spreadsheet and uploaded after staging."
+        hint="The PDF file named in each row's file_name column. They are checked against the spreadsheet and uploaded after staging."
         error={
           problems.some((item) => item.fieldId === filesId)
             ? "Choose the record files."
@@ -243,7 +243,7 @@ export function SpreadsheetStageForm({ me }: { me: Me }) {
           className="file-input"
           type="file"
           multiple
-          accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          accept=".pdf,application/pdf"
           onChange={(event) => {
             attempt.current = null;
             setFiles([...(event.target.files ?? [])]);

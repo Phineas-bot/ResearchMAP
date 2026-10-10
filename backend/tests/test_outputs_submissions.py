@@ -121,7 +121,7 @@ def test_the_worker_creates_each_works_requirements_once(
         again = materialize(connection, UUID(work_id), now=utc_now())
 
     assert (before["prepared"], before["items"]) == (False, [])
-    assert before["upload_policy"] == {"max_bytes": 256 * 1024, "allowed_types": ["pdf", "docx"]}
+    assert before["upload_policy"] == {"max_bytes": 256 * 1024, "allowed_types": ["pdf"]}
     assert after["prepared"] is True
     assert [
         (item["requirement"], item["stage"]["name"], item["state"]) for item in after["items"]
