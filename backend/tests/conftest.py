@@ -19,6 +19,7 @@ from app.documents_submissions.storage import SubmissionFileStore
 from app.documents_submissions.tables import requirement_corrections, submission_requirements
 from app.identity.cli import seed_demo
 from app.identity.email_sign_in import EmailSignInSettings
+from app.identity.password_reset import PasswordResetSettings
 from app.identity.public import utc_now
 from app.identity.tables import users
 from app.integrations.mail import UnconfiguredMailSender
@@ -133,6 +134,7 @@ def database(postgres_engine: Engine) -> Engine:
                 "proposal_text_embeddings, knowledge_index_versions, "
                 "proposal_versions, research_proposals, background_jobs, "
                 "outbox_events, stored_objects, audit_records, auth_sessions, email_sign_in_codes, "
+                "password_reset_tokens, "
                 "rm100_reviewer_grants, researcher_profiles, user_roles, users, academic_periods, "
                 "departments, faculties"
             )
@@ -198,6 +200,7 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
         graph_store: GraphStore | None = None,
         ai_gateway: AIGateway | None = None,
         email_sign_in: EmailSignInSettings | None = None,
+        password_reset: PasswordResetSettings | None = None,
         mail_sender: MailSender | None = None,
         search_embedders: EmbedderProvider | None = None,
         agent_access: AgentAccessSettings | None = None,
@@ -216,6 +219,7 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
                 graph_store=graph_store,
                 ai_gateway=ai_gateway,
                 email_sign_in=email_sign_in or EmailSignInSettings(),
+                password_reset=password_reset or PasswordResetSettings(),
                 mail_sender=mail_sender or UnconfiguredMailSender(),
                 agent_access=agent_access or AgentAccessSettings(),
             ),

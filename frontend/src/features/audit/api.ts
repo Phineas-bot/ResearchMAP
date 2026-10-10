@@ -23,10 +23,11 @@ export interface AuditPage {
   total: number;
 }
 
+/** RM-102: the search form's filters; the API also takes others. */
 export interface AuditFilters {
   action: string;
-  target_id: string;
-  correlation_id: string;
+  actor_role: string;
+  actor_name: string;
 }
 
 export const auditKeys = {
@@ -40,8 +41,7 @@ export function searchAudit(
 ): Promise<AuditPage> {
   const params = new URLSearchParams({ page: "1", page_size: "50" });
   if (filters.action) params.set("action", filters.action);
-  if (filters.target_id) params.set("target_id", filters.target_id);
-  if (filters.correlation_id)
-    params.set("correlation_id", filters.correlation_id);
+  if (filters.actor_role) params.set("actor_role", filters.actor_role);
+  if (filters.actor_name) params.set("actor_name", filters.actor_name);
   return requestJson<AuditPage>(`/api/v1/audit-records?${params}`, { signal });
 }

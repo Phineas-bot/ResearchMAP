@@ -239,6 +239,36 @@ describe("accessibility of the restyled screens", () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it("forgot password and choosing a new password from a link (RM-104)", async () => {
+    mockApi({
+      "GET /api/v1/me": signedOut,
+      "POST /api/v1/auth/password-reset-requests": () =>
+        json(202, { status: "accepted" }),
+    });
+    renderAt("/forgot-password");
+
+    await screen.findByRole("heading", { name: "Reset your password" });
+    expect(await seriousViolations()).toEqual([]);
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "rui@researchmap.test" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Email me a reset link" }),
+    );
+    await screen.findByText("Check your email");
+    expect(await seriousViolations()).toEqual([]);
+    cleanup();
+
+    window.history.replaceState(null, "", "/reset-password#token=abc123token");
+    mockApi({ "GET /api/v1/me": signedOut });
+    renderAt("/reset-password");
+    await screen.findByLabelText("New password");
+    fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+    await screen.findByText("Enter your new password again.");
+    expect(await seriousViolations()).toEqual([]);
+    window.history.replaceState(null, "", "/");
+  });
+
   it("forced password change", async () => {
     mockApi({
       "GET /api/v1/me": () => json(200, me({ password_change_required: true })),
@@ -1516,8 +1546,22 @@ describe("accessibility of the restyled screens", () => {
           capabilities: ["workspace.department", "users.read_scoped"],
         }),
       );
+    const researchAdministrator = role(
+      "research_administrator",
+      "Research Administrator",
+      "a-administer",
+    );
+    const asResearchAdministrator = () =>
+      json(
+        200,
+        me({
+          active_role: researchAdministrator,
+          roles: [researchAdministrator],
+          capabilities: ["workspace.research_administration"],
+        }),
+      );
     mockApi({
-      "GET /api/v1/me": [asCoordinator, asCoordinator],
+      "GET /api/v1/me": [asCoordinator, asResearchAdministrator],
       "GET /api/v1/notifications": () =>
         json(200, {
           items: [

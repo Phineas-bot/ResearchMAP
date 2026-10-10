@@ -50,6 +50,22 @@ This is configured with `EMAIL_SIGN_IN_DOMAINS` (for example `ictuniversity.edu.
 
 **Mail settings:** `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` (`starttls`, `tls` or `none`; `none` is refused in production), `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` and `MAIL_FROM_NAME`. `PUBLIC_BASE_URL` adds a sign-in link to the email. Startup fails if a domain is set without `SMTP_HOST` and `MAIL_FROM`. In development, `.env.example` sends all mail to Mailpit at `http://localhost:8025`.
 
+## Forgotten passwords (RM-104)
+
+Owner decisions recorded on #121. Anyone with a password account can reset it from an emailed link. It's on when `PUBLIC_BASE_URL` (where links point) and a mail server (`SMTP_HOST`, `MAIL_FROM`) are both configured, and `PUBLIC_BASE_URL` uses https (plain http only on `localhost`, `127.0.0.1` or `::1`, for development). Otherwise it's off, with a warning in the log, and the sign-in page still says to ask an administrator. `GET /auth/sign-in-options` reports `password_reset_enabled`, and the sign-in page shows "Forgot password?" only then.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/v1/auth/password-reset-requests` | `{"email"}`. Always `202 {"status": "accepted"}`, so it reveals nothing about accounts. An active password account is emailed a link; an account that signs in with a university email code is told so instead; unknown and inactive addresses get nothing. If the email can't be sent, the answer is still `202` (anything else would reveal the account): no link is saved, and the failure is logged. |
+| `POST /api/v1/auth/password-resets` | `{"token", "new_password"}`. `204` on success. An invalid, used, cancelled or expired link gets `400 reset_link_invalid`; a weak password gets `422 validation_failed` naming `new_password` and leaves the link usable. |
+
+Both answer `404 password_reset_unavailable` while the feature is off, and neither is an agent tool.
+
+- **The link** is `PUBLIC_BASE_URL/reset-password#token=…`. The token is 256 random bits in the URL fragment, so it never reaches a server log or a `Referer` header; the page removes it from the address bar once read. Only its SHA-256 hash is stored, in `password_reset_tokens` (migration `20261026_0035`).
+- **Limits:** a link works once, for 30 minutes. Asking again cancels any earlier unused link. Each account is emailed at most once every 2 minutes and 5 times an hour, whatever the answer says.
+- **A reset** sets the new password (same policy as changing it), clears the lockout and failed attempts, ends every session and agent connection (`revoked_reason: password_reset`), and doesn't sign in.
+- **Audit:** `identity.password_reset_requested` (for existing accounts, with `outcome` `link_sent` or `email_code_account`) and `identity.password_reset_completed` (actor: the account). Neither the token nor the password is ever recorded.
+
 ## Roles, scope and capabilities
 
 A user may hold several role assignments. Each assignment has an organizational scope and effective dates. A session exercises **one active role at a time**, and capabilities come only from that role (least privilege). Switching to an assignment you don't hold, one that is revoked or expired, or one belonging to someone else returns the same `403 role_assignment_unavailable` response. Revoking an assignment clears it from any session using it.
@@ -98,7 +114,7 @@ Two guards protect administrator access:
 
 ## Audit evidence
 
-Every administration change is written to `audit_records` in the same transaction: user and organization changes, role grants and revocations, and password resets. So are sign-in (with its `method`), sign-out, lockout, unlock, password change, role switching, code requests (`identity.email_code_requested`), code lockouts (`identity.email_code_locked`) and accounts created by email sign-in (`identity.user_enrolled_by_email`). No code is ever recorded.
+Every administration change is written to `audit_records` in the same transaction: user and organization changes, role grants and revocations, and password resets. So are sign-in (with its `method`), sign-out, lockout, unlock, password change, role switching, code requests (`identity.email_code_requested`), code lockouts (`identity.email_code_locked`), accounts created by email sign-in (`identity.user_enrolled_by_email`) and self-service password resets (`identity.password_reset_requested`, `identity.password_reset_completed`). No code is ever recorded.
 
 Each record holds:
 - the actor and the actor's active role;
@@ -108,6 +124,23 @@ Each record holds:
 - minimal details, with no password material.
 
 A PostgreSQL trigger rejects any `UPDATE` or `DELETE` on the table.
+
+### Searching the audit (RM-102)
+
+Owner decisions of 2026-10-10, recorded on #121. `GET /api/v1/audit-records` is for institution administrators only; every other role gets `403 forbidden`, and the navigation shows Audit only to these two.
+
+| Active role | Sees |
+| --- | --- |
+| System Administrator | Account, organization and agent records: actions starting `identity.`, `organization.` or `agent.`. |
+| Research Administrator | Every other record, across the institution. |
+
+Records an agent caused under another action, such as `proposal.created`, stay with the research administrator and carry `via_agent: true`.
+
+Filters, all optional and combined: `action` (part of the action, ignoring case), `actor_role` (exact role code), `actor_name` (part of the actor's display name, ignoring case), `target_type`, `target_id`, `actor_user_id`, `correlation_id` (the request ID), `occurred_from`, `occurred_to` and `result`. `%` and `_` match literally. Visibility, filters and paging (`page`, `page_size` up to 100) are applied in one query, newest first, so `total` counts exactly the matching records the role may see.
+
+Each item has only `id`, `actor` (`user_id`, `display_name`, `role`), `action`, `target` (`type`, `id`), `occurred_at`, `result`, `correlation_id` and `via_agent`: never the record's details. `result` is the first of the details' `result`, `outcome`, `decision`, `to_status`, `status` or `next_status`, otherwise the action's last part, in lower case.
+
+The Audit page searches by Action, Actor role and Actor name.
 
 ## Connected agents (RM-098)
 

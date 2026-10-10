@@ -170,8 +170,9 @@ def test_a_researcher_connects_an_agent_that_reads_and_writes_as_them(
     ]
     assert {row.agent_connection_id for row in calls} == {connection}
     # The audit screen shows it as done through an agent.
-    coordinator = Actor(app_factory(), "coordinator")
-    found = coordinator.client.get(f"{API}/audit-records", params={"action": "proposal.created"})
+    person(app_factory, "ari", "Ari", [{"role_code": "research_administrator"}])
+    auditor = Actor(app_factory(), "ari")
+    found = auditor.client.get(f"{API}/audit-records", params={"action": "proposal.created"})
     assert [item["via_agent"] for item in body(found)["items"]] == [True]
 
 

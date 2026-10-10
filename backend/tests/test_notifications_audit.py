@@ -1,13 +1,15 @@
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
 from api_support import API, body, csrf, sign_in
 from conftest import AppFactory
 from fastapi.testclient import TestClient
-from research_support import Actor, approved_work, department_of, person
+from research_support import Actor, approved_work, department_of, person, science
 from sqlalchemy import Engine, select, update
 
+from app.governance_audit.public import record_audit
 from app.identity.tables import roles, user_roles
 from app.system.work import outbox_events, relay_outbox
 from app.worker import worker_outbox_handlers
@@ -177,19 +179,51 @@ def test_collaboration_updates_reach_only_the_request_parties(
     assert any(item["type"] == "collaboration_decided" for item in requester_notifications)
 
 
-def test_governance_audit_search_is_authorized_scoped_and_minimal(
-    app_factory: AppFactory, people: dict[str, UUID]
-) -> None:
-    proposal = _submit_proposal(app_factory())
+def _record_agent_connection(database: Engine, user_id: UUID) -> None:
+    with database.begin() as connection:
+        record_audit(
+            connection,
+            action="agent.connected",
+            resource_type="agent_connection",
+            resource_id=uuid4(),
+            actor_user_id=user_id,
+            actor_role="researcher",
+            occurred_at=datetime.now(UTC),
+        )
 
-    coordinator = app_factory()
-    sign_in(coordinator, "coordinator")
-    found = coordinator.get(
+
+def _search(actor: Actor, **params: str | int) -> dict[str, Any]:
+    found = actor.client.get(f"{API}/audit-records", params=params)
+    assert found.status_code == 200, found.text
+    return body(found)
+
+
+def test_governance_audit_search_is_authorized_scoped_and_minimal(
+    app_factory: AppFactory, people: dict[str, UUID], database: Engine
+) -> None:
+    """RM-102: only institution administrators search, split by kind of record."""
+    proposal = _submit_proposal(app_factory())
+    _record_agent_connection(database, people["researcher"])
+    person(
+        app_factory,
+        "dean",
+        "Dee Dean",
+        [{"role_code": "faculty_administrator", "faculty_id": str(science(database))}],
+    )
+    person(app_factory, "ari", "Ari Archivist", [{"role_code": "research_administrator"}])
+
+    for name in ("researcher", "coordinator", "dean"):
+        refused = Actor(app_factory(), name).client.get(f"{API}/audit-records")
+        assert refused.status_code == 403, (name, refused.text)
+        assert body(refused)["error"]["code"] == "forbidden"
+
+    research_admin = Actor(app_factory(), "ari")
+    found = research_admin.client.get(
         f"{API}/audit-records",
         params={"action": "proposal.submitted", "target_id": str(proposal["id"])},
     )
     assert found.status_code == 200, found.text
-    item = body(found)["items"][0]
+    [item] = body(found)["items"]
     assert set(item) == {
         "id",
         "actor",
@@ -201,23 +235,61 @@ def test_governance_audit_search_is_authorized_scoped_and_minimal(
         "via_agent",
     }
     assert item["via_agent"] is False
-    assert item["actor"]["user_id"] is not None
+    assert item["actor"] == {
+        "user_id": str(people["researcher"]),
+        "display_name": "Rui Researcher",
+        "role": "researcher",
+    }
     assert item["action"] == "proposal.submitted"
     assert item["target"] == {"type": "research_proposal", "id": proposal["id"]}
     assert item["result"] == "submitted"
     assert item["correlation_id"]
 
-    researcher = app_factory()
-    sign_in(researcher, "researcher")
-    forbidden = researcher.get(f"{API}/audit-records")
-    assert forbidden.status_code == 403, forbidden.text
+    # The research administrator sees every record that isn't about accounts, the
+    # organization or agents, institution-wide.
+    research = _search(research_admin, page_size=100)
+    actions = {entry["action"] for entry in research["items"]}
+    assert {"proposal.created", "proposal.submitted"} <= actions
+    assert not any(a.startswith(("identity.", "organization.", "agent.")) for a in actions)
+    assert research["total"] == len(research["items"])
 
-    administrator = app_factory()
-    sign_in(administrator, "admin")
-    identity_only = administrator.get(f"{API}/audit-records")
-    assert identity_only.status_code == 200, identity_only.text
-    assert body(identity_only)["items"]
-    assert all(
-        entry["action"].startswith(("identity.", "organization."))
-        for entry in body(identity_only)["items"]
-    )
+    # The system administrator sees exactly those.
+    system = _search(Actor(app_factory(), "admin"), page_size=100)
+    actions = {entry["action"] for entry in system["items"]}
+    assert {"identity.signed_in", "identity.user_created", "agent.connected"} <= actions
+    assert all(a.startswith(("identity.", "organization.", "agent.")) for a in actions)
+    assert _search(Actor(app_factory(), "admin"), action="proposal")["total"] == 0
+
+
+def test_governance_audit_filters_by_action_actor_and_pages(
+    app_factory: AppFactory, people: dict[str, UUID]
+) -> None:
+    """RM-102: Action, Actor role and Actor name narrow the search; pages come from SQL."""
+    _submit_proposal(app_factory())
+    person(app_factory, "ari", "Ari Archivist", [{"role_code": "research_administrator"}])
+    admin = Actor(app_factory(), "ari")
+
+    by_role = _search(admin, actor_role="researcher")
+    assert by_role["total"] >= 2
+    assert {entry["actor"]["role"] for entry in by_role["items"]} == {"researcher"}
+    assert _search(admin, actor_role="supervisor")["total"] == 0
+
+    by_name = _search(admin, actor_name="rui RES")
+    assert by_name["total"] == by_role["total"]
+    assert {entry["actor"]["display_name"] for entry in by_name["items"]} == {"Rui Researcher"}
+    # Wildcards are matched literally.
+    assert _search(admin, actor_name="%")["total"] == 0
+    assert _search(admin, actor_name="Cora")["total"] == 0
+
+    by_action = _search(admin, action="PROPOSAL.SUB", actor_name="Rui")
+    assert [entry["action"] for entry in by_action["items"]] == ["proposal.submitted"]
+    by_result = _search(admin, result="Submitted", actor_role="researcher")
+    assert [entry["action"] for entry in by_result["items"]] == ["proposal.submitted"]
+
+    first = _search(admin, actor_role="researcher", page=1, page_size=1)
+    second = _search(admin, actor_role="researcher", page=2, page_size=1)
+    assert first["total"] == second["total"] == by_role["total"]
+    assert [entry["id"] for entry in first["items"] + second["items"]] == [
+        entry["id"] for entry in by_role["items"][:2]
+    ]
+    assert first["items"][0]["action"] == "proposal.submitted"

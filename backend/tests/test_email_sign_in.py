@@ -160,7 +160,11 @@ def test_first_sign_in_asks_for_a_department_then_creates_a_researcher(
     university: TestClient, outbox: Outbox, database: Engine, people: dict[str, UUID]
 ) -> None:
     options = body(university.get(f"{API}/auth/sign-in-options"))
-    assert options == {"email_code_enabled": True, "email_code_domains": [DOMAIN]}
+    assert options == {
+        "email_code_enabled": True,
+        "email_code_domains": [DOMAIN],
+        "password_reset_enabled": False,
+    }
 
     assert request_code(university, "Jane.Doe@ICTUniversity.edu.cm").status_code == 202
     [message] = outbox.messages

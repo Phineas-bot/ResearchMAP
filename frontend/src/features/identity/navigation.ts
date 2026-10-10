@@ -37,9 +37,8 @@ const IMPORT_CAPABILITIES = [
   "workspace.research_administration",
 ] as const;
 
+// RM-102: only institution administrators search the audit.
 const AUDIT_CAPABILITIES = [
-  "workspace.department",
-  "workspace.faculty",
   "workspace.research_administration",
   "identity.administration",
 ] as const;

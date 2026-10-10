@@ -33,6 +33,19 @@ class EmailCodeSignInRequest(StrictModel):
     researcher_type: ResearcherType | None = None
 
 
+class PasswordResetRequest(StrictModel):
+    """RM-104: ask for a password reset link."""
+
+    email: str = Field(min_length=3, max_length=320)
+
+
+class PasswordResetCompletion(StrictModel):
+    """RM-104: choose a new password with the token from a reset link."""
+
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(min_length=1, max_length=1024)
+
+
 class PasswordChangeRequest(StrictModel):
     current_password: str = Field(min_length=1, max_length=1024)
     new_password: str = Field(min_length=1, max_length=1024)
