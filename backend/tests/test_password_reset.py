@@ -286,3 +286,8 @@ def test_settings_need_an_origin() -> None:
     )
     with pytest.raises(ConfigurationError, match="PUBLIC_BASE_URL"):
         PasswordResetSettings.from_environment({"PUBLIC_BASE_URL": "ftp://example.edu/path"})
+    # Without a mail server it is off, so a deployment that sets PUBLIC_BASE_URL only for
+    # agent access still starts.
+    configured = PasswordResetSettings("https://r.example.edu")
+    assert configured.requiring_mail(True) is configured
+    assert configured.requiring_mail(False).enabled is False

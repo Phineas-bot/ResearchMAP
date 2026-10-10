@@ -66,6 +66,14 @@ class PasswordResetSettings:
     def enabled(self) -> bool:
         return self.base_url is not None
 
+    def requiring_mail(self, mail_configured: bool) -> "PasswordResetSettings":
+        """Off without a mail server, rather than stopping startup.
+
+        PUBLIC_BASE_URL is also set for agent access, which needs no mail. Without reset,
+        the sign-in page keeps telling people to ask an administrator.
+        """
+        return self if mail_configured else PasswordResetSettings()
+
     @classmethod
     def from_environment(cls, environ: Mapping[str, str] | None = None) -> "PasswordResetSettings":
         values = os.environ if environ is None else environ

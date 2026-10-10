@@ -52,7 +52,7 @@ This is configured with `EMAIL_SIGN_IN_DOMAINS` (for example `ictuniversity.edu.
 
 ## Forgotten passwords (RM-104)
 
-Owner decisions recorded on #121. Anyone with a password account can reset it from an emailed link. It's on when `PUBLIC_BASE_URL` is set (links point there), and then it needs `SMTP_HOST` and `MAIL_FROM`; startup fails otherwise. `GET /auth/sign-in-options` reports `password_reset_enabled`, and the sign-in page shows "Forgot password?" only then.
+Owner decisions recorded on #121. Anyone with a password account can reset it from an emailed link. It's on when `PUBLIC_BASE_URL` (where links point) and a mail server (`SMTP_HOST`, `MAIL_FROM`) are both configured. Otherwise it's off, and the sign-in page still says to ask an administrator. `GET /auth/sign-in-options` reports `password_reset_enabled`, and the sign-in page shows "Forgot password?" only then.
 
 | Endpoint | Purpose |
 | --- | --- |
