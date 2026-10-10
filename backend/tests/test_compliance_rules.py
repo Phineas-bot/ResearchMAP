@@ -1,7 +1,7 @@
 """Range rules and tolerant headings in the compliance engine (RM-107)."""
 
 from dataclasses import replace
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 import pytest
@@ -75,7 +75,7 @@ def test_below_the_minimum_is_an_error_and_above_the_maximum_a_warning() -> None
     }
     # Chapter one to the bibliography: two four-word chapter headings and 500 body words.
     assert found[3].actual_value == {"count": 508}
-    [span] = found[1].evidence["spans"]
+    [span] = cast(list[dict[str, Any]], found[1].evidence["spans"])
     assert span["page_number"] == 1
     assert found[1].advisory_evidence is True and found[0].advisory_evidence is False
     assert ENGINE_VERSION == "researchmap-compliance-v2"
@@ -136,7 +136,7 @@ def test_required_sections_match_tolerantly_and_accept_listed_alternatives() -> 
         "section_title": "Literature Review",
         "alternatives": ["Related Work"],
     }
-    [span] = found[0].evidence["spans"]
+    [span] = cast(list[dict[str, Any]], found[0].evidence["spans"])
     assert (span["page_number"], span["start_offset"]) == (3, 0)
 
 

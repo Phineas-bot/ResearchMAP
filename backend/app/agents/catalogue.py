@@ -881,6 +881,9 @@ NEVER: frozenset[tuple[str, str]] = frozenset(
         ("GET", _API + "/agent-actions/{action_id}"),
         ("POST", _API + "/agent-actions/{action_id}/confirm"),
         ("POST", _API + "/agent-actions/{action_id}/decline"),
+        # Shows a PDF in a browser tab (RM-103); an agent reads the same exact file through
+        # download_submission_file.
+        ("GET", _API + "/submission-versions/{version_id}/view"),
     }
 )
 
