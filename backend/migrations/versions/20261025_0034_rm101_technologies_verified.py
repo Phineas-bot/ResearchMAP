@@ -2,8 +2,10 @@
 
 Owner decision, 2026-10-08: a technology is verified as soon as a researcher proposes it,
 and nobody reviews it. Proposals made before this change would otherwise wait forever, so
-each ``UNVERIFIED`` technology becomes ``VERIFIED``, with its proposer as validator.
-Rejected technologies stay as history.
+each ``UNVERIFIED`` researcher proposal with a recorded proposer becomes ``VERIFIED``, with
+that proposer as validator. Unverified entries from any other source were never proposed
+by a person, so they stay ``UNVERIFIED`` and out of coverage and the graph; a researcher
+who proposes that technology verifies it then. Rejected technologies stay as history.
 
 Each change appends a ``classification.verified`` audit record naming RM-101, and the
 graph catch-up job is queued once so the newly verified technologies reach the graph.
@@ -31,6 +33,8 @@ depends_on = None
 _JSON = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
 _TIMESTAMP = sa.DateTime(timezone=True)
 CHANGE = "RM-101"
+# Matches app.research_knowledge.classification.SOURCE_TYPE.
+PROPOSAL = "RESEARCHER_PROPOSAL"
 # Matches app.research_knowledge.graph_state: GRAPH_CATCH_UP_JOB and graph_catch_up_key.
 CATCH_UP_KIND = "catch_up_graph_projection"
 CATCH_UP_KEY = "graph:catch-up:rm-101-technologies"
@@ -40,6 +44,7 @@ links = sa.table(
     sa.column("id", sa.Uuid()),
     sa.column("research_work_id", sa.Uuid()),
     sa.column("technology_id", sa.Uuid()),
+    sa.column("source_type", sa.String()),
     sa.column("validation_state", sa.String()),
     sa.column("proposed_by", sa.Uuid()),
     sa.column("validated_by", sa.Uuid()),
@@ -109,7 +114,12 @@ def upgrade() -> None:
     waiting = connection.execute(
         sa.select(links, technologies.c.name)
         .join(technologies, technologies.c.id == links.c.technology_id)
-        .where(links.c.validation_state == "UNVERIFIED")
+        .where(
+            links.c.validation_state == "UNVERIFIED",
+            # Only a person's proposal is verified; other sources need one first.
+            links.c.source_type == PROPOSAL,
+            links.c.proposed_by.is_not(None),
+        )
         .order_by(links.c.id)
     ).all()
     for row in waiting:

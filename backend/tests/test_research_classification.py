@@ -525,6 +525,15 @@ def _technology(database: Engine, entry_id: str) -> Any:
         )
 
 
+def technology_names(connection: Any, work_id: str) -> list[str]:
+    """The work's technologies as coverage counts them: verified ones only."""
+    work = UUID(work_id)
+    return [
+        item.name
+        for item in _classifications(connection, (work,), association="technology").get(work, ())
+    ]
+
+
 def test_migration_verifies_waiting_technologies_and_reverses(
     app_factory: AppFactory, database: Engine, people: dict[str, UUID], migrations: Config
 ) -> None:
@@ -554,6 +563,24 @@ def test_migration_verifies_waiting_technologies_and_reverses(
                 "id": rejected["id"],
             },
         )
+        # An entry no person proposed, from another source: it must not be verified.
+        suggested = str(uuid4())
+        bluetooth = str(uuid4())
+        connection.execute(
+            text(
+                "INSERT INTO technologies (id, code, name, active, created_at) "
+                "VALUES (:id, 'BLUETOOTH', 'Bluetooth', true, now())"
+            ),
+            {"id": bluetooth},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO research_work_technologies (id, research_work_id, technology_id, "
+                "source_type, source_record_id, validation_state, created_at) VALUES "
+                "(:id, :work, :term, 'METADATA_SUGGESTION', :work, 'UNVERIFIED', now())"
+            ),
+            {"id": suggested, "work": work_id, "term": bluetooth},
+        )
 
     command.upgrade(migrations, "head")
 
@@ -577,6 +604,20 @@ def test_migration_verifies_waiting_technologies_and_reverses(
         ).scalar_one()
     assert (record.action, record.actor_user_id) == ("classification.verified", None)
     assert jobs == 1
+    left = _technology(database, suggested)
+    assert (left["validation_state"], left["validated_by"]) == ("UNVERIFIED", None)
+    with database.connect() as connection:
+        assert technology_names(connection, work_id) == ["LoRaWAN"]
+
+    # A researcher who proposes it makes it theirs, verified; its source stays recorded.
+    proposed = propose(owner, work_id, "technologies", bluetooth)
+    assert proposed.status_code == 201, proposed.text
+    assert body(proposed)["id"] == suggested
+    assert (body(proposed)["state"], body(proposed)["source_type"]) == (
+        "VERIFIED",
+        "METADATA_SUGGESTION",
+    )
+    assert body(proposed)["proposed_by"]["display_name"] == "Rui Researcher"
 
     command.downgrade(migrations, BEFORE)
     restored = _technology(database, waiting["id"])

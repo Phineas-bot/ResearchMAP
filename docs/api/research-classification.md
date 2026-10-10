@@ -46,7 +46,7 @@ Research Administrators see completed and archived work only, as elsewhere. Thes
 
 - **Proposals:** only active terms can be proposed (`422 invalid_term`).
 - **One entry per term:** a term already proposed or verified gives `409 classification_exists`.
-- **Technologies:** verified on proposal, with the proposer as decider. They can't be withdrawn, rejected or reversed (`409 technology_not_reviewed`). A technology rejected before RM-101 is verified again when a researcher proposes it.
+- **Technologies:** verified on proposal, with the proposer as decider. They can't be withdrawn, rejected or reversed (`409 technology_not_reviewed`). A technology already on the work but not verified (rejected or left waiting before RM-101, or recorded by another source) is verified when a researcher proposes it; its source stays as recorded.
 - **Rejected research areas (D1):** a rejected research area can't be proposed again (`409 classification_rejected`). Its supervisor can reconsider it, so decided entries stay as history.
 - **Withdrawing:** only undecided research areas can be withdrawn (`409 classification_decided`).
 - **Verifying (D2):** verifying needs an active term (`422 term_inactive`); rejecting is always allowed.
@@ -86,8 +86,8 @@ The entries live in `research_work_areas` and `research_work_technologies`.
 
 **Migration `20261025_0034` (RM-101):**
 
-- verifies every technology still `UNVERIFIED`, with its proposer as decider;
+- verifies every technology still `UNVERIFIED` that a researcher proposed (`RESEARCHER_PROPOSAL` with a recorded proposer), with that proposer as decider;
 - writes one `classification.verified` audit record per entry, naming `RM-101`;
 - queues the graph catch-up job once, so those technologies reach the graph.
 
-Rejected technologies stay as history. The downgrade returns exactly those entries to `UNVERIFIED`, unless something decided them since, and removes the catch-up job if it hasn't run.
+Unverified entries from any other source stay `UNVERIFIED`, so they stay out of coverage and the graph, until a researcher proposes that technology. Rejected technologies stay as history. The downgrade returns exactly those entries to `UNVERIFIED`, unless something decided them since, and removes the catch-up job if it hasn't run.

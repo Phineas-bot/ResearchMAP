@@ -10,8 +10,9 @@
   the decider, the time and an optional note; the supervisor may reverse it later.
 - A rejected research area can't be proposed again for the same work (decision D1), so
   decided entries stay as history. Verifying needs an active term; rejecting doesn't
-  (D2). A technology rejected before RM-101 is verified when a researcher proposes it
-  again, since technologies are no longer reviewed.
+  (D2). A technology left unverified or rejected before RM-101, or recorded by another
+  source, is verified when a researcher proposes it, since technologies are no longer
+  reviewed.
 - Only ``VERIFIED`` entries reach coverage, the graph, area exploration and publication
   options. Changes to what is verified re-project the work's graph.
 - AI suggestions are never written here: a person submits every proposal and decision.
@@ -272,9 +273,9 @@ def propose(
         )
         .with_for_update()
     ).first()
+    if kind == "technologies" and existing is not None and existing.validation_state != "VERIFIED":
+        return _reinstate(connection, principal, work_id, existing.id, now=now)
     if existing is not None and existing.validation_state == "REJECTED":
-        if kind == "technologies":
-            return _reinstate(connection, principal, work_id, existing.id, now=now)
         raise ClassificationRuleError(
             409,
             "classification_rejected",
@@ -322,8 +323,13 @@ def propose(
 def _reinstate(
     connection: Connection, principal: Principal, work_id: UUID, entry_id: UUID, *, now: datetime
 ) -> Entry:
-    """Verify a technology rejected before RM-101, now that a researcher proposes it again."""
+    """Verify an existing technology entry, now that a researcher proposes it.
+
+    It was rejected or left unverified before RM-101, or recorded by another source; the
+    researcher's proposal makes it theirs. Its source stays as recorded.
+    """
     links = _LISTS["technologies"].links
+    before = _entry(connection, "technologies", entry_id).state
     connection.execute(
         update(links)
         .where(links.c.id == entry_id)
@@ -344,7 +350,7 @@ def _reinstate(
         work_id=work_id,
         now=now,
         state=entry.state,
-        before="REJECTED",
+        before=before,
     )
     queue_graph_projection(connection, work_id, correlation_id=uuid4(), now=now)
     return entry
