@@ -122,16 +122,19 @@ def chat_request_body(model: str, call: ProviderCall) -> dict[str, Any]:
 
 def parse_chat_reply(response: LocalHttpResponse, model: str, model_revision: str) -> ProviderReply:
     """The reply's content and the model the server says answered; any other shape fails."""
-    if response.status != 200 or len(response.body) > _MAX_RESPONSE_BYTES:
-        raise AIProviderError("unavailable")
+    if response.status != 200:
+        raise AIProviderError("unavailable", "http_status", http_status=response.status)
+    if len(response.body) > _MAX_RESPONSE_BYTES:
+        raise AIProviderError("unavailable", "oversized_reply")
     try:
         payload: Any = json.loads(response.body)
         content = payload["choices"][0]["message"]["content"]
         reported_model = payload.get("model", model)
     except (KeyError, IndexError, TypeError, ValueError) as error:
-        raise AIProviderError("unavailable") from error
+        raise AIProviderError("unavailable", "malformed_reply") from error
     if not isinstance(content, str) or not isinstance(reported_model, str):
-        raise AIProviderError("unavailable")
+        # A reasoning model can spend the whole output budget before answering.
+        raise AIProviderError("unavailable", "empty_reply")
     # Provenance names the model the server says answered, which may differ from the
     # one requested when the runtime serves a single model under its own label.
     return ProviderReply(

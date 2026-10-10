@@ -10,6 +10,7 @@ private attribute, and never appears in provenance, logs, errors or responses.
 """
 
 import json
+from typing import Literal, get_args
 from urllib.parse import urlsplit
 from urllib.request import Request
 
@@ -24,9 +25,14 @@ from app.integrations.ai_local import (
 ADAPTER_VERSION = "gemini-openai-compatible-chat-v1"
 PROVIDER_NAME = "gemini"
 DEFAULT_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai"
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.8-flash"
 # Gemini models are versioned by name and served by Google; there is no separate revision.
 MODEL_REVISION = "provider-managed"
+# Gemini 3 models always reason before answering; the effort bounds how long. Low keeps
+# grounded extraction tasks inside the gateway's timeout and output-token budget.
+ReasoningEffort = Literal["minimal", "low", "medium", "high"]
+REASONING_EFFORTS: tuple[ReasoningEffort, ...] = get_args(ReasoningEffort)
+DEFAULT_REASONING_EFFORT: ReasoningEffort = "low"
 
 
 def validate_cloud_endpoint(value: str) -> str:
@@ -55,6 +61,7 @@ class CloudModelProvider:
         api_key: str,
         model: str = DEFAULT_MODEL,
         endpoint: str = DEFAULT_ENDPOINT,
+        reasoning_effort: ReasoningEffort = DEFAULT_REASONING_EFFORT,
         request: LocalHttpRequest = default_request,
     ) -> None:
         if not api_key.strip():
@@ -62,7 +69,9 @@ class CloudModelProvider:
         self._url = f"{validate_cloud_endpoint(endpoint)}/chat/completions"
         self._api_key = api_key.strip()
         self.model = model
-        self.model_revision = MODEL_REVISION
+        self.reasoning_effort = reasoning_effort
+        # Provenance records the effort with the model, since it shapes the output.
+        self.model_revision = f"{MODEL_REVISION}; reasoning_effort={reasoning_effort}"
         self._request = request
 
     def __repr__(self) -> str:
@@ -72,7 +81,9 @@ class CloudModelProvider:
     def complete(self, call: ProviderCall, timeout_seconds: float) -> ProviderReply:
         request = Request(
             self._url,
-            data=json.dumps(chat_request_body(self.model, call)).encode(),
+            data=json.dumps(
+                chat_request_body(self.model, call) | {"reasoning_effort": self.reasoning_effort}
+            ).encode(),
             headers={
                 "Content-Type": "application/json",
                 "User-Agent": "ResearchMAP/1",

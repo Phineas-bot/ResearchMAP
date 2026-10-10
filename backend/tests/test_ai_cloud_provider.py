@@ -38,7 +38,7 @@ CALL = ProviderCall(
 CONTENT = json.dumps({"summary": "A sensor study.", "source_references": [REFERENCE]})
 
 
-def completion(content: Any = CONTENT, model: str = "gemini-2.5-flash") -> bytes:
+def completion(content: Any = CONTENT, model: str = "gemini-3.8-flash") -> bytes:
     return json.dumps(
         {"model": model, "choices": [{"message": {"role": "assistant", "content": content}}]}
     ).encode()
@@ -85,23 +85,55 @@ def test_adapter_calls_gemini_with_the_key_only_in_the_authorization_header() ->
     )
     assert sent.get_header("Authorization") == f"Bearer {KEY}"
     body = sent_body(sent)
-    assert body["model"] == "gemini-2.5-flash"
+    assert body["model"] == "gemini-3.8-flash"
     assert body["response_format"] == {"type": "json_object"}
+    assert body["reasoning_effort"] == "low"
     assert KEY not in json.dumps(body)
     assert timeout == 20
-    assert (reply.model, reply.model_revision) == ("gemini-2.5-flash", "provider-managed")
+    assert (reply.model, reply.model_revision) == (
+        "gemini-3.8-flash",
+        "provider-managed; reasoning_effort=low",
+    )
     assert KEY not in repr(cloud(transport))
 
 
 @pytest.mark.parametrize(
-    "outcome",
-    [LocalHttpResponse(429, b""), LocalHttpResponse(200, b"not json"), AIProviderError("timeout")],
+    ("outcome", "cause", "status"),
+    [
+        (LocalHttpResponse(429, b""), "http_status", 429),
+        # A retired or unknown model.
+        (LocalHttpResponse(404, b""), "http_status", 404),
+        (LocalHttpResponse(200, b"not json"), "malformed_reply", None),
+        # Reasoning used the whole output budget, so no answer came back.
+        (LocalHttpResponse(200, completion(content=None)), "empty_reply", None),
+        (AIProviderError("timeout"), None, None),
+    ],
 )
-def test_quota_limits_and_bad_replies_are_provider_failures(
-    outcome: LocalHttpResponse | BaseException,
+def test_quota_limits_and_bad_replies_are_classified_provider_failures(
+    outcome: LocalHttpResponse | BaseException, cause: str | None, status: int | None
 ) -> None:
-    with pytest.raises(AIProviderError):
+    with pytest.raises(AIProviderError) as error:
         cloud(Transport(outcome)).complete(CALL, 20)
+    assert (error.value.cause, error.value.http_status) == (cause, status)
+
+
+def test_a_rejected_call_logs_its_cause_and_status_but_no_provider_text(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+    echoed = f"quota exceeded for {KEY}".encode()
+    gateway = AIGateway(
+        cloud(Transport(LocalHttpResponse(429, echoed), LocalHttpResponse(429, echoed))),
+        policy=DEMO_EGRESS_POLICY,
+    )
+
+    gateway.run(request())
+
+    [record] = [item for item in caplog.records if item.getMessage() == "ai gateway call"]
+    assert vars(record)["ai_failure_cause"] == "http_status"
+    assert vars(record)["ai_failure_http_status"] == 429
+    assert KEY not in caplog.text
+    assert "quota exceeded" not in caplog.text
 
 
 def test_cloud_gateway_runs_every_data_class_under_the_demonstration_policy(
@@ -172,10 +204,28 @@ def test_cloud_mode_builds_gemini_with_the_demonstration_policy() -> None:
     assert (health.provider, health.locality, health.model) == (
         "gemini",
         "external",
-        "gemini-2.5-flash",
+        "gemini-3.8-flash",
     )
     assert gateway.policy_version == DEMO_EGRESS_POLICY.version
+    assert gateway.configuration.timeout_seconds == 60
     assert KEY not in repr(settings)
+
+
+def test_cloud_reasoning_effort_and_timeout_can_be_set() -> None:
+    settings = AIGatewaySettings.from_environment(
+        {
+            "AI_GATEWAY_MODE": "cloud",
+            "AI_CLOUD_API_KEY": KEY,
+            "AI_CLOUD_REASONING_EFFORT": "High",
+            "AI_TIMEOUT_SECONDS": "90",
+        }
+    )
+
+    health = build_ai_gateway(settings).health()
+
+    assert settings.cloud_reasoning_effort == "high"
+    assert settings.gateway.timeout_seconds == 90
+    assert health.model_revision == "provider-managed; reasoning_effort=high"
 
 
 def test_other_modes_keep_the_no_egress_policy() -> None:
@@ -204,6 +254,14 @@ def test_other_modes_keep_the_no_egress_policy() -> None:
                 "AI_CLOUD_ENDPOINT": "http://generativelanguage.googleapis.com/v1beta/openai",
             },
             "AI_CLOUD_ENDPOINT must be an https base URL",
+        ),
+        (
+            {
+                "AI_GATEWAY_MODE": "cloud",
+                "AI_CLOUD_API_KEY": KEY,
+                "AI_CLOUD_REASONING_EFFORT": "none",
+            },
+            "AI_CLOUD_REASONING_EFFORT must be minimal, low, medium or high",
         ),
         ({"AI_GATEWAY_MODE": "remote"}, "must be disabled, local or cloud"),
     ],

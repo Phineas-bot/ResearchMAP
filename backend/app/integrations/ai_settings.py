@@ -15,7 +15,10 @@ from typing import Literal
 from app.integrations.ai_cloud import (
     DEFAULT_ENDPOINT,
     DEFAULT_MODEL,
+    DEFAULT_REASONING_EFFORT,
+    REASONING_EFFORTS,
     CloudModelProvider,
+    ReasoningEffort,
     validate_cloud_endpoint,
 )
 from app.integrations.ai_gateway import AIGateway, GatewayConfiguration
@@ -33,6 +36,7 @@ class AIGatewaySettings:
     gateway: GatewayConfiguration = GatewayConfiguration()
     cloud_endpoint: str = DEFAULT_ENDPOINT
     cloud_model: str = DEFAULT_MODEL
+    cloud_reasoning_effort: ReasoningEffort = DEFAULT_REASONING_EFFORT
     # A secret: excluded from repr so it can't reach a log through this object.
     cloud_api_key: str | None = field(default=None, repr=False)
 
@@ -73,7 +77,8 @@ class AIGatewaySettings:
         model = text("AI_LOCAL_MODEL")
         revision = text("AI_LOCAL_MODEL_REVISION")
         gateway = GatewayConfiguration(
-            timeout_seconds=number("AI_TIMEOUT_SECONDS", 30, 1, 600),
+            # A cloud model reasons before answering and is slower than an outage check needs.
+            timeout_seconds=number("AI_TIMEOUT_SECONDS", 60 if mode == "cloud" else 30, 1, 600),
             max_attempts=whole("AI_MAX_ATTEMPTS", 2, 1, 5),
             circuit_failure_threshold=whole("AI_CIRCUIT_FAILURE_THRESHOLD", 3, 1, 100),
             circuit_reset_seconds=number("AI_CIRCUIT_RESET_SECONDS", 60, 1, 86_400),
@@ -83,6 +88,7 @@ class AIGatewaySettings:
         cloud_endpoint = text("AI_CLOUD_ENDPOINT") or DEFAULT_ENDPOINT
         cloud_model = text("AI_CLOUD_MODEL") or DEFAULT_MODEL
         cloud_key = text("AI_CLOUD_API_KEY")
+        cloud_effort: ReasoningEffort = DEFAULT_REASONING_EFFORT
         if mode not in {"disabled", "local", "cloud"}:
             errors.append("AI_GATEWAY_MODE must be disabled, local or cloud")
         if mode == "cloud":
@@ -94,6 +100,13 @@ class AIGatewaySettings:
                 errors.append(f"AI_CLOUD_ENDPOINT {error}")
             if len(cloud_model) > 200:
                 errors.append("AI_CLOUD_MODEL must name the model, in at most 200 characters")
+            effort = (text("AI_CLOUD_REASONING_EFFORT") or DEFAULT_REASONING_EFFORT).lower()
+            efforts: dict[str, ReasoningEffort] = {item: item for item in REASONING_EFFORTS}
+            matched = efforts.get(effort)
+            if matched is None:
+                errors.append("AI_CLOUD_REASONING_EFFORT must be minimal, low, medium or high")
+            else:
+                cloud_effort = matched
         if mode == "local":
             if endpoint is None:
                 errors.append("AI_LOCAL_ENDPOINT is required when AI_GATEWAY_MODE is local")
@@ -120,6 +133,7 @@ class AIGatewaySettings:
                 gateway=gateway,
                 cloud_endpoint=cloud_endpoint,
                 cloud_model=cloud_model,
+                cloud_reasoning_effort=cloud_effort,
                 cloud_api_key=cloud_key,
             )
         return cls("disabled", gateway=gateway)
@@ -132,6 +146,7 @@ def build_ai_gateway(settings: AIGatewaySettings) -> AIGateway:
             api_key=settings.cloud_api_key,
             model=settings.cloud_model,
             endpoint=settings.cloud_endpoint,
+            reasoning_effort=settings.cloud_reasoning_effort,
         )
         return AIGateway(provider, settings.gateway, policy=DEMO_EGRESS_POLICY)
     endpoint, model, revision = (

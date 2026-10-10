@@ -15,7 +15,7 @@ Policy §4 approves no external provider, so any external call is refused before
 
 ## Decision
 
-- **A `cloud` gateway mode** uses Google Gemini through its OpenAI-compatible endpoint (default model `gemini-2.5-flash`, free tier). It shares the protocol code with the local adapter.
+- **A `cloud` gateway mode** uses Google Gemini through its OpenAI-compatible endpoint (default model `gemini-3.8-flash`, free tier). It shares the protocol code with the local adapter.
 - **Off by default.** Cloud mode needs `AI_GATEWAY_MODE=cloud` and `AI_CLOUD_API_KEY`.
 - **A temporary demonstration egress approval** (policy §4.2) lets Gemini receive every task and every data class. It is attached **only** in cloud mode; every other mode keeps the no-egress V1 policy. Every call records the policy version `v1-implementation-policies-2026-10-08-demonstration`.
 - **Personal identifiers are still redacted** before anything leaves (emails, ORCID iDs, phone numbers).
