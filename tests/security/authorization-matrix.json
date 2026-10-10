@@ -1158,9 +1158,9 @@
       "resource": "research_work_classification",
       "action": "propose-or-withdraw-on-participated-work",
       "enforcement_evidence": [
-        "backend/tests/test_research_classification.py::test_researchers_propose_and_scoped_staff_decide_with_audit",
+        "backend/tests/test_research_classification.py::test_the_assigned_supervisor_decides_research_areas_with_audit",
         "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
-        "backend/tests/test_research_classification.py::test_research_administrators_decide_on_completed_work_they_can_see",
+        "backend/tests/test_research_classification.py::test_research_administrators_read_completed_work_but_decide_nothing",
         "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication"
       ],
       "required_capability": "workspace.research",
@@ -1177,7 +1177,7 @@
         },
         "researcher": {
           "result": "allow",
-          "evidence": "backend/tests/test_research_classification.py::test_researchers_propose_and_scoped_staff_decide_with_audit",
+          "evidence": "backend/tests/test_research_classification.py::test_the_assigned_supervisor_decides_research_areas_with_audit",
           "expected_http_status": 201
         },
         "supervisor": {
@@ -1197,7 +1197,7 @@
         },
         "research_administrator": {
           "result": "hidden",
-          "evidence": "backend/tests/test_research_classification.py::test_research_administrators_decide_on_completed_work_they_can_see",
+          "evidence": "backend/tests/test_research_classification.py::test_research_administrators_read_completed_work_but_decide_nothing",
           "expected_http_status": 404
         },
         "system_administrator": {
@@ -1210,17 +1210,15 @@
     {
       "id": "classification.decide",
       "resource": "research_work_classification",
-      "action": "verify-or-reject-within-scope",
+      "action": "verify-or-reject-research-area-as-assigned-supervisor",
       "enforcement_evidence": [
-        "backend/tests/test_research_classification.py::test_researchers_propose_and_scoped_staff_decide_with_audit",
+        "backend/tests/test_research_classification.py::test_the_assigned_supervisor_decides_research_areas_with_audit",
         "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
-        "backend/tests/test_research_classification.py::test_research_administrators_decide_on_completed_work_they_can_see",
+        "backend/tests/test_research_classification.py::test_research_administrators_read_completed_work_but_decide_nothing",
         "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication"
       ],
       "allowed_roles": [
-        "department_coordinator",
-        "faculty_administrator",
-        "research_administrator"
+        "supervisor"
       ],
       "hidden_roles": [
         "system_administrator"
@@ -1238,24 +1236,24 @@
           "expected_http_status": 403
         },
         "supervisor": {
+          "result": "allow",
+          "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
+          "expected_http_status": 200
+        },
+        "department_coordinator": {
           "result": "deny",
           "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
           "expected_http_status": 403
         },
-        "department_coordinator": {
-          "result": "allow",
-          "evidence": "backend/tests/test_research_classification.py::test_researchers_propose_and_scoped_staff_decide_with_audit",
-          "expected_http_status": 200
-        },
         "faculty_administrator": {
-          "result": "allow",
+          "result": "deny",
           "evidence": "backend/tests/test_research_classification.py::test_who_may_propose_decide_or_only_read",
-          "expected_http_status": 200
+          "expected_http_status": 403
         },
         "research_administrator": {
-          "result": "allow",
-          "evidence": "backend/tests/test_research_classification.py::test_research_administrators_decide_on_completed_work_they_can_see",
-          "expected_http_status": 200
+          "result": "deny",
+          "evidence": "backend/tests/test_research_classification.py::test_research_administrators_read_completed_work_but_decide_nothing",
+          "expected_http_status": 403
         },
         "system_administrator": {
           "result": "hidden",

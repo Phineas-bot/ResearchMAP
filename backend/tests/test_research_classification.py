@@ -1,11 +1,17 @@
-"""Researchers propose classifications; scoped staff verify or reject them (RM-096)."""
+"""Researchers propose classifications (RM-096). Technologies are verified at once; the
+assigned supervisor verifies or rejects research areas (RM-101)."""
 
+import os
+from collections.abc import Iterator
+from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from api_support import API, body, csrf
-from conftest import AppFactory
+from conftest import BACKEND_ROOT, AppFactory
 from research_support import Actor, approved_work, grant, person, science
 from sqlalchemy import Engine, select, text
 from test_graph_projection import MemoryGraph
@@ -13,11 +19,13 @@ from test_graph_projection import MemoryGraph
 from app.governance_audit.public import audit_trail
 from app.identity.public import utc_now
 from app.organization.public import find_department_id
+from app.research_knowledge.classification import decision_refusal
 from app.research_knowledge.coverage import _classifications  # pyright: ignore[reportPrivateUsage]
 from app.research_knowledge.graph_operations import rebuild_graph, reconcile_graph
 from app.research_knowledge.graph_projection import authoritative_snapshot
 from app.research_knowledge.public import verified_research_areas
 from app.research_knowledge.tables import graph_projection_states
+from app.research_lifecycle.public import WorkAccess
 
 pytestmark = pytest.mark.postgres
 
@@ -96,13 +104,103 @@ def queued_digest(database: Engine, work_id: str) -> str | None:
         ).scalar_one_or_none()
 
 
-def test_researchers_propose_and_scoped_staff_decide_with_audit(
+@pytest.fixture
+def supervisor(app_factory: AppFactory, database: Engine, people: dict[str, UUID]) -> UUID:
+    with database.connect() as connection:
+        cs = find_department_id(connection, science(database), "CS")
+    return person(
+        app_factory,
+        "sam",
+        "Sam Supervisor",
+        [{"role_code": "supervisor", "department_id": str(cs)}],
+    )
+
+
+def assign(app_factory: AppFactory, work_id: str, role: str, user_id: UUID, revision: int) -> None:
+    coordinator = Actor(app_factory(), "coordinator").act_as("department_coordinator")
+    assigned = coordinator.client.post(
+        f"{API}/research-works/{work_id}/assignments",
+        json={"role": role, "user_id": str(user_id), "team_revision": revision},
+        headers=csrf(coordinator.me) | {"Idempotency-Key": uuid4().hex},
+    )
+    assert assigned.status_code == 201, assigned.text
+
+
+def supervised_work(app_factory: AppFactory, supervisor: UUID) -> str:
+    work_id = approved_work(app_factory)
+    assign(app_factory, work_id, "supervisor", supervisor, 0)
+    return work_id
+
+
+def test_technologies_are_verified_when_proposed_and_never_reviewed(
+    app_factory: AppFactory, database: Engine, people: dict[str, UUID], supervisor: UUID
+) -> None:
+    ids = terms(database)
+    work_id = supervised_work(app_factory, supervisor)
+    owner = Actor(app_factory(), "researcher")
+    sam = Actor(app_factory(), "sam")
+    before = queued_digest(database, work_id)
+
+    proposed = propose(owner, work_id, "technologies", ids["LoRaWAN"])
+    assert proposed.status_code == 201, proposed.text
+    technology = body(proposed)
+    assert technology["state"] == "VERIFIED"
+    assert technology["decided_by"]["display_name"] == "Rui Researcher"
+    assert technology["decided_at"] is not None
+    # It reaches the graph at once.
+    with database.connect() as connection:
+        snapshot = authoritative_snapshot(connection, UUID(work_id))
+    assert snapshot is not None
+    assert queued_digest(database, work_id) == snapshot.digest != before
+
+    # Nobody decides, reverses or removes it.
+    for decision in ("REJECT", "VERIFY"):
+        refused = decide(sam, work_id, "technologies", technology["id"], decision)
+        assert (refused.status_code, code(refused)) == (409, "technology_not_reviewed")
+    removed = withdraw(owner, work_id, "technologies", technology["id"])
+    assert (removed.status_code, code(removed)) == (409, "technology_not_reviewed")
+    again = propose(owner, work_id, "technologies", ids["LoRaWAN"])
+    assert (again.status_code, code(again)) == (409, "classification_exists")
+
+    with database.connect() as connection:
+        [record] = audit_trail(connection, resource_id=UUID(technology["id"]))
+    assert record.action == "classification.proposed"
+    assert record.details["state"] == "VERIFIED"
+
+
+def test_a_technology_rejected_before_rm101_is_verified_when_proposed_again(
     app_factory: AppFactory, database: Engine, people: dict[str, UUID]
 ) -> None:
     ids = terms(database)
     work_id = approved_work(app_factory)
     owner = Actor(app_factory(), "researcher")
-    coordinator = Actor(app_factory(), "coordinator").act_as("department_coordinator")
+    entry = body(propose(owner, work_id, "technologies", ids["Zigbee"]))
+    with database.begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE research_work_technologies SET validation_state = 'REJECTED', "
+                "validated_by = :by, validated_at = now(), decision_note = 'Not used' "
+                "WHERE id = :id"
+            ),
+            {"by": people["coordinator"], "id": entry["id"]},
+        )
+
+    again = propose(owner, work_id, "technologies", ids["Zigbee"])
+
+    assert again.status_code == 201, again.text
+    assert body(again)["id"] == entry["id"]
+    assert (body(again)["state"], body(again)["note"]) == ("VERIFIED", None)
+    with database.connect() as connection:
+        trail = audit_trail(connection, resource_id=UUID(entry["id"]))
+    assert trail[-1].details["before"] == "REJECTED"
+
+
+def test_the_assigned_supervisor_decides_research_areas_with_audit(
+    app_factory: AppFactory, database: Engine, people: dict[str, UUID], supervisor: UUID
+) -> None:
+    ids = terms(database)
+    work_id = approved_work(app_factory)
+    owner = Actor(app_factory(), "researcher")
 
     start = body(classifications(owner, work_id))
     assert (start["can_propose"], start["can_decide"]) == (True, False)
@@ -123,66 +221,75 @@ def test_researchers_propose_and_scoped_staff_decide_with_audit(
     assert (retired.status_code, code(retired)) == (422, "invalid_term")
     again = propose(owner, work_id, "research-areas", ids["Building energy"])
     assert (again.status_code, code(again)) == (409, "classification_exists")
-    technology = body(propose(owner, work_id, "technologies", ids["LoRaWAN"]))
 
-    # Unverified proposals change nothing downstream.
+    # Without a supervisor the proposal waits, and the work says why.
+    assert body(classifications(owner, work_id))["awaiting_supervisor"] is True
+    coordinator = Actor(app_factory(), "coordinator").act_as("department_coordinator")
+    waiting = decide(coordinator, work_id, "research-areas", area["id"], "VERIFY")
+    assert (waiting.status_code, code(waiting)) == (403, "classification_decision_not_permitted")
+    assert "none is assigned yet" in waiting.json()["error"]["message"]
     with database.connect() as connection:
         assert verified_research_areas(connection, UUID(work_id)) == ()
+
+    assign(app_factory, work_id, "supervisor", supervisor, 0)
+    sam = Actor(app_factory(), "sam")
+    supervisor_view = body(classifications(sam, work_id))
+    assert supervisor_view["awaiting_supervisor"] is False
+    assert (supervisor_view["can_propose"], supervisor_view["can_decide"]) == (False, True)
+    assert supervisor_view["options"] == {"research_areas": [], "technologies": []}
     before_decision = queued_digest(database, work_id)
 
-    staff_view = body(classifications(coordinator, work_id))
-    assert (staff_view["can_propose"], staff_view["can_decide"]) == (False, True)
-    assert staff_view["options"] == {"research_areas": [], "technologies": []}
-
-    verified = decide(coordinator, work_id, "research-areas", area["id"], "VERIFY", "  Fits  ")
+    verified = decide(sam, work_id, "research-areas", area["id"], "VERIFY", "  Fits  ")
     assert verified.status_code == 200, verified.text
     assert body(verified)["state"] == "VERIFIED"
-    assert body(verified)["decided_by"]["display_name"] == "Cora Coordinator"
+    assert body(verified)["decided_by"]["display_name"] == "Sam Supervisor"
     assert body(verified)["note"] == "Fits"
-    assert body(verified)["decided_at"] is not None
-    rejected = decide(coordinator, work_id, "technologies", technology["id"], "REJECT", "Not used")
-    assert body(rejected)["state"] == "REJECTED"
-    assert body(rejected)["decided_by"]["display_name"] == "Cora Coordinator"
     assert queued_digest(database, work_id) != before_decision
-
-    twice = decide(coordinator, work_id, "research-areas", area["id"], "VERIFY")
+    twice = decide(sam, work_id, "research-areas", area["id"], "VERIFY")
     assert (twice.status_code, code(twice)) == (409, "classification_already_decided")
-    # D1: a rejected term stays rejected unless staff reconsider it.
-    reproposed = propose(owner, work_id, "technologies", ids["LoRaWAN"])
-    assert (reproposed.status_code, code(reproposed)) == (409, "classification_rejected")
     decided = withdraw(owner, work_id, "research-areas", area["id"])
     assert (decided.status_code, code(decided)) == (409, "classification_decided")
 
+    # D1: a rejected area stays rejected unless the supervisor reconsiders it.
     water = body(propose(owner, work_id, "research-areas", ids["Water quality"]))
-    assert withdraw(owner, work_id, "research-areas", water["id"]).status_code == 204
-    assert withdraw(owner, work_id, "research-areas", water["id"]).status_code == 404
-
-    # Staff may reverse a decision; the entry keeps its proposer and stays as history.
-    reconsidered = decide(coordinator, work_id, "technologies", technology["id"], "VERIFY")
+    assert body(decide(sam, work_id, "research-areas", water["id"], "REJECT"))["state"] == (
+        "REJECTED"
+    )
+    reproposed = propose(owner, work_id, "research-areas", ids["Water quality"])
+    assert (reproposed.status_code, code(reproposed)) == (409, "classification_rejected")
+    reconsidered = decide(sam, work_id, "research-areas", water["id"], "VERIFY")
     assert body(reconsidered)["state"] == "VERIFIED"
-    final = body(classifications(owner, work_id))
-    assert [(item["term"]["name"], item["state"]) for item in final["research_areas"]] == [
-        ("Building energy", "VERIFIED")
-    ]
-    assert final["technologies"][0]["proposed_by"]["display_name"] == "Rui Researcher"
 
     with database.connect() as connection:
         area_trail = audit_trail(connection, resource_id=UUID(area["id"]))
-        technology_trail = audit_trail(connection, resource_id=UUID(technology["id"]))
         water_trail = audit_trail(connection, resource_id=UUID(water["id"]))
     assert [record.action for record in area_trail] == [
         "classification.proposed",
         "classification.verified",
     ]
     assert area_trail[1].details["note"] == "Fits"
-    assert area_trail[1].actor_role == "department_coordinator"
-    assert [record.action for record in technology_trail] == [
+    assert area_trail[1].actor_role == "supervisor"
+    assert [record.action for record in water_trail] == [
         "classification.proposed",
         "classification.rejected",
         "classification.verified",
     ]
-    assert technology_trail[2].details["before"] == "REJECTED"
-    assert [record.action for record in water_trail] == [
+    assert water_trail[2].details["before"] == "REJECTED"
+
+
+def test_researchers_withdraw_an_undecided_research_area(
+    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
+) -> None:
+    ids = terms(database)
+    work_id = approved_work(app_factory)
+    owner = Actor(app_factory(), "researcher")
+    water = body(propose(owner, work_id, "research-areas", ids["Water quality"]))
+
+    assert withdraw(owner, work_id, "research-areas", water["id"]).status_code == 204
+    assert withdraw(owner, work_id, "research-areas", water["id"]).status_code == 404
+    with database.connect() as connection:
+        trail = audit_trail(connection, resource_id=UUID(water["id"]))
+    assert [record.action for record in trail] == [
         "classification.proposed",
         "classification.withdrawn",
     ]
@@ -194,9 +301,7 @@ def test_renaming_a_verified_technology_reprojects_its_works(
     ids = terms(database)
     work_id = approved_work(app_factory)
     owner = Actor(app_factory(), "researcher")
-    coordinator = Actor(app_factory(), "coordinator").act_as("department_coordinator")
-    entry = body(propose(owner, work_id, "technologies", ids["LoRaWAN"]))
-    assert decide(coordinator, work_id, "technologies", entry["id"], "VERIFY").status_code == 200
+    assert propose(owner, work_id, "technologies", ids["LoRaWAN"]).status_code == 201
     before = queued_digest(database, work_id)
 
     person(app_factory, "ari", "Ari Archivist", [{"role_code": "research_administrator"}])
@@ -217,32 +322,20 @@ def test_renaming_a_verified_technology_reprojects_its_works(
 
 
 def test_verification_needs_an_active_term_and_rejection_does_not(
-    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
+    app_factory: AppFactory, database: Engine, people: dict[str, UUID], supervisor: UUID
 ) -> None:
     ids = terms(database)
-    work_id = approved_work(app_factory)
+    work_id = supervised_work(app_factory, supervisor)
     owner = Actor(app_factory(), "researcher")
-    coordinator = Actor(app_factory(), "coordinator").act_as("department_coordinator")
+    sam = Actor(app_factory(), "sam")
     first = body(propose(owner, work_id, "research-areas", ids["Building energy"]))
     second = body(propose(owner, work_id, "research-areas", ids["Water quality"]))
     with database.begin() as connection:
         connection.execute(text("UPDATE research_areas SET active = false"))
 
-    refused = decide(coordinator, work_id, "research-areas", first["id"], "VERIFY")
+    refused = decide(sam, work_id, "research-areas", first["id"], "VERIFY")
     assert (refused.status_code, code(refused)) == (422, "term_inactive")
-    assert decide(coordinator, work_id, "research-areas", second["id"], "REJECT").status_code == 200
-
-
-@pytest.fixture
-def supervisor(app_factory: AppFactory, database: Engine, people: dict[str, UUID]) -> UUID:
-    with database.connect() as connection:
-        cs = find_department_id(connection, science(database), "CS")
-    return person(
-        app_factory,
-        "sam",
-        "Sam Supervisor",
-        [{"role_code": "supervisor", "department_id": str(cs)}],
-    )
+    assert decide(sam, work_id, "research-areas", second["id"], "REJECT").status_code == 200
 
 
 def test_who_may_propose_decide_or_only_read(
@@ -252,49 +345,48 @@ def test_who_may_propose_decide_or_only_read(
     grant(
         app_factory, people["mathematician"], "faculty_administrator", faculty_id=science(database)
     )
-    work_id = approved_work(app_factory)
-    coordinator = Actor(app_factory(), "coordinator").act_as("department_coordinator")
-    assigned = coordinator.client.post(
-        f"{API}/research-works/{work_id}/assignments",
-        json={"role": "supervisor", "user_id": str(supervisor), "team_revision": 0},
-        headers=csrf(coordinator.me) | {"Idempotency-Key": uuid4().hex},
+    with database.connect() as connection:
+        cs = find_department_id(connection, science(database), "CS")
+    examiner = person(
+        app_factory, "eve", "Eve Examiner", [{"role_code": "supervisor", "department_id": str(cs)}]
     )
-    assert assigned.status_code == 201, assigned.text
+    work_id = supervised_work(app_factory, supervisor)
+    assign(app_factory, work_id, "examiner", examiner, 1)
     owner = Actor(app_factory(), "researcher")
     entry = body(propose(owner, work_id, "research-areas", ids["Building energy"]))
     other = body(propose(owner, work_id, "research-areas", ids["Water quality"]))
 
-    # A supervisor reads but neither proposes nor decides.
-    sam = Actor(app_factory(), "sam")
-    assert body(classifications(sam, work_id))["can_propose"] is False
-    no_proposal = propose(sam, work_id, "technologies", ids["LoRaWAN"])
-    assert (no_proposal.status_code, code(no_proposal)) == (
-        403,
-        "classification_proposal_not_permitted",
-    )
-    no_decision = decide(sam, work_id, "research-areas", entry["id"], "VERIFY")
-    assert (no_decision.status_code, code(no_decision)) == (
-        403,
-        "classification_decision_not_permitted",
-    )
     # The owner proposes but doesn't decide.
     own = decide(owner, work_id, "research-areas", entry["id"], "VERIFY")
     assert (own.status_code, code(own)) == (403, "classification_decision_not_permitted")
-    # Coordinators may not propose.
-    staff_proposal = propose(coordinator, work_id, "technologies", ids["LoRaWAN"])
-    assert staff_proposal.status_code == 403
+    # The work's examiner, its coordinator and the faculty's Dean see it but decide nothing,
+    # and none of them proposes.
+    eve = Actor(app_factory(), "eve")
+    coordinator = Actor(app_factory(), "coordinator").act_as("department_coordinator")
+    dean = Actor(app_factory(), "mathematician").act_as("faculty_administrator")
+    for actor in (eve, coordinator, dean):
+        view = body(classifications(actor, work_id))
+        assert (view["can_propose"], view["can_decide"]) == (False, False)
+        refused = decide(actor, work_id, "research-areas", entry["id"], "VERIFY")
+        assert (refused.status_code, code(refused)) == (
+            403,
+            "classification_decision_not_permitted",
+        )
+        proposal = propose(actor, work_id, "technologies", ids["LoRaWAN"])
+        assert (proposal.status_code, code(proposal)) == (
+            403,
+            "classification_proposal_not_permitted",
+        )
 
-    # Another department's researcher, an unassigned reviewer and the system administrator
-    # can't see the work.
-    with database.connect() as connection:
-        cs = find_department_id(connection, science(database), "CS")
+    # Another department's researcher, an unassigned supervisor and the system
+    # administrator can't see the work.
     person(
         app_factory, "rex", "Rex Reviewer", [{"role_code": "supervisor", "department_id": str(cs)}]
     )
     outsider = Actor(app_factory(), "mathematician").act_as("researcher")
-    reviewer = Actor(app_factory(), "rex")
+    unassigned = Actor(app_factory(), "rex")
     admin = Actor(app_factory(), "admin")
-    for actor in (outsider, reviewer, admin):
+    for actor in (outsider, unassigned, admin):
         assert classifications(actor, work_id).status_code == 404
         assert propose(actor, work_id, "technologies", ids["LoRaWAN"]).status_code == 404
         assert decide(actor, work_id, "research-areas", entry["id"], "VERIFY").status_code == 404
@@ -302,50 +394,19 @@ def test_who_may_propose_decide_or_only_read(
     anonymous = app_factory()
     assert anonymous.get(f"{API}/research-works/{work_id}/classifications").status_code == 401
 
-    # The faculty's administrator (Dean) decides within their faculty.
-    dean = Actor(app_factory(), "mathematician").act_as("faculty_administrator")
-    assert propose(dean, work_id, "technologies", ids["LoRaWAN"]).status_code == 403
-    assert decide(dean, work_id, "research-areas", entry["id"], "VERIFY").status_code == 200
+    # The assigned supervisor decides.
+    sam = Actor(app_factory(), "sam")
+    assert decide(sam, work_id, "research-areas", entry["id"], "VERIFY").status_code == 200
     # An entry of another work is not found through this one.
-    elsewhere = approved_work(app_factory)
-    assert decide(dean, elsewhere, "research-areas", other["id"], "VERIFY").status_code == 404
+    elsewhere = supervised_work(app_factory, supervisor)
+    assert decide(sam, elsewhere, "research-areas", other["id"], "VERIFY").status_code == 404
 
 
-def test_staff_who_take_part_decide_nothing_on_that_work(
+def test_research_administrators_read_completed_work_but_decide_nothing(
     app_factory: AppFactory, database: Engine, people: dict[str, UUID]
 ) -> None:
     ids = terms(database)
-    with database.connect() as connection:
-        cs = find_department_id(connection, science(database), "CS")
-    grant(app_factory, people["coordinator"], "researcher", department_id=str(cs))
-    work_id = approved_work(app_factory)
-    coordinator = Actor(app_factory(), "coordinator").act_as("department_coordinator")
-    added = coordinator.client.post(
-        f"{API}/research-works/{work_id}/participants",
-        json={"user_id": str(people["coordinator"]), "team_revision": 0},
-        headers=csrf(coordinator.me) | {"Idempotency-Key": uuid4().hex},
-    )
-    assert added.status_code == 201, added.text
-    owner = Actor(app_factory(), "researcher")
-    entry = body(propose(owner, work_id, "research-areas", ids["Building energy"]))
-
-    as_staff = Actor(app_factory(), "coordinator").act_as("department_coordinator")
-    refused = decide(as_staff, work_id, "research-areas", entry["id"], "VERIFY")
-    assert (refused.status_code, code(refused)) == (403, "classification_self_decision_forbidden")
-    assert body(classifications(as_staff, work_id))["can_decide"] is False
-    # As a co-researcher they propose instead.
-    as_researcher = Actor(app_factory(), "coordinator").act_as("researcher")
-    assert propose(as_researcher, work_id, "technologies", ids["LoRaWAN"]).status_code == 201
-
-
-def test_research_administrators_decide_on_completed_work_they_can_see(
-    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
-) -> None:
-    ids = terms(database)
-    archivist_id = person(
-        app_factory, "ari", "Ari Archivist", [{"role_code": "research_administrator"}]
-    )
-    assert archivist_id
+    person(app_factory, "ari", "Ari Archivist", [{"role_code": "research_administrator"}])
     work_id = approved_work(app_factory)
     owner = Actor(app_factory(), "researcher")
     entry = body(propose(owner, work_id, "research-areas", ids["Building energy"]))
@@ -358,26 +419,45 @@ def test_research_administrators_decide_on_completed_work_they_can_see(
         connection.execute(
             text("UPDATE research_works SET status = 'completed' WHERE id = :id"), {"id": work_id}
         )
-    assert decide(archivist, work_id, "research-areas", entry["id"], "VERIFY").status_code == 200
+    assert classifications(archivist, work_id).status_code == 200
+    refused = decide(archivist, work_id, "research-areas", entry["id"], "VERIFY")
+    assert (refused.status_code, code(refused)) == (403, "classification_decision_not_permitted")
+
+
+def test_a_supervisor_who_takes_part_in_the_work_decides_nothing() -> None:
+    # Team rules keep a work's supervisor off its research team; the rule holds regardless.
+    access = WorkAccess(
+        research_work_id=uuid4(),
+        owner_user_id=uuid4(),
+        department_id=uuid4(),
+        faculty_id=uuid4(),
+        research_type="BSC_PROJECT",
+        status="active",
+        audience="supervisor",
+        participates=True,
+        positions=frozenset({"supervisor"}),
+        has_supervisor=True,
+    )
+    refused = decision_refusal(access, "research-areas")
+    assert refused is not None and refused.code == "classification_self_decision_forbidden"
+    # Technologies are never decided, even by the supervisor.
+    technology = decision_refusal(access, "technologies")
+    assert technology is not None and technology.code == "technology_not_reviewed"
 
 
 def test_only_verified_classifications_reach_coverage_graph_exploration_and_publication(
-    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
+    app_factory: AppFactory, database: Engine, people: dict[str, UUID], supervisor: UUID
 ) -> None:
     ids = terms(database)
-    work_id = approved_work(app_factory)
+    work_id = supervised_work(app_factory, supervisor)
     owner = Actor(app_factory(), "researcher")
-    coordinator = Actor(app_factory(), "coordinator").act_as("department_coordinator")
+    sam = Actor(app_factory(), "sam")
     verified_area = body(propose(owner, work_id, "research-areas", ids["Building energy"]))
     rejected_area = body(propose(owner, work_id, "research-areas", ids["Water quality"]))
-    verified_technology = body(propose(owner, work_id, "technologies", ids["LoRaWAN"]))
-    body(propose(owner, work_id, "technologies", ids["Zigbee"]))  # stays unverified
-    for kind, entry, decision in (
-        ("research-areas", verified_area, "VERIFY"),
-        ("research-areas", rejected_area, "REJECT"),
-        ("technologies", verified_technology, "VERIFY"),
-    ):
-        assert decide(coordinator, work_id, kind, entry["id"], decision).status_code == 200
+    for name in ("LoRaWAN", "Zigbee"):
+        assert propose(owner, work_id, "technologies", ids[name]).status_code == 201
+    for entry, decision in ((verified_area, "VERIFY"), (rejected_area, "REJECT")):
+        assert decide(sam, work_id, "research-areas", entry["id"], decision).status_code == 200
 
     work = UUID(work_id)
     with database.connect() as connection:
@@ -390,10 +470,14 @@ def test_only_verified_classifications_reach_coverage_graph_exploration_and_publ
         (item.relationship_type, str(item.end_pg_id))
         for item in snapshot.relationships
         if item.relationship_type in {"BELONGS_TO", "USES"}
-    } == {("BELONGS_TO", ids["Building energy"]), ("USES", ids["LoRaWAN"])}
+    } == {
+        ("BELONGS_TO", ids["Building energy"]),
+        ("USES", ids["LoRaWAN"]),
+        ("USES", ids["Zigbee"]),
+    }
     assert {node.label for node in snapshot.nodes} >= {"ResearchArea", "Technology"}
     assert [item.name for item in areas[work]] == ["Building energy"]
-    assert [item.name for item in technologies[work]] == ["LoRaWAN"]
+    assert [item.name for item in technologies[work]] == ["LoRaWAN", "Zigbee"]
     assert [area.name for area in publication_options] == ["Building energy"]
     # What a decision queued is exactly the verified graph.
     assert queued_digest(database, work_id) == snapshot.digest
@@ -410,3 +494,91 @@ def test_only_verified_classifications_reach_coverage_graph_exploration_and_publ
     unverified = viewer.client.get(f"{API}/graph/research-areas/{ids['Water quality']}")
     # An area with no verified, visible work is not found, as for any hidden area.
     assert unverified.status_code == 404
+
+
+# --- Migration ------------------------------------------------------------------------
+
+BEFORE = "20261024_0033"
+
+
+@pytest.fixture
+def migrations() -> Iterator[Config]:
+    """Alembic for this test database, returned to head even when the test fails."""
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", os.environ["TEST_DATABASE_URL"].replace("%", "%%"))
+    yield config
+    command.upgrade(config, "head")
+
+
+def _technology(database: Engine, entry_id: str) -> Any:
+    with database.connect() as connection:
+        return (
+            connection.execute(
+                text(
+                    "SELECT validation_state, validated_by, validated_at "
+                    "FROM research_work_technologies WHERE id = :id"
+                ),
+                {"id": entry_id},
+            )
+            .mappings()
+            .one()
+        )
+
+
+def test_migration_verifies_waiting_technologies_and_reverses(
+    app_factory: AppFactory, database: Engine, people: dict[str, UUID], migrations: Config
+) -> None:
+    ids = terms(database)
+    work_id = approved_work(app_factory)
+    owner = Actor(app_factory(), "researcher")
+    waiting = body(propose(owner, work_id, "technologies", ids["LoRaWAN"]))
+    rejected = body(propose(owner, work_id, "technologies", ids["Zigbee"]))
+    command.downgrade(migrations, BEFORE)
+    with database.begin() as connection:
+        # As the earlier rules left them: one waiting, one rejected by a coordinator.
+        connection.execute(
+            text(
+                "UPDATE research_work_technologies SET validation_state = 'UNVERIFIED', "
+                "validated_by = NULL, validated_at = NULL WHERE id = :id"
+            ),
+            {"id": waiting["id"]},
+        )
+        connection.execute(
+            text(
+                "UPDATE research_work_technologies SET validation_state = 'REJECTED', "
+                "validated_by = :by, validated_at = :at WHERE id = :id"
+            ),
+            {
+                "by": people["coordinator"],
+                "at": utc_now() - timedelta(days=1),
+                "id": rejected["id"],
+            },
+        )
+
+    command.upgrade(migrations, "head")
+
+    verified = _technology(database, waiting["id"])
+    assert (verified["validation_state"], verified["validated_by"]) == (
+        "VERIFIED",
+        people["researcher"],
+    )
+    assert _technology(database, rejected["id"])["validation_state"] == "REJECTED"
+    with database.connect() as connection:
+        [record] = [
+            item
+            for item in audit_trail(connection, resource_id=UUID(waiting["id"]))
+            if item.details.get("change") == "RM-101"
+        ]
+        jobs = connection.execute(
+            text(
+                "SELECT count(*) FROM background_jobs "
+                "WHERE idempotency_key = 'graph:catch-up:rm-101-technologies'"
+            )
+        ).scalar_one()
+    assert (record.action, record.actor_user_id) == ("classification.verified", None)
+    assert jobs == 1
+
+    command.downgrade(migrations, BEFORE)
+    restored = _technology(database, waiting["id"])
+    assert (restored["validation_state"], restored["validated_by"]) == ("UNVERIFIED", None)
+    assert _technology(database, rejected["id"])["validation_state"] == "REJECTED"

@@ -63,6 +63,18 @@ previous and next state, rationale/comments, policy/template version and time.
   could act on. Each change is audited as `identity.role_migrated`; earlier audit
   records still name the old role.
 
+### 1.5 Who decides research classification
+
+*Amendment approved by the project owner on 2026-10-08 (RM-101).*
+
+- A **technology** proposed by a work's researcher is verified at once. There is no
+  approval step, and nobody rejects or removes it afterwards.
+- A **research area** is verified or rejected only by the work's assigned supervisor.
+  Department Coordinators, Faculty Administrators and Research Administrators no longer
+  decide research classification.
+- While a work has no assigned supervisor, its research-area proposals wait, and the
+  work says so.
+
 ## 2. V1 demonstration and pilot success
 
 The V1 demonstration is a controlled one-department deployment using synthetic,

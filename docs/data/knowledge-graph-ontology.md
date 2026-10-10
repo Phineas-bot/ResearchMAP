@@ -45,7 +45,7 @@ linked from their work by `USES`. Like `BELONGS_TO`, each `USES` edge keeps its 
 source, validator and validation time. Only `VERIFIED` classifications are projected:
 proposals and rejected entries never are.
 
-**Where classifications come from:** researcher proposals and staff decisions, described
+**Where classifications come from:** researcher proposals (technologies are verified when proposed) and the assigned supervisor's research-area decisions, described
 in [research classification](../api/research-classification.md).
 
 **When the graph updates:** any decision that changes what is verified queues the work's

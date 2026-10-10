@@ -1,4 +1,4 @@
-"""Research classification of a ResearchWork: propose, withdraw, verify, reject (RM-096)."""
+"""Research classification of a ResearchWork: propose, withdraw, verify, reject (RM-096, RM-101)."""
 
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
@@ -76,7 +76,10 @@ class ClassificationsView(BaseModel):
     research_areas: list[EntryView]
     technologies: list[EntryView]
     can_propose: bool
+    # Whether the caller may verify or reject research areas (only the assigned supervisor).
     can_decide: bool
+    # No eligible supervisor is assigned yet, so research areas wait for one (RM-101).
+    awaiting_supervisor: bool
     # Active terms a researcher may propose; empty lists for anyone else.
     options: OptionsView
 
@@ -150,6 +153,7 @@ def classifications_route(
         technologies=[_view(entry, people) for entry in found.technologies],
         can_propose=found.can_propose,
         can_decide=found.can_decide,
+        awaiting_supervisor=found.awaiting_supervisor,
         options=OptionsView(
             research_areas=_options(found.area_options),
             technologies=_options(found.technology_options),
@@ -165,7 +169,8 @@ def classifications_route(
 def propose_route(
     research_work_id: UUID, body: ProposeRequest, principal: Viewer, engine: EngineDependency
 ) -> EntryView:
-    """A researcher proposes an active term; it stays unverified until staff decide."""
+    """A researcher proposes an active term. A technology is verified at once; a research
+    area waits for the work's supervisor."""
     with _transaction(engine, write=True) as connection:
         entry = propose(
             connection, principal, research_work_id, body.kind, body.term_id, now=utc_now()
@@ -201,7 +206,7 @@ def decide_route(
     principal: Viewer,
     engine: EngineDependency,
 ) -> EntryView:
-    """Scoped staff verify or reject an entry, or reverse an earlier decision."""
+    """The assigned supervisor verifies or rejects a research area, or reverses that."""
     with _transaction(engine, write=True) as connection:
         entry = decide(
             connection,
