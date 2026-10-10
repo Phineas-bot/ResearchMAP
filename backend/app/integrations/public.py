@@ -1,5 +1,6 @@
 """Public interface of the replaceable provider adapters, for domain modules."""
 
+from app.integrations.ai_cloud import CloudModelProvider
 from app.integrations.ai_contract import (
     AI_TASKS,
     DATA_CLASSES,
@@ -29,7 +30,12 @@ from app.integrations.ai_contract import (
 )
 from app.integrations.ai_gateway import AIGateway, GatewayConfiguration, ProviderHealth
 from app.integrations.ai_local import LocalModelProvider
-from app.integrations.ai_policy import V1_EGRESS_POLICY, EgressApproval, EgressPolicy
+from app.integrations.ai_policy import (
+    DEMO_EGRESS_POLICY,
+    V1_EGRESS_POLICY,
+    EgressApproval,
+    EgressPolicy,
+)
 from app.integrations.ai_prompts import prompt_template_digest
 from app.integrations.ai_settings import AIGatewaySettings, build_ai_gateway
 from app.integrations.documents import (
@@ -64,6 +70,7 @@ __all__ = [
     "AI_TASKS",
     "DATA_CLASSES",
     "V1_EGRESS_POLICY",
+    "DEMO_EGRESS_POLICY",
     "AIGateway",
     "AIGatewaySettings",
     "AIInput",
@@ -87,6 +94,7 @@ __all__ = [
     "GenerateFacultyInsightOutput",
     "InputProvenance",
     "LocalModelProvider",
+    "CloudModelProvider",
     "ProviderCall",
     "ProviderHealth",
     "ProviderInput",

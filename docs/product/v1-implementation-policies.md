@@ -158,6 +158,22 @@ the MCP server.
   a connection at any time, and deactivation or an administrator password reset
   revokes it too. Every agent action is audited "via agent".
 
+### 4.2 Temporary demonstration egress for cloud AI
+
+*Amendment approved by the project owner on 2026-10-08 (RM-099,
+[ADR-017](../adr/017-temporary-cloud-ai-for-demonstrations.md)).*
+
+To demonstrate ResearchMAP, Google Gemini is approved to receive every AI task and every
+data class, **only** when a deployment explicitly sets `AI_GATEWAY_MODE=cloud`.
+
+- It is intended for demonstration data, not real student work.
+- Personal identifiers are still redacted before sending.
+- Every call records the policy version
+  `v1-implementation-policies-2026-10-08-demonstration`.
+- All other modes keep the no-egress default above.
+- Using cloud AI with real institutional data needs a new owner decision and a revision
+  of this section.
+
 ## 5. Retention, deletion and archival
 
 V1 performs no automatic destructive deletion of authoritative research,

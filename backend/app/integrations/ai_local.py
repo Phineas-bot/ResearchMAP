@@ -54,7 +54,7 @@ def validate_endpoint(value: str) -> str:
     return value.strip().rstrip("/")
 
 
-def _default_request(request: Request, timeout: float) -> LocalHttpResponse:
+def default_request(request: Request, timeout: float) -> LocalHttpResponse:
     try:
         with urlopen(request, timeout=timeout) as response:  # noqa: S310 - validated endpoint
             return LocalHttpResponse(response.status, response.read(_MAX_RESPONSE_BYTES + 1))
@@ -81,7 +81,7 @@ class LocalModelProvider:
         endpoint: str,
         model: str,
         model_revision: str,
-        request: LocalHttpRequest = _default_request,
+        request: LocalHttpRequest = default_request,
     ) -> None:
         self._url = f"{validate_endpoint(endpoint)}/v1/chat/completions"
         self.model = model
@@ -89,43 +89,56 @@ class LocalModelProvider:
         self._request = request
 
     def complete(self, call: ProviderCall, timeout_seconds: float) -> ProviderReply:
-        user_message = {
-            "task": call.task,
-            "output_schema": call.output_schema,
-            "inputs": [{"reference": item.reference, "text": item.text} for item in call.inputs],
-        }
-        body = {
-            "model": self.model,
-            "messages": [
-                {"role": "system", "content": call.instructions},
-                {"role": "user", "content": json.dumps(user_message, ensure_ascii=False)},
-            ],
-            "temperature": call.temperature,
-            "max_tokens": call.max_output_tokens,
-            "response_format": {"type": "json_object"},
-            "stream": False,
-        }
         request = Request(
             self._url,
-            data=json.dumps(body).encode(),
+            data=json.dumps(chat_request_body(self.model, call)).encode(),
             headers={"Content-Type": "application/json", "User-Agent": "ResearchMAP/1"},
             method="POST",
         )
-        response = self._request(request, timeout_seconds)
-        if response.status != 200 or len(response.body) > _MAX_RESPONSE_BYTES:
-            raise AIProviderError("unavailable")
-        try:
-            payload: Any = json.loads(response.body)
-            content = payload["choices"][0]["message"]["content"]
-            reported_model = payload.get("model", self.model)
-        except (KeyError, IndexError, TypeError, ValueError) as error:
-            raise AIProviderError("unavailable") from error
-        if not isinstance(content, str) or not isinstance(reported_model, str):
-            raise AIProviderError("unavailable")
-        # Provenance names the model the server says answered, which may differ from the
-        # one requested when the runtime serves a single model under its own label.
-        return ProviderReply(
-            content=content,
-            model=reported_model.strip()[:200] or self.model,
-            model_revision=self.model_revision,
+        return parse_chat_reply(
+            self._request(request, timeout_seconds), self.model, self.model_revision
         )
+
+
+def chat_request_body(model: str, call: ProviderCall) -> dict[str, Any]:
+    """An OpenAI-compatible chat-completions request asking for one JSON object."""
+    user_message = {
+        "task": call.task,
+        "output_schema": call.output_schema,
+        "inputs": [{"reference": item.reference, "text": item.text} for item in call.inputs],
+    }
+    return {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": call.instructions},
+            {"role": "user", "content": json.dumps(user_message, ensure_ascii=False)},
+        ],
+        "temperature": call.temperature,
+        "max_tokens": call.max_output_tokens,
+        "response_format": {"type": "json_object"},
+        "stream": False,
+    }
+
+
+def parse_chat_reply(response: LocalHttpResponse, model: str, model_revision: str) -> ProviderReply:
+    """The reply's content and the model the server says answered; any other shape fails."""
+    if response.status != 200:
+        raise AIProviderError("unavailable", "http_status", http_status=response.status)
+    if len(response.body) > _MAX_RESPONSE_BYTES:
+        raise AIProviderError("unavailable", "oversized_reply")
+    try:
+        payload: Any = json.loads(response.body)
+        content = payload["choices"][0]["message"]["content"]
+        reported_model = payload.get("model", model)
+    except (KeyError, IndexError, TypeError, ValueError) as error:
+        raise AIProviderError("unavailable", "malformed_reply") from error
+    if not isinstance(content, str) or not isinstance(reported_model, str):
+        # A reasoning model can spend the whole output budget before answering.
+        raise AIProviderError("unavailable", "empty_reply")
+    # Provenance names the model the server says answered, which may differ from the
+    # one requested when the runtime serves a single model under its own label.
+    return ProviderReply(
+        content=content,
+        model=reported_model.strip()[:200] or model,
+        model_revision=model_revision,
+    )

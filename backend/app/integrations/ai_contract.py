@@ -270,12 +270,27 @@ class ProviderReply:
     model_revision: str
 
 
-class AIProviderError(Exception):
-    """A classified provider failure. Provider error text is intentionally discarded."""
+ProviderFailureCause = Literal["http_status", "oversized_reply", "malformed_reply", "empty_reply"]
 
-    def __init__(self, kind: Literal["timeout", "unavailable"]) -> None:
+
+class AIProviderError(Exception):
+    """A classified provider failure. Provider error text is intentionally discarded.
+
+    Adapters may add a fixed cause code and the HTTP status so operators can tell a quota
+    limit or rejected credential from an outage; neither can carry provider or secret text.
+    """
+
+    def __init__(
+        self,
+        kind: Literal["timeout", "unavailable"],
+        cause: ProviderFailureCause | None = None,
+        *,
+        http_status: int | None = None,
+    ) -> None:
         super().__init__(kind)
         self.kind = kind
+        self.cause = cause
+        self.http_status = http_status
 
 
 class AIProvider(Protocol):

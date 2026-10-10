@@ -43,6 +43,44 @@ Input text, prompts and output are not logged. Logs carry the task, provider, ou
 - **Isolation:** each call runs on a gateway worker thread and is abandoned at `AI_TIMEOUT_SECONDS`. Timeouts and provider errors are retried up to `AI_MAX_ATTEMPTS` with a short backoff. Invalid output is not retried. After `AI_CIRCUIT_FAILURE_THRESHOLD` consecutive failed calls the circuit opens and calls return `circuit_open` without contacting the provider. After `AI_CIRCUIT_RESET_SECONDS` one call may try again: success closes the circuit, failure reopens it. Invalid output is recorded in health but does not open the circuit. Provider error text is discarded. `AIGateway.health()` reports the provider, state, consecutive failures and last success and failure.
 - **Startup:** the application builds the gateway at startup, which validates its configuration, but contacts the provider only when a task runs. An absent model server therefore never blocks startup, health or readiness.
 
+### Cloud mode (RM-099, demonstrations)
+
+`AI_GATEWAY_MODE=cloud` uses **Google Gemini** through its OpenAI-compatible endpoint, with
+the same protocol, schemas, citations and provenance as local mode.
+
+| Setting | Meaning |
+| --- | --- |
+| `AI_CLOUD_API_KEY` | Required. Your Gemini API key (Google AI Studio). Keep it in `.env`; it is never logged, stored or returned. |
+| `AI_CLOUD_MODEL` | Optional; defaults to `gemini-3.8-flash`. |
+| `AI_CLOUD_ENDPOINT` | Optional https base URL; defaults to `https://generativelanguage.googleapis.com/v1beta/openai`. |
+| `AI_CLOUD_REASONING_EFFORT` | Optional: `minimal`, `low` (default), `medium` or `high`. Gemini 3 models always reason before answering; higher effort is slower and uses more of the output budget. Recorded in provenance as part of the model revision. |
+| `AI_TIMEOUT_SECONDS` | Defaults to 60 in cloud mode (30 otherwise). |
+
+- **Egress approval.** Cloud mode is the only mode that carries the temporary
+  demonstration approval (policy §4.2, ADR-017). Calls record `approved_external` egress
+  and the demonstration policy version, and personal identifiers are redacted first.
+- **Free-tier limits.** Quota errors become `provider_unavailable`, and repeated failures
+  open the circuit, so features show "AI assistance unavailable".
+- **Larger documents.** Consider raising `AI_MAX_OUTPUT_TOKENS` (for example to 2048).
+- **Diagnosing failures.** Each failed call logs `ai_failure_cause` (`http_status`,
+  `malformed_reply`, `empty_reply` or `oversized_reply`) and `ai_failure_http_status`,
+  never provider text. A 404 usually means the model is retired or unavailable to the
+  key, so set `AI_CLOUD_MODEL`; 429 means the free-tier quota is used up; and an
+  `empty_reply` means reasoning used the output budget, so lower the effort or raise
+  `AI_MAX_OUTPUT_TOKENS`.
+
+To enable it:
+
+1. Add these lines to `.env`:
+   ```
+   AI_GATEWAY_MODE=cloud
+   AI_CLOUD_API_KEY=<your key>
+   ```
+2. Restart the API and the worker:
+   ```
+   docker compose up -d api worker
+   ```
+
 ### Egress policy
 
 This implements [V1 implementation policies §4](../product/v1-implementation-policies.md#4-external-provider-egress).

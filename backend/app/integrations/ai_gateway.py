@@ -242,6 +242,7 @@ class AIGateway:
 
         reply: ProviderReply | None = None
         failure: UnavailableReason = "provider_unavailable"
+        last_error: AIProviderError | None = None
         attempts = 0
         while attempts < configuration.max_attempts:
             if attempts:
@@ -252,10 +253,12 @@ class AIGateway:
                 break
             except AIProviderError as error:
                 failure = "timeout" if error.kind == "timeout" else "provider_unavailable"
+                last_error = error
             except Exception:
                 # Isolation: an adapter bug or unexpected provider error is one more outage,
                 # and its message, which may hold provider or secret text, is discarded.
                 failure = "provider_unavailable"
+                last_error = None
         record = configuration.as_record()
         # The provider was contacted, so this call is recorded whatever its result.
         called = CallProvenance(
@@ -290,7 +293,9 @@ class AIGateway:
         )
         if reply is None:
             self._circuit.failed(failure, counts=True)
-            return self._unavailable(request, failure, attempts=attempts, provenance=called)
+            return self._unavailable(
+                request, failure, attempts=attempts, provenance=called, error=last_error
+            )
 
         output = self._validate(request, reply.content)
         if output is None:
@@ -337,9 +342,10 @@ class AIGateway:
         *,
         attempts: int,
         provenance: CallProvenance | None = None,
+        error: AIProviderError | None = None,
     ) -> AIUnavailable:
         provider = None if self._provider is None else self._provider.name
-        self._log(request, provider, reason, attempts)
+        self._log(request, provider, reason, attempts, error)
         return AIUnavailable(
             task=request.task,
             reason=reason,
@@ -350,15 +356,24 @@ class AIGateway:
             provenance=provenance,
         )
 
-    def _log(self, request: AIRequest, provider: str | None, outcome: str, attempts: int) -> None:
+    def _log(
+        self,
+        request: AIRequest,
+        provider: str | None,
+        outcome: str,
+        attempts: int,
+        error: AIProviderError | None = None,
+    ) -> None:
         # Codes and references only: never input text, prompts or provider output.
-        LOGGER.info(
-            "ai gateway call",
-            extra={
-                "ai_task": request.task,
-                "ai_provider": provider,
-                "ai_outcome": outcome,
-                "ai_attempts": attempts,
-                "ai_input_references": [item.reference for item in request.inputs],
-            },
-        )
+        extra: dict[str, object] = {
+            "ai_task": request.task,
+            "ai_provider": provider,
+            "ai_outcome": outcome,
+            "ai_attempts": attempts,
+            "ai_input_references": [item.reference for item in request.inputs],
+        }
+        if error is not None and error.cause is not None:
+            # The last attempt's fixed cause code and HTTP status, never provider text.
+            extra["ai_failure_cause"] = error.cause
+            extra["ai_failure_http_status"] = error.http_status
+        LOGGER.info("ai gateway call", extra=extra)

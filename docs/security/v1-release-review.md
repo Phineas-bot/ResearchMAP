@@ -127,6 +127,18 @@ Review date: 2026-10-06. Decision record: ADR-016. The feature is off unless
 
 No new finding was raised.
 
+## RM-099 addendum: temporary cloud AI for demonstrations
+
+Review date: 2026-10-08. Decision record: ADR-017; policy §4.2.
+
+- **Egress:** Google Gemini receives content only in explicit `cloud` mode, under a demonstration-only approval. Every other mode keeps the no-egress policy (`test_other_modes_keep_the_no_egress_policy`, `test_without_the_demonstration_policy_nothing_reaches_the_cloud`).
+- **Redaction:** emails, ORCID iDs and phone numbers are still removed before sending (`test_cloud_gateway_runs_every_data_class_under_the_demonstration_policy`).
+- **Secret:** the API key goes only in the `Authorization` header. It never appears in request bodies, provenance, logs, configuration errors or object representations (`test_adapter_calls_gemini_with_the_key_only_in_the_authorization_header`, `test_cloud_configuration_is_checked_without_echoing_the_key`).
+- **Availability:** quota errors degrade to "unavailable" (`test_a_quota_failure_degrades_to_unavailable`).
+- **Accepted by the owner:** demonstration content may be used by Google under free-tier terms. Real student work needs a new decision.
+
+No new finding was raised.
+
 ## Finding disposition
 
 There are no open, accepted or unresolved findings in this review. Any future
