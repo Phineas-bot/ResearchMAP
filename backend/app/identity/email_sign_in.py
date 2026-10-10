@@ -165,7 +165,8 @@ def _password_account_message(email: str, settings: EmailSignInSettings) -> Mail
             "Hello,\n\n"
             "Someone asked for a ResearchMAP sign-in code for this address. Your account "
             f'signs in with a password instead: choose "Password" on the sign-in page{where}. '
-            "If you have forgotten it, your ResearchMAP administrator can reset it.\n\n"
+            'If you have forgotten it, choose "Forgot password?" there, or ask your '
+            "ResearchMAP administrator to reset it.\n\n"
             "If you didn't ask, you can ignore this email.\n\n"
             "ResearchMAP\n"
         ),

@@ -50,6 +50,22 @@ This is configured with `EMAIL_SIGN_IN_DOMAINS` (for example `ictuniversity.edu.
 
 **Mail settings:** `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` (`starttls`, `tls` or `none`; `none` is refused in production), `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` and `MAIL_FROM_NAME`. `PUBLIC_BASE_URL` adds a sign-in link to the email. Startup fails if a domain is set without `SMTP_HOST` and `MAIL_FROM`. In development, `.env.example` sends all mail to Mailpit at `http://localhost:8025`.
 
+## Forgotten passwords (RM-104)
+
+Owner decisions recorded on #121. Anyone with a password account can reset it from an emailed link. It's on when `PUBLIC_BASE_URL` is set (links point there), and then it needs `SMTP_HOST` and `MAIL_FROM`; startup fails otherwise. `GET /auth/sign-in-options` reports `password_reset_enabled`, and the sign-in page shows "Forgot password?" only then.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/v1/auth/password-reset-requests` | `{"email"}`. Always `202 {"status": "accepted"}`, so it reveals nothing about accounts. An active password account is emailed a link; an account that signs in with a university email code is told so instead; unknown and inactive addresses get nothing. `503 email_unavailable` if the email can't be sent (then no link exists). |
+| `POST /api/v1/auth/password-resets` | `{"token", "new_password"}`. `204` on success. An invalid, used, cancelled or expired link gets `400 reset_link_invalid`; a weak password gets `422 validation_failed` naming `new_password` and leaves the link usable. |
+
+Both answer `404 password_reset_unavailable` while the feature is off, and neither is an agent tool.
+
+- **The link** is `PUBLIC_BASE_URL/reset-password#token=…`. The token is 256 random bits in the URL fragment, so it never reaches a server log or a `Referer` header; the page removes it from the address bar once read. Only its SHA-256 hash is stored, in `password_reset_tokens` (migration `20261026_0035`).
+- **Limits:** a link works once, for 30 minutes. Asking again cancels any earlier unused link. Each account is emailed at most once every 2 minutes and 5 times an hour, whatever the answer says.
+- **A reset** sets the new password (same policy as changing it), clears the lockout and failed attempts, ends every session and agent connection (`revoked_reason: password_reset`), and doesn't sign in.
+- **Audit:** `identity.password_reset_requested` (for existing accounts, with `outcome` `link_sent` or `email_code_account`) and `identity.password_reset_completed` (actor: the account). Neither the token nor the password is ever recorded.
+
 ## Roles, scope and capabilities
 
 A user may hold several role assignments. Each assignment has an organizational scope and effective dates. A session exercises **one active role at a time**, and capabilities come only from that role (least privilege). Switching to an assignment you don't hold, one that is revoked or expired, or one belonging to someone else returns the same `403 role_assignment_unavailable` response. Revoking an assignment clears it from any session using it.
@@ -98,7 +114,7 @@ Two guards protect administrator access:
 
 ## Audit evidence
 
-Every administration change is written to `audit_records` in the same transaction: user and organization changes, role grants and revocations, and password resets. So are sign-in (with its `method`), sign-out, lockout, unlock, password change, role switching, code requests (`identity.email_code_requested`), code lockouts (`identity.email_code_locked`) and accounts created by email sign-in (`identity.user_enrolled_by_email`). No code is ever recorded.
+Every administration change is written to `audit_records` in the same transaction: user and organization changes, role grants and revocations, and password resets. So are sign-in (with its `method`), sign-out, lockout, unlock, password change, role switching, code requests (`identity.email_code_requested`), code lockouts (`identity.email_code_locked`), accounts created by email sign-in (`identity.user_enrolled_by_email`) and self-service password resets (`identity.password_reset_requested`, `identity.password_reset_completed`). No code is ever recorded.
 
 Each record holds:
 - the actor and the actor's active role;

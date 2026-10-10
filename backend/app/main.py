@@ -22,6 +22,7 @@ from app.documents_submissions.submission_routes import router as submission_ver
 from app.governance_audit.routes import router as governance_audit_router
 from app.identity.admin_routes import router as identity_admin_router
 from app.identity.email_sign_in import EmailSignInSettings
+from app.identity.password_reset import PasswordResetSettings
 from app.identity.routes import router as identity_router
 from app.imports.routes import router as imports_router
 from app.integrations.public import (
@@ -120,6 +121,7 @@ def create_app(
     ai_gateway: AIGateway | None = None,
     import_staging_store: SubmissionFileStore | None = None,
     email_sign_in: EmailSignInSettings | None = None,
+    password_reset: PasswordResetSettings | None = None,
     mail_sender: MailSender | None = None,
     agent_access: AgentAccessSettings | None = None,
 ) -> FastAPI:
@@ -174,12 +176,20 @@ def create_app(
     # University-email sign-in (RM-094): off unless EMAIL_SIGN_IN_DOMAINS is set, and then
     # it needs a mail server, so a misconfiguration stops startup instead of sign-in.
     app.state.email_sign_in = email_sign_in or EmailSignInSettings.from_environment()
+    # Self-service password reset (RM-104): on when PUBLIC_BASE_URL says where links point,
+    # and then it needs a mail server too.
+    app.state.password_reset = password_reset or PasswordResetSettings.from_environment()
     if mail_sender is None:
         mail_settings = MailSettings.from_environment(environment=runtime.environment)
         if app.state.email_sign_in.enabled and not mail_settings.configured:
             raise ConfigurationError(
                 "Invalid email sign-in configuration:\n- EMAIL_SIGN_IN_DOMAINS needs "
                 "SMTP_HOST and MAIL_FROM"
+            )
+        if app.state.password_reset.enabled and not mail_settings.configured:
+            raise ConfigurationError(
+                "Invalid password reset configuration:\n- PUBLIC_BASE_URL turns on password "
+                "reset, which needs SMTP_HOST and MAIL_FROM"
             )
         mail_sender = build_mail_sender(mail_settings)
     app.state.mail_sender = mail_sender

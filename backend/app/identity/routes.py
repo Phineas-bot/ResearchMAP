@@ -14,6 +14,12 @@ from app.identity.email_sign_in import (
     request_code,
     sign_in_with_code,
 )
+from app.identity.password_reset import (
+    PasswordResetError,
+    PasswordResetSettings,
+    complete_reset,
+    request_reset,
+)
 from app.identity.passwords import password_problems
 from app.identity.public import (
     SESSION_COOKIE,
@@ -30,6 +36,8 @@ from app.identity.schemas import (
     EmailCodeSignInRequest,
     MeResponse,
     PasswordChangeRequest,
+    PasswordResetCompletion,
+    PasswordResetRequest,
     SignInRequest,
     UserProfileResponse,
 )
@@ -115,7 +123,13 @@ def _mail_sender(request: Request) -> MailSender:
     return sender
 
 
+def _password_reset(request: Request) -> PasswordResetSettings:
+    settings: PasswordResetSettings = request.app.state.password_reset
+    return settings
+
+
 EmailSignIn = Annotated[EmailSignInSettings, Depends(_email_sign_in)]
+PasswordReset = Annotated[PasswordResetSettings, Depends(_password_reset)]
 Mail = Annotated[MailSender, Depends(_mail_sender)]
 _NOT_ALLOWED = ApplicationProblem(
     422,
@@ -128,14 +142,73 @@ _NOT_ALLOWED = ApplicationProblem(
 class SignInOptions(BaseModel):
     email_code_enabled: bool
     email_code_domains: list[str]
+    # RM-104: whether "Forgot password?" is offered.
+    password_reset_enabled: bool
 
 
 @router.get("/auth/sign-in-options", response_model=SignInOptions)
-def sign_in_options_route(settings: EmailSignIn) -> SignInOptions:
+def sign_in_options_route(settings: EmailSignIn, reset: PasswordReset) -> SignInOptions:
     """RM-094: whether university-email sign-in is on, and for which domains."""
     return SignInOptions(
-        email_code_enabled=settings.enabled, email_code_domains=sorted(settings.domains)
+        email_code_enabled=settings.enabled,
+        email_code_domains=sorted(settings.domains),
+        password_reset_enabled=reset.enabled,
     )
+
+
+_RESET_UNAVAILABLE = ApplicationProblem(
+    404,
+    "password_reset_unavailable",
+    "Password reset isn't available here. Ask your ResearchMAP administrator to reset it.",
+)
+
+
+@router.post("/auth/password-reset-requests", status_code=status.HTTP_202_ACCEPTED)
+def request_password_reset_route(
+    body: PasswordResetRequest,
+    settings: PasswordReset,
+    sender: Mail,
+    engine: EngineDependency,
+) -> dict[str, str]:
+    """RM-104: always the same answer, so nothing is revealed about accounts."""
+    if not settings.enabled:
+        raise _RESET_UNAVAILABLE
+    try:
+        with engine.begin() as connection:
+            request_reset(connection, sender, settings, email=body.email, now=utc_now())
+    except MailDeliveryError as error:
+        raise ApplicationProblem(
+            503, "email_unavailable", "We couldn't send the email right now. Try again later."
+        ) from error
+    return {"status": "accepted"}
+
+
+@router.post("/auth/password-resets", status_code=status.HTTP_204_NO_CONTENT)
+def complete_password_reset_route(
+    body: PasswordResetCompletion, settings: PasswordReset, engine: EngineDependency
+) -> None:
+    """RM-104: set a new password from a reset link. Every session and agent ends."""
+    if not settings.enabled:
+        raise _RESET_UNAVAILABLE
+    try:
+        with engine.begin() as connection:
+            complete_reset(
+                connection, token=body.token, new_password=body.new_password, now=utc_now()
+            )
+    except PasswordResetError as error:
+        if error.problems:
+            raise ApplicationProblem(
+                422,
+                error.code,
+                error.message,
+                {
+                    "field_errors": [
+                        {"field": "body.new_password", "message": problem}
+                        for problem in error.problems
+                    ]
+                },
+            ) from error
+        raise ApplicationProblem(400, error.code, error.message) from error
 
 
 @router.post("/auth/email-code", status_code=status.HTTP_202_ACCEPTED)

@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import { Button } from "../../ui/Button";
 import { Disclosure } from "../../ui/Disclosure";
@@ -138,14 +138,24 @@ export function SignInPage() {
             onSignedIn={signedIn}
           />
         ) : (
-          <PasswordSignIn onSignedIn={signedIn} />
+          <PasswordSignIn
+            onSignedIn={signedIn}
+            resetEnabled={options.data?.password_reset_enabled ?? false}
+          />
         )}
       </section>
     </AuthLayout>
   );
 }
 
-function PasswordSignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
+function PasswordSignIn({
+  onSignedIn,
+  resetEnabled,
+}: {
+  onSignedIn: (me: Me) => void;
+  /** RM-104: whether a reset link can be emailed. */
+  resetEnabled: boolean;
+}) {
   const [summaryFocus, setSummaryFocus] = useState(0);
   const form = useForm({
     // The error summary takes focus instead of the first invalid field.
@@ -213,7 +223,11 @@ function PasswordSignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
         </Button>
       </form>
       <p className="auth__note">
-        Forgotten your password? Your ResearchMAP administrator can reset it.
+        {resetEnabled ? (
+          <Link to="/forgot-password">Forgot password?</Link>
+        ) : (
+          "Forgotten your password? Your ResearchMAP administrator can reset it."
+        )}
       </p>
     </>
   );

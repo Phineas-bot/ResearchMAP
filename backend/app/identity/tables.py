@@ -218,6 +218,23 @@ agent_tokens = Table(
 )
 
 
+# RM-104: self-service password reset links. Only a hash of each token is kept; a link
+# works once, until it expires or a newer request cancels it.
+password_reset_tokens = Table(
+    "password_reset_tokens",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("user_id", Uuid(), ForeignKey("users.id"), nullable=False),
+    Column("token_hash", String(64), nullable=False, unique=True),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    Column("expires_at", _TIMESTAMP, nullable=False),
+    Column("used_at", _TIMESTAMP),
+    Column("cancelled_at", _TIMESTAMP),
+    CheckConstraint("expires_at > created_at", name="lifetime"),
+    CheckConstraint("used_at IS NULL OR cancelled_at IS NULL", name="used_or_cancelled"),
+    Index("ix_password_reset_tokens_user_created", "user_id", "created_at"),
+)
+
 # RM-100: what each retired Reviewer / Examiner grant was, so the migration that turned
 # them into Supervisor grants can be reversed. Written only by that migration.
 rm100_reviewer_grants = Table(

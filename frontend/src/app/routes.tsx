@@ -7,6 +7,10 @@ import type { Me } from "../features/identity/api";
 import { ChangePasswordPage } from "../features/identity/ChangePasswordPage";
 import { NAVIGATION } from "../features/identity/navigation";
 import { useSession } from "../features/identity/session";
+import {
+  ForgotPasswordPage,
+  ResetPasswordPage,
+} from "../features/identity/PasswordResetPages";
 import { SignInPage } from "../features/identity/SignInPage";
 import { UserAdministrationPage } from "../features/identity/UserAdministrationPage";
 import {
@@ -222,6 +226,9 @@ export function AppRoutes() {
       {/* RM-097: the public homepage, for everyone, signed in or not. */}
       <Route path="/" element={<HomePage />} />
       <Route path="/sign-in" element={<SignInPage />} />
+      {/* RM-104: self-service password reset, outside the session check. */}
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       {/* RM-071: anonymous public research, outside the session check. */}
       <Route path="/public" element={<PublicLayout />}>
         <Route index element={<Navigate to="research" replace />} />

@@ -61,6 +61,8 @@ export type ResearcherType = ResearcherProfile["researcher_type"];
 export interface SignInOptions {
   email_code_enabled: boolean;
   email_code_domains: string[];
+  /** RM-104: whether "Forgot password?" is offered. */
+  password_reset_enabled: boolean;
 }
 
 /** A department offered on the first university-email sign-in. */
@@ -151,6 +153,27 @@ export function enrollmentDepartments(
   }
   const departments = error.details.departments;
   return Array.isArray(departments) ? (departments as DepartmentChoice[]) : [];
+}
+
+/** RM-104: always answers the same; a reset link arrives by email if it applies. */
+export function requestPasswordReset(
+  email: string,
+): Promise<{ status: string }> {
+  return requestJson<{ status: string }>(
+    `${API}/auth/password-reset-requests`,
+    { method: "POST", body: { email }, acceptedStatuses: [202] },
+  );
+}
+
+/** RM-104: set a new password with the token from a reset link. */
+export function completePasswordReset(
+  token: string,
+  newPassword: string,
+): Promise<void> {
+  return requestJson<void>(`${API}/auth/password-resets`, {
+    method: "POST",
+    body: { token, new_password: newPassword },
+  });
 }
 
 export function signOut(csrfToken: string): Promise<void> {

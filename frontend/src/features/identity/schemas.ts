@@ -69,6 +69,26 @@ export const changePasswordSchema = z
     message: "The passwords do not match.",
   });
 
+/** RM-104: ask for a reset link. */
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, "Enter your email address.")
+    .regex(EMAIL_PATTERN, "Enter an email address like name@example.edu."),
+});
+
+/** RM-104: choose a new password from a reset link. */
+export const chooseNewPasswordSchema = z
+  .object({
+    next: newPassword,
+    confirmation: z.string().min(1, "Enter your new password again."),
+  })
+  .refine((values) => values.next === values.confirmation, {
+    path: ["confirmation"],
+    message: "The passwords do not match.",
+  });
+
 export const createUserSchema = z.object({
   email: z
     .string()

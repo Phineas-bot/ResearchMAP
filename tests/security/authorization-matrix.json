@@ -770,6 +770,65 @@
       "success_http_status": 200
     },
     {
+      "id": "identity.password_self_reset",
+      "resource": "identity",
+      "action": "request-reset-link-and-set-new-password",
+      "enforcement_evidence": [
+        "backend/tests/test_password_reset.py::test_a_reset_link_sets_a_new_password_once_and_ends_every_session_and_agent",
+        "backend/tests/test_password_reset.py::test_every_address_gets_the_same_answer_and_only_password_accounts_get_a_link",
+        "backend/tests/test_password_reset.py::test_requests_are_limited_per_account_and_a_new_link_cancels_the_last",
+        "backend/tests/test_password_reset.py::test_an_expired_link_or_a_weak_password_changes_nothing"
+      ],
+      "allowed_roles": [
+        "public",
+        "researcher",
+        "supervisor",
+        "department_coordinator",
+        "faculty_administrator",
+        "research_administrator",
+        "system_administrator"
+      ],
+      "hidden_roles": [],
+      "success_http_status": 202,
+      "expectations": {
+        "public": {
+          "result": "allow",
+          "evidence": "backend/tests/test_password_reset.py::test_a_reset_link_sets_a_new_password_once_and_ends_every_session_and_agent",
+          "expected_http_status": 202
+        },
+        "researcher": {
+          "result": "allow",
+          "evidence": "backend/tests/test_password_reset.py::test_a_reset_link_sets_a_new_password_once_and_ends_every_session_and_agent",
+          "expected_http_status": 202
+        },
+        "supervisor": {
+          "result": "allow",
+          "evidence": "backend/tests/test_password_reset.py::test_a_reset_link_sets_a_new_password_once_and_ends_every_session_and_agent",
+          "expected_http_status": 202
+        },
+        "department_coordinator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_password_reset.py::test_a_reset_link_sets_a_new_password_once_and_ends_every_session_and_agent",
+          "expected_http_status": 202
+        },
+        "faculty_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_password_reset.py::test_a_reset_link_sets_a_new_password_once_and_ends_every_session_and_agent",
+          "expected_http_status": 202
+        },
+        "research_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_password_reset.py::test_a_reset_link_sets_a_new_password_once_and_ends_every_session_and_agent",
+          "expected_http_status": 202
+        },
+        "system_administrator": {
+          "result": "allow",
+          "evidence": "backend/tests/test_password_reset.py::test_a_reset_link_sets_a_new_password_once_and_ends_every_session_and_agent",
+          "expected_http_status": 202
+        }
+      }
+    },
+    {
       "id": "organization.administer",
       "resource": "organization",
       "action": "create-rename-deactivate-units",

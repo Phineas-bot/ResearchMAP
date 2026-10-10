@@ -868,6 +868,9 @@ NEVER: frozenset[tuple[str, str]] = frozenset(
         ("POST", _API + "/auth/email-code/sign-in"),
         ("POST", _API + "/auth/sign-out"),
         ("POST", _API + "/auth/password"),
+        # Self-service password reset (RM-104): only the person, from their mailbox.
+        ("POST", _API + "/auth/password-reset-requests"),
+        ("POST", _API + "/auth/password-resets"),
         ("GET", _API + "/auth/sign-in-options"),
         ("PUT", _API + "/me/active-role"),
         ("GET", _API + "/system/health"),
