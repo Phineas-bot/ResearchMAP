@@ -19,6 +19,11 @@ const SEARCH_CAPABILITIES = [
   "workspace.research_administration",
 ] as const;
 
+const SUPERVISION_CAPABILITIES = [
+  "workspace.supervision",
+  "workspace.review",
+] as const;
+
 const COVERAGE_CAPABILITIES = [
   "workspace.department",
   "workspace.faculty",
@@ -58,15 +63,11 @@ export const NAVIGATION: readonly NavigationItem[] = [
     label: "Historical import",
     capability: IMPORT_CAPABILITIES,
   },
+  // Supervisors also examine (RM-100): one link to the review workspace for both.
   {
     to: "/research-reviews",
     label: "Supervision",
-    capability: "workspace.supervision",
-  },
-  {
-    to: "/research-reviews",
-    label: "Reviews",
-    capability: "workspace.review",
+    capability: SUPERVISION_CAPABILITIES,
   },
   {
     to: "/review-queue",

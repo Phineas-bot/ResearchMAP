@@ -172,21 +172,24 @@ def _grant(
     department_id: str,
     *,
     revoked: bool = False,
+    starts: timedelta = timedelta(days=-30),
+    ends: timedelta | None = None,
 ) -> UUID:
     grant_id = uuid4()
     now = utc_now()
     connection.execute(
         text(
-            "INSERT INTO user_roles (id, user_id, role_id, department_id, starts_at, created_at,"
-            " revoked_at) VALUES (:id, :user_id, :role_id, :department_id, :starts_at, :now,"
-            " :revoked_at)"
+            "INSERT INTO user_roles (id, user_id, role_id, department_id, starts_at, ends_at,"
+            " created_at, revoked_at) VALUES (:id, :user_id, :role_id, :department_id,"
+            " :starts_at, :ends_at, :now, :revoked_at)"
         ),
         {
             "id": grant_id,
             "user_id": user_id,
             "role_id": role_id,
             "department_id": UUID(department_id),
-            "starts_at": now - timedelta(days=30),
+            "starts_at": now + starts,
+            "ends_at": None if ends is None else now + ends,
             "now": now,
             "revoked_at": now - timedelta(days=1) if revoked else None,
         },
@@ -197,11 +200,32 @@ def _grant(
 def _grant_of(connection: Any, grant_id: UUID) -> Any:
     return (
         connection.execute(
-            text("SELECT role_id, revoked_at FROM user_roles WHERE id = :id"), {"id": grant_id}
+            text("SELECT role_id, starts_at, ends_at, revoked_at FROM user_roles WHERE id = :id"),
+            {"id": grant_id},
         )
         .mappings()
         .one()
     )
+
+
+def _only_grant(connection: Any, user_id: UUID) -> UUID:
+    [grant_id] = connection.execute(
+        text("SELECT id FROM user_roles WHERE user_id = :user"), {"user": user_id}
+    ).scalars()
+    return grant_id
+
+
+def _references(connection: Any, user_id: UUID) -> dict[str, set[UUID]]:
+    """Which grants this person's session, remembered role and agent connection name."""
+
+    def column(sql: str) -> set[UUID]:
+        return set(connection.execute(text(sql), {"u": user_id}).scalars())
+
+    return {
+        "session": column("SELECT active_role_assignment_id FROM auth_sessions WHERE user_id = :u"),
+        "remembered": column("SELECT last_active_role_assignment_id FROM users WHERE id = :u"),
+        "agent": column("SELECT role_assignment_id FROM agent_connections WHERE user_id = :u"),
+    }
 
 
 def test_migration_moves_reviewer_grants_to_supervisor_and_reverses(
@@ -256,6 +280,24 @@ def test_migration_moves_reviewer_grants_to_supervisor_and_reverses(
             text("UPDATE users SET last_active_role_assignment_id = :grant WHERE id = :u"),
             {"grant": sam_reviewer, "u": sam},
         )
+        # ...and so did the agent he connected.
+        connection.execute(
+            text(
+                "INSERT INTO agent_clients (client_id, redirect_uris, registration, created_at)"
+                " VALUES ('rm100-client', CAST('[]' AS jsonb), CAST('{}' AS jsonb), :now)"
+            ),
+            {"now": utc_now()},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO agent_connections (id, user_id, role_assignment_id, client_id,"
+                " scopes, created_at) VALUES (:id, :u, :grant, 'rm100-client',"
+                " CAST('[]' AS jsonb), :now)"
+            ),
+            {"id": uuid4(), "u": sam, "grant": sam_reviewer, "now": utc_now()},
+        )
+        before = _references(connection, sam)
+    assert before == {key: {sam_reviewer} for key in ("session", "remembered", "agent")}
 
     command.upgrade(config, "head")
 
@@ -271,18 +313,9 @@ def test_migration_moves_reviewer_grants_to_supervisor_and_reverses(
         assert _grant_of(connection, sam_reviewer)["revoked_at"] is not None
         assert _grant_of(connection, history)["role_id"] == SUPERVISOR
         assert _grant_of(connection, history)["revoked_at"] is not None
-        assert set(
-            connection.execute(
-                text("SELECT active_role_assignment_id FROM auth_sessions WHERE user_id = :u"),
-                {"u": sam},
-            ).scalars()
-        ) == {sam_supervisor}
-        assert (
-            connection.execute(
-                text("SELECT last_active_role_assignment_id FROM users WHERE id = :u"), {"u": sam}
-            ).scalar_one()
-            == sam_supervisor
-        )
+        assert _references(connection, sam) == {
+            key: {sam_supervisor} for key in ("session", "remembered", "agent")
+        }
         audited = connection.execute(
             text(
                 "SELECT details->>'outcome' FROM audit_records"
@@ -311,7 +344,95 @@ def test_migration_moves_reviewer_grants_to_supervisor_and_reverses(
         assert (restored["role_id"], restored["revoked_at"]) == (REVIEWER, None)
         assert _grant_of(connection, history)["role_id"] == REVIEWER
         assert _grant_of(connection, history)["revoked_at"] is not None
+        # The session, remembered role and agent act in the old role again.
+        assert _references(connection, sam) == before
     command.upgrade(config, "head")
+
+
+def test_migration_keeps_review_authority_when_the_supervisor_grant_starts_later(
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    migrations: Config,
+) -> None:
+    cs = cs_department(database)
+    fay = supervisor(app_factory, database, "fay", "Fay Future")
+    config = migrations
+
+    command.downgrade(config, BEFORE)
+    later = utc_now() + timedelta(days=10)
+    with database.begin() as connection:
+        # Supervising starts in ten days; examining is effective now.
+        fay_supervisor = _only_grant(connection, fay)
+        connection.execute(
+            text("UPDATE user_roles SET starts_at = :later WHERE id = :id"),
+            {"later": later, "id": fay_supervisor},
+        )
+        fay_reviewer = _grant(connection, fay, REVIEWER, cs)
+
+    command.upgrade(config, "head")
+
+    with database.connect() as connection:
+        kept = _grant_of(connection, fay_supervisor)
+        assert kept["starts_at"] <= utc_now() and kept["ends_at"] is None
+        assert _grant_of(connection, fay_reviewer)["revoked_at"] is not None
+        widened = connection.execute(
+            text(
+                "SELECT details->>'kept_period_widened' FROM audit_records"
+                " WHERE action = 'identity.role_migrated'"
+            )
+        ).scalar_one()
+        assert widened == "true"
+    me = Actor(app_factory(), "fay").me
+    assert me["active_role"]["role_code"] == "supervisor"
+    assert "workspace.review" in me["capabilities"]
+
+    command.downgrade(config, BEFORE)
+    with database.connect() as connection:
+        assert _grant_of(connection, fay_supervisor)["starts_at"] == later
+        restored = _grant_of(connection, fay_reviewer)
+        assert (restored["role_id"], restored["revoked_at"]) == (REVIEWER, None)
+
+
+def test_migration_refuses_to_bridge_a_gap_between_grant_periods(
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    migrations: Config,
+) -> None:
+    cs = cs_department(database)
+    gus = supervisor(app_factory, database, "gus", "Gus Gap")
+    config = migrations
+
+    command.downgrade(config, BEFORE)
+    with database.begin() as connection:
+        # Supervising ended ten days ago; examining is effective now.
+        gus_supervisor = _only_grant(connection, gus)
+        connection.execute(
+            text("UPDATE user_roles SET starts_at = :start, ends_at = :end WHERE id = :id"),
+            {
+                "start": utc_now() - timedelta(days=60),
+                "end": utc_now() - timedelta(days=10),
+                "id": gus_supervisor,
+            },
+        )
+        gus_reviewer = _grant(connection, gus, REVIEWER, cs)
+
+    with pytest.raises(RuntimeError, match="cover separate periods"):
+        command.upgrade(config, "head")
+    with database.connect() as connection:
+        assert _grant_of(connection, gus_reviewer)["role_id"] == REVIEWER
+
+    # Once an administrator revokes the ended grant, the reviewer grant converts in place.
+    with database.begin() as connection:
+        connection.execute(
+            text("UPDATE user_roles SET revoked_at = :now WHERE id = :id"),
+            {"now": utc_now(), "id": gus_supervisor},
+        )
+    command.upgrade(config, "head")
+    with database.connect() as connection:
+        converted = _grant_of(connection, gus_reviewer)
+        assert (converted["role_id"], converted["revoked_at"]) == (SUPERVISOR, None)
 
 
 def test_downgrade_refuses_states_the_old_rules_cannot_hold(

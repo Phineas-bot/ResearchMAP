@@ -228,4 +228,8 @@ rm100_reviewer_grants = Table(
     Column("outcome", String(20), nullable=False),
     Column("kept_user_role_id", Uuid()),
     Column("migrated_at", _TIMESTAMP, nullable=False),
+    # Rows ({table, column, id}) moved from this grant to the kept one.
+    Column("moved_references", _JSON, nullable=False),
+    # The kept grant's period before and after it widened to cover this grant, if it did.
+    Column("kept_window", _JSON),
 )
