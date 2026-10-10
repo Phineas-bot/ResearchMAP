@@ -208,6 +208,148 @@ describe("Faculty standards", () => {
     });
   });
 
+  it("adds range checks without a severity and sections with other titles", async () => {
+    const calls = page({
+      "GET /api/v1/standard-profiles": [
+        () => json(200, { items: [] }),
+        () =>
+          json(200, {
+            items: [standard({ status: "DRAFT", activation: null })],
+          }),
+      ],
+      "POST /api/v1/standard-profiles": () =>
+        json(201, standard({ status: "DRAFT", activation: null })),
+    });
+    renderAt("/standards");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "New standard" }),
+    );
+    fireEvent.change(screen.getByLabelText("Submission requirement code"), {
+      target: { value: "FINAL_REPORT" },
+    });
+    const [first] = screen.getAllByRole("group");
+    fireEvent.change(within(first).getByLabelText("Title"), {
+      target: { value: "Literature review" },
+    });
+    fireEvent.change(within(first).getByLabelText("Section title"), {
+      target: { value: "Literature Review" },
+    });
+    fireEvent.change(within(first).getByLabelText("Other titles (optional)"), {
+      target: { value: "Related Work, State of the Art" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add rule" }));
+    const [, second] = screen.getAllByRole("group");
+    fireEvent.change(within(second).getByLabelText("Check"), {
+      target: { value: "ABSTRACT_WORD_COUNT" },
+    });
+    expect(within(second).queryByLabelText("Severity")).toBeNull();
+    expect(second).toHaveTextContent(
+      "Below the minimum fails as an error; above the maximum fails as a warning.",
+    );
+    fireEvent.change(within(second).getByLabelText("Title"), {
+      target: { value: "Abstract length" },
+    });
+    fireEvent.change(within(second).getByLabelText("Minimum (optional)"), {
+      target: { value: "300" },
+    });
+    fireEvent.change(within(second).getByLabelText("Maximum (optional)"), {
+      target: { value: "150" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create draft" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Rule 2's maximum must be at least its minimum.",
+    );
+    expect(calls.some((call) => call.key.startsWith("POST"))).toBe(false);
+
+    fireEvent.change(within(second).getByLabelText("Minimum (optional)"), {
+      target: { value: "150" },
+    });
+    fireEvent.change(within(second).getByLabelText("Maximum (optional)"), {
+      target: { value: "" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create draft" }));
+
+    expect(await screen.findByText("Version 1")).toBeVisible();
+    const post = calls.find(
+      (call) => call.key === "POST /api/v1/standard-profiles",
+    );
+    expect((body(post?.init) as { rules: unknown }).rules).toEqual([
+      {
+        id: "required-section-1",
+        type: "REQUIRED_SECTION",
+        severity: "WARNING",
+        title: "Literature review",
+        section_title: "Literature Review",
+        alternatives: ["Related Work", "State of the Art"],
+      },
+      {
+        id: "abstract-word-count-1",
+        type: "ABSTRACT_WORD_COUNT",
+        title: "Abstract length",
+        minimum: 150,
+      },
+    ]);
+  });
+
+  it("shows a server validation error beside the rule field it names", async () => {
+    page({
+      "GET /api/v1/standard-profiles": () => json(200, { items: [] }),
+      "POST /api/v1/standard-profiles": () =>
+        json(422, {
+          error: {
+            code: "validation_failed",
+            message: "The request contains invalid fields.",
+            details: {
+              field_errors: [
+                {
+                  field: "body.rules.1.ABSTRACT_WORD_COUNT.minimum",
+                  message: "Input should be less than or equal to 1000000",
+                },
+              ],
+            },
+            request_id: "req-1",
+          },
+        }),
+    });
+    renderAt("/standards");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "New standard" }),
+    );
+    fireEvent.change(screen.getByLabelText("Submission requirement code"), {
+      target: { value: "FINAL_REPORT" },
+    });
+    const [first] = screen.getAllByRole("group");
+    fireEvent.change(within(first).getByLabelText("Title"), {
+      target: { value: "Abstract present" },
+    });
+    fireEvent.change(within(first).getByLabelText("Section title"), {
+      target: { value: "Abstract" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add rule" }));
+    const [, second] = screen.getAllByRole("group");
+    fireEvent.change(within(second).getByLabelText("Check"), {
+      target: { value: "ABSTRACT_WORD_COUNT" },
+    });
+    fireEvent.change(within(second).getByLabelText("Title"), {
+      target: { value: "Abstract length" },
+    });
+    fireEvent.change(within(second).getByLabelText("Minimum (optional)"), {
+      target: { value: "150" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create draft" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Input should be less than or equal to 1000000",
+    );
+    expect(
+      within(second).getByLabelText("Minimum (optional)"),
+    ).toHaveAccessibleDescription(
+      /Input should be less than or equal to 1000000/,
+    );
+  });
+
   it("activates a validated version from a future time read as UTC", async () => {
     const calls = page({
       "GET /api/v1/standard-profiles": () =>

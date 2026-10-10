@@ -1,5 +1,5 @@
 import { requestJson } from "../../api/client";
-import type { RuleType, Severity } from "../compliance/api";
+import type { RangeRuleType, RuleType, Severity } from "../compliance/api";
 
 export type ResearchType =
   "BSC_PROJECT" | "MASTERS_THESIS" | "FACULTY_RESEARCH";
@@ -9,10 +9,23 @@ interface RuleBase {
   severity: Severity;
   title: string;
 }
+/** A count's limits (RM-107); its severity follows from the limit crossed. */
+export interface RangeRule {
+  id: string;
+  type: RangeRuleType;
+  title: string;
+  minimum?: number;
+  maximum?: number;
+}
 export type Rule =
-  | (RuleBase & { type: "REQUIRED_SECTION"; section_title: string })
+  | (RuleBase & {
+      type: "REQUIRED_SECTION";
+      section_title: string;
+      alternatives?: string[];
+    })
   | (RuleBase & { type: "MIN_REFERENCE_COUNT"; minimum: number })
-  | (RuleBase & { type: "MAX_PDF_PAGE_COUNT"; maximum: number });
+  | (RuleBase & { type: "MAX_PDF_PAGE_COUNT"; maximum: number })
+  | RangeRule;
 
 export interface Activation {
   id: string;
@@ -39,7 +52,7 @@ export interface StandardVersion {
   activation: Activation | null;
 }
 
-export type { RuleType, Severity };
+export type { RangeRuleType, RuleType, Severity };
 
 const API = "/api/v1";
 const headers = (token: string) => ({ "X-CSRF-Token": token });

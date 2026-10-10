@@ -37,6 +37,24 @@ export const RULE_TYPES: Record<RuleType, string> = {
   REQUIRED_SECTION: "Required section",
   MIN_REFERENCE_COUNT: "Minimum references",
   MAX_PDF_PAGE_COUNT: "Maximum PDF pages",
+  PDF_PAGE_COUNT: "PDF pages",
+  ABSTRACT_WORD_COUNT: "Abstract words",
+  KEYWORD_COUNT: "Keywords",
+  MAIN_TEXT_WORD_COUNT: "Main-text words",
+};
+
+/** What each range check counts, singular and plural (RM-107). */
+const UNITS: Record<
+  | "PDF_PAGE_COUNT"
+  | "ABSTRACT_WORD_COUNT"
+  | "KEYWORD_COUNT"
+  | "MAIN_TEXT_WORD_COUNT",
+  [string, string]
+> = {
+  PDF_PAGE_COUNT: ["page", "pages"],
+  ABSTRACT_WORD_COUNT: ["word in the abstract", "words in the abstract"],
+  KEYWORD_COUNT: ["keyword", "keywords"],
+  MAIN_TEXT_WORD_COUNT: ["word in the main text", "words in the main text"],
 };
 
 const REASONS: Record<string, string> = {
@@ -45,6 +63,10 @@ const REASONS: Record<string, string> = {
   pagination_unavailable_for_document_type:
     "Page counts are only reliable for PDF files",
   page_count_unavailable: "The page count is unavailable",
+  text_unavailable: "The document's text is unavailable",
+  abstract_not_found: "No abstract was found",
+  keywords_not_found: "No keyword list was found",
+  main_text_start_not_found: "No introduction or first chapter was found",
 };
 
 function count(value: unknown, one: string, many: string): string {
@@ -58,12 +80,29 @@ export function expectedText(
   expected: Record<string, unknown>,
 ): string {
   switch (type) {
-    case "REQUIRED_SECTION":
-      return `A section titled “${String(expected.section_title)}”`;
+    case "REQUIRED_SECTION": {
+      const others = Array.isArray(expected.alternatives)
+        ? expected.alternatives.map(String)
+        : [];
+      return others.length === 0
+        ? `A section titled “${String(expected.section_title)}”`
+        : `A section titled “${String(expected.section_title)}”, or ${others.map((title) => `“${title}”`).join(" or ")}`;
+    }
     case "MIN_REFERENCE_COUNT":
       return `At least ${count(expected.minimum, "reference", "references")}`;
     case "MAX_PDF_PAGE_COUNT":
       return `At most ${count(expected.maximum, "page", "pages")}`;
+    default: {
+      const [one, many] = UNITS[type];
+      const low = expected.minimum;
+      const high = expected.maximum;
+      if (low !== undefined && high !== undefined) {
+        return `From ${Number(low).toLocaleString("en-GB")} to ${count(high, one, many)}`;
+      }
+      return low !== undefined
+        ? `At least ${count(low, one, many)}`
+        : `At most ${count(high, one, many)}`;
+    }
   }
 }
 
@@ -80,6 +119,16 @@ export function actualText(finding: Finding): string {
       return count(actual.count, "reference", "references");
     case "MAX_PDF_PAGE_COUNT":
       return count(actual.page_count, "page", "pages");
+    case "KEYWORD_COUNT": {
+      const found = Array.isArray(actual.keywords)
+        ? `: ${actual.keywords.map(String).join(", ")}`
+        : "";
+      return `${count(actual.count, "keyword", "keywords")}${found}`;
+    }
+    default: {
+      const [one, many] = UNITS[finding.rule_type];
+      return count(actual.count, one, many);
+    }
   }
 }
 
@@ -90,9 +139,18 @@ function spanText(span: EvidenceSpan): string {
     : `Page ${span.page_number}, ${characters}`;
 }
 
-/** The location of a matched section; reference lists are summarised by their count. */
+/**
+ * Where a matched section, abstract, keyword list or main text was found; reference lists
+ * and page counts are summarised by their count.
+ */
 export function locationText(finding: Finding): string | null {
-  if (finding.rule_type !== "REQUIRED_SECTION") return null;
+  if (
+    finding.rule_type === "MIN_REFERENCE_COUNT" ||
+    finding.rule_type === "MAX_PDF_PAGE_COUNT" ||
+    finding.rule_type === "PDF_PAGE_COUNT"
+  ) {
+    return null;
+  }
   const spans = finding.evidence.spans ?? [];
   return spans.length === 0 ? null : spans.map(spanText).join("; ");
 }

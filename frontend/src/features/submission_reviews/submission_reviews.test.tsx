@@ -19,6 +19,7 @@ const source = {
   sha256: "a".repeat(64),
   submitted_at: "2026-09-30T10:00:00Z",
   file_url: "/api/v1/submission-versions/v1/file",
+  view_url: "/api/v1/submission-versions/v1/view" as string | null,
 };
 const review = {
   id: "00000000-0000-0000-0000-000000000003",
@@ -213,6 +214,19 @@ describe("submission review workspace", () => {
     expect(
       screen.getByRole("link", { name: "Open source file" }),
     ).toHaveAttribute("href", "/api/v1/submission-versions/source/file");
+    // The reviewer reads the exact PDF in the browser, or downloads it (RM-103).
+    const viewed = screen.getByRole("link", {
+      name: "View the submitted file (opens in a new tab)",
+    });
+    expect(viewed).toHaveAttribute(
+      "href",
+      "/api/v1/submission-versions/v1/view",
+    );
+    expect(viewed).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute(
+      "href",
+      "/api/v1/submission-versions/v1/file",
+    );
     expect(screen.queryByText(/^combined score$/i)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Run again" }));

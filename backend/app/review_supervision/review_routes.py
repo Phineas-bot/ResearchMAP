@@ -65,6 +65,8 @@ class SourceVersionView(BaseModel):
     sha256: str
     submitted_at: datetime
     file_url: str
+    # Opens the file in the browser; only PDF versions have one (RM-103).
+    view_url: str | None
 
 
 class PanelView(BaseModel):
@@ -157,6 +159,9 @@ def _source(case: ReviewCase) -> SourceVersionView:
         sha256=source.sha256,
         submitted_at=source.bound_at,
         file_url=f"/api/v1/submission-versions/{source.submission_version_id}/file",
+        view_url=f"/api/v1/submission-versions/{source.submission_version_id}/view"
+        if source.media_type == "application/pdf"
+        else None,
     )
 
 

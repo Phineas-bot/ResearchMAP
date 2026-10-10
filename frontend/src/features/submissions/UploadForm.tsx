@@ -37,6 +37,9 @@ function fileProblem(
 ): string | null {
   if (!file) return "Choose a file to upload.";
   const name = file.name.toLowerCase();
+  if (name.endsWith(".docx") && !policy.allowed_types.includes("docx")) {
+    return "Word documents are no longer accepted. Save your document as a PDF (in Word: File, Save As, PDF), then upload the PDF.";
+  }
   if (!policy.allowed_types.some((kind) => name.endsWith(EXTENSIONS[kind]))) {
     return `Choose a ${kinds(policy)} file.`;
   }

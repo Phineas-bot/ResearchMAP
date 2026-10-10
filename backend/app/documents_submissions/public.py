@@ -32,6 +32,7 @@ from app.documents_submissions.storage import (
 )
 from app.documents_submissions.tables import (
     document_processing_runs,
+    document_processing_texts,
     extracted_references,
     extracted_sections,
     metadata_candidates,
@@ -196,6 +197,8 @@ class ComplianceSource:
     page_count: int | None
     sections: tuple[AdvisorySpan, ...]
     references: tuple[AdvisorySpan, ...]
+    # The run's normalized text; PDF pages are joined by "\n\f\n" (RM-107).
+    text: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -419,6 +422,11 @@ def compliance_source(connection: Connection, version_id: UUID) -> ComplianceSou
         .where(extracted_references.c.processing_run_id == row["processing_run_id"])
         .order_by(extracted_references.c.ordinal)
     ).mappings()
+    text = connection.execute(
+        select(document_processing_texts.c.normalized_text).where(
+            document_processing_texts.c.processing_run_id == row["processing_run_id"]
+        )
+    ).scalar_one_or_none()
     return ComplianceSource(
         submission_version_id=row["id"],
         submission_id=row["submission_id"],
@@ -454,6 +462,7 @@ def compliance_source(connection: Connection, version_id: UUID) -> ComplianceSou
             )
             for item in references
         ),
+        text=text or "",
     )
 
 

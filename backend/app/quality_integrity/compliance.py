@@ -16,6 +16,15 @@ from app.documents_submissions.public import (
     submission_version_access,
 )
 from app.identity.public import Principal
+from app.quality_integrity.document_text import (
+    Location,
+    abstract_region,
+    heading_lines,
+    keywords,
+    locations,
+    main_text_region,
+)
+from app.quality_integrity.standards import RANGE_TYPES
 from app.quality_integrity.tables import (
     compliance_findings,
     compliance_runs,
@@ -25,7 +34,8 @@ from app.quality_integrity.tables import (
 )
 from app.system.work import enqueue_job
 
-ENGINE_VERSION = "researchmap-compliance-v1"
+# v2 (RM-107): tolerant heading matching over the text, and range rules.
+ENGINE_VERSION = "researchmap-compliance-v2"
 COMPLIANCE_JOB = "quality_integrity.evaluate_compliance"
 SAFE_FAILURES = {
     "source_unavailable": ("The exact extraction is no longer available.", True),
@@ -142,6 +152,103 @@ def _span(span: Any) -> dict[str, object]:
     }
 
 
+def _located(item: Location, ordinal: int) -> dict[str, object]:
+    return {
+        "ordinal": ordinal,
+        "page_number": item.page_number,
+        "start_offset": item.start_offset,
+        "end_offset": item.end_offset,
+        "validation_state": "UNVERIFIED",
+    }
+
+
+def _text_evidence(source: ComplianceSource, start: int, end: int) -> dict[str, object]:
+    """One span per page the stretch touches, each relative to its own page."""
+    found = locations(source.text, start, end, paginated=source.media_type == "application/pdf")
+    return {
+        "source": "RM-107",
+        "validation_state": "UNVERIFIED",
+        "spans": [_located(item, index) for index, item in enumerate(found, start=1)],
+    }
+
+
+def _measure(
+    source: ComplianceSource, kind: str
+) -> tuple[int | None, dict[str, object], dict[str, object]]:
+    """A range rule's measured value, or None with the reason it couldn't be measured."""
+    if kind == "PDF_PAGE_COUNT":
+        evidence: dict[str, object] = {
+            "source": "RM-032",
+            "processing_run_id": str(source.processing_run_id),
+        }
+        if source.media_type != "application/pdf":
+            return None, {"reason": "pagination_unavailable_for_document_type"}, evidence
+        if source.page_count is None:
+            return None, {"reason": "page_count_unavailable"}, evidence
+        return source.page_count, {"count": source.page_count}, evidence
+    unavailable: dict[str, object] = {
+        "source": "RM-107",
+        "validation_state": "UNVERIFIED",
+        "spans": [],
+    }
+    if not source.text:
+        return None, {"reason": "text_unavailable"}, unavailable
+    if kind == "ABSTRACT_WORD_COUNT":
+        region = abstract_region(source.text)
+        if region is None:
+            return None, {"reason": "abstract_not_found"}, unavailable
+        return (
+            region.words,
+            {"count": region.words},
+            _text_evidence(source, region.start, region.end),
+        )
+    if kind == "KEYWORD_COUNT":
+        found = keywords(source.text)
+        if found is None:
+            return None, {"reason": "keywords_not_found"}, unavailable
+        items, region = found
+        return (
+            len(items),
+            {"count": len(items), "keywords": items},
+            _text_evidence(source, region.start, region.end),
+        )
+    region = main_text_region(source.text)
+    if region is None:
+        return None, {"reason": "main_text_start_not_found"}, unavailable
+    return region.words, {"count": region.words}, _text_evidence(source, region.start, region.end)
+
+
+def _range_finding(source: ComplianceSource, rule: dict[str, Any], ordinal: int) -> Finding:
+    """Below the minimum fails as an error; above the maximum fails as a warning (RM-107)."""
+    kind = str(rule["type"])
+    minimum = rule.get("minimum")
+    maximum = rule.get("maximum")
+    expected: dict[str, object] = {key: rule[key] for key in ("minimum", "maximum") if key in rule}
+    value, actual, evidence = _measure(source, kind)
+    severity = "ERROR" if minimum is not None else "WARNING"
+    outcome: RuleOutcome
+    if value is None:
+        outcome = "NOT_EVALUATED"
+    elif minimum is not None and value < minimum:
+        outcome, severity = "FAIL", "ERROR"
+    elif maximum is not None and value > maximum:
+        outcome, severity = "FAIL", "WARNING"
+    else:
+        outcome = "PASS"
+    return Finding(
+        ordinal=ordinal,
+        rule_id=str(rule["id"]),
+        rule_type=kind,
+        title=str(rule["title"]),
+        severity=severity,
+        outcome=outcome,
+        expected_value=expected,
+        actual_value=actual,
+        evidence=evidence,
+        advisory_evidence=kind != "PDF_PAGE_COUNT",
+    )
+
+
 def evaluate_rules(
     source: ComplianceSource, rules: tuple[dict[str, Any], ...]
 ) -> tuple[Finding, ...]:
@@ -149,12 +256,45 @@ def evaluate_rules(
     findings: list[Finding] = []
     for ordinal, rule in enumerate(rules, start=1):
         kind = rule["type"]
+        if kind in RANGE_TYPES:
+            findings.append(_range_finding(source, rule, ordinal))
+            continue
         outcome: RuleOutcome
         expected: dict[str, object]
         actual: dict[str, object]
         evidence: dict[str, object]
         advisory = kind in {"REQUIRED_SECTION", "MIN_REFERENCE_COUNT"}
-        if kind == "REQUIRED_SECTION":
+        if kind == "REQUIRED_SECTION" and source.text:
+            # Tolerant (RM-107): any whole line that is the title or a listed alternative.
+            expected_title = str(rule["section_title"])
+            alternatives = [str(item) for item in rule.get("alternatives", [])]
+            expected = {"section_title": expected_title}
+            if alternatives:
+                expected["alternatives"] = alternatives
+            paginated = source.media_type == "application/pdf"
+            found = heading_lines(source.text, [expected_title, *alternatives])
+            outcome = "PASS" if found else "FAIL"
+            actual = {"matched": bool(found)}
+            evidence = {
+                "source": "RM-107",
+                "validation_state": "UNVERIFIED",
+                # A heading is one line, so each match is one span.
+                "spans": [
+                    _located(item, index)
+                    for index, item in enumerate(
+                        (
+                            span
+                            for line in found
+                            for span in locations(
+                                source.text, line.start, line.end, paginated=paginated
+                            )
+                        ),
+                        start=1,
+                    )
+                ],
+            }
+        elif kind == "REQUIRED_SECTION":
+            # A run without stored text keeps the earlier exact match on extracted headings.
             expected_title = str(rule["section_title"])
             expected = {"section_title": expected_title}
             matches = [

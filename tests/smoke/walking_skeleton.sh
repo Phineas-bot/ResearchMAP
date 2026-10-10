@@ -467,9 +467,10 @@ fi
 "${compose[@]}" exec -T api python -m app.research_knowledge.graph_cli reconcile \
   | grep --quiet '"status": "in_sync"'
 
-# ClamAV finds the EICAR test file inside a Word package: the version stays quarantined and
-# can't be downloaded. The test file is built and sent inside the Compose network, so the
-# host's own antivirus never sees it.
+# Uploads are PDF only (RM-103): a Word file is refused. ClamAV finds the EICAR test file
+# embedded in a PDF: the version stays quarantined and can't be downloaded or viewed. The
+# test files are built and sent inside the Compose network, so the host's own antivirus
+# never sees them.
 "${compose[@]}" exec -T -e WORK_ID="${research_work_id}" api python - <<'PYTHON'
 import http.cookiejar, io, json, os, time, urllib.error, urllib.request, uuid, zipfile
 
@@ -496,6 +497,40 @@ csrf = json.loads(me)["csrf_token"]
 status, listing = call("GET", f"/research-works/{os.environ['WORK_ID']}/submissions")
 final = next(item for item in json.loads(listing)["items"]
              if item["requirement"]["code"] == "FINAL_REPORT")
+def multipart(filename, content_type, content):
+    boundary = uuid.uuid4().hex
+    return boundary, (
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+        f"Content-Type: {content_type}\r\n\r\n"
+    ).encode() + content + f"\r\n--{boundary}--\r\n".encode()
+
+
+def pdf_with_embedded_file(payload):
+    page = b"BT /F1 12 Tf 72 720 Td (Smoke) Tj ET"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(eicar.com) 5 0 R]"
+        b" >> >> >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 << "
+        b"/Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> /Contents 4 0 R >>",
+        b"<< /Length %d >>\nstream\n" % len(page) + page + b"\nendstream",
+        b"<< /Type /Filespec /F (eicar.com) /EF << /F 6 0 R >> >>",
+        b"<< /Type /EmbeddedFile /Length %d >>\nstream\n" % len(payload) + payload
+        + b"\nendstream",
+    ]
+    out = bytearray(b"%PDF-1.7\n")
+    offsets = []
+    for number, item in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % number + item + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objects) + 1, xref)
+    return bytes(out)
+
+
 package = io.BytesIO()
 with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as docx:
     docx.writestr("[Content_Types].xml",
@@ -513,13 +548,18 @@ with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as docx:
         '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/'
         'wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Smoke</w:t></w:r></w:p>'
         '</w:body></w:document>')
-    docx.writestr("word/media/eicar.com", EICAR, compress_type=zipfile.ZIP_STORED)
-boundary = uuid.uuid4().hex
-body = (
-    f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="final.docx"\r\n'
-    "Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    "\r\n\r\n"
-).encode() + package.getvalue() + f"\r\n--{boundary}--\r\n".encode()
+boundary, body = multipart(
+    "final.docx",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    package.getvalue(),
+)
+status, refused = call("POST", f"/submissions/{final['id']}/versions", body, {
+    "Content-Type": f"multipart/form-data; boundary={boundary}",
+    "X-CSRF-Token": csrf,
+    "Idempotency-Key": "smoke-upload-word",
+})
+assert status == 415 and json.loads(refused)["error"]["code"] == "pdf_required", (status, refused)
+boundary, body = multipart("final.pdf", "application/pdf", pdf_with_embedded_file(EICAR))
 status, created = call("POST", f"/submissions/{final['id']}/versions", body, {
     "Content-Type": f"multipart/form-data; boundary={boundary}",
     "X-CSRF-Token": csrf,
@@ -534,6 +574,8 @@ for _ in range(90):
     time.sleep(2)
 assert json.loads(version)["scan_status"] == "INFECTED", version
 status, _ = call("GET", f"/submission-versions/{version_id}/file")
+assert status == 409, status
+status, _ = call("GET", f"/submission-versions/{version_id}/view")
 assert status == 409, status
 PYTHON
 test "$("${compose[@]}" exec -T postgres psql -U "${postgres_user}" -d "${POSTGRES_DB:-researchmap}" \

@@ -50,6 +50,8 @@ class _Rule(BaseModel):
 class RequiredSectionRule(_Rule):
     type: Literal["REQUIRED_SECTION"]
     section_title: str = Field(min_length=1, max_length=200)
+    # Other titles the section may have, such as "Related Work" (RM-107).
+    alternatives: list[str] | None = Field(default=None, max_length=10)
 
 
 class MinimumReferenceRule(_Rule):
@@ -62,8 +64,21 @@ class MaximumPdfPagesRule(_Rule):
     maximum: int = Field(ge=1, le=10_000)
 
 
+class RangeRule(BaseModel):
+    """A count with an optional minimum and maximum (RM-107). Its severity follows from the
+    limit crossed: below the minimum is an error, above the maximum a warning."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=100)
+    type: Literal["PDF_PAGE_COUNT", "ABSTRACT_WORD_COUNT", "KEYWORD_COUNT", "MAIN_TEXT_WORD_COUNT"]
+    title: str = Field(min_length=1, max_length=200)
+    minimum: int | None = Field(default=None, ge=0, le=1_000_000)
+    maximum: int | None = Field(default=None, ge=0, le=1_000_000)
+
+
 RuleDefinition = Annotated[
-    RequiredSectionRule | MinimumReferenceRule | MaximumPdfPagesRule,
+    RequiredSectionRule | MinimumReferenceRule | MaximumPdfPagesRule | RangeRule,
     Field(discriminator="type"),
 ]
 
@@ -160,7 +175,8 @@ def _view(item: StandardVersion) -> StandardVersionView:
 
 
 def _rules(items: list[RuleDefinition]) -> list[dict[str, object]]:
-    return [item.model_dump(mode="json") for item in items]
+    # Unset optional fields are left out, so a stored rule says only what was set.
+    return [item.model_dump(mode="json", exclude_none=True) for item in items]
 
 
 @router.post(

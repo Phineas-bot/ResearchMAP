@@ -173,13 +173,41 @@ export function ResearchReviewPage({ me }: { me: Me }) {
           <h2 id="review-file-title" className="panel__title">
             Exact submitted file
           </h2>
+          {/* A PDF opens in the browser (RM-103); any version can be downloaded. */}
           <Button asChild size="sm" variant="secondary">
-            <a href={item.source_version.file_url}>Open file</a>
+            {item.source_version.view_url ? (
+              <a
+                href={item.source_version.view_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="View the submitted file (opens in a new tab)"
+              >
+                View
+              </a>
+            ) : (
+              <a href={item.source_version.file_url} download>
+                Download
+              </a>
+            )}
           </Button>
         </div>
         <dl className="panel__body facts review-source-facts">
           <dt>File</dt>
-          <dd>{item.source_version.filename}</dd>
+          <dd>
+            {item.source_version.filename}
+            {item.source_version.view_url ? (
+              <>
+                {" · "}
+                <a
+                  className="link-quiet"
+                  href={item.source_version.file_url}
+                  download
+                >
+                  Download
+                </a>
+              </>
+            ) : null}
+          </dd>
           <dt>Version</dt>
           <dd>
             <Rev n={item.source_version.version_number} />

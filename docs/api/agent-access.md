@@ -107,7 +107,7 @@ The result is the API's own response, as JSON text and `structuredContent`. Erro
 | Decision | Only prepared: see below. Covers proposal, review and publication decisions, withdrawals, classification and metadata validation, supervisor, examiner and team changes, recognitions, import approval and commit, and account creation and changes, password resets, unlocks, researcher profiles, and role grants and revocations. |
 | Workflow step | `take_workflow_step` runs at once for a researcher's own step; for any other role it is a decision. |
 
-Never tools: sign-in and sign-out, changing one's own password, switching role, health probes, and this page's agent routes. Those routes refuse agent requests outright.
+Never tools: sign-in and sign-out, changing one's own password, switching role, health probes, viewing a PDF in the browser (agents read the same file with `download_submission_file`), and this page's agent routes. Those routes refuse agent requests outright.
 
 A tool is listed only when the role holds the capability its route requires, and read-only connections list only reads. Routes that check the role in their service are listed for every role. They answer exactly as the web app does.
 

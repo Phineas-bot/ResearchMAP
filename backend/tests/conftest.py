@@ -1,5 +1,7 @@
 import os
+import sys
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 from uuid import UUID
 
@@ -164,6 +166,20 @@ TEST_PROCESSING_SETTINGS = ProcessingSettings(
     user_retry_limit=3,
     retry_cooldown_seconds=0,
 )
+
+
+@pytest.fixture
+def word_uploads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Accept Word uploads as before RM-103, to create the Word versions that still exist.
+
+    New uploads are PDF only; tests use this to check that earlier Word versions stay
+    readable and downloadable, and that the Word structure checks still hold.
+    """
+    monkeypatch.setattr(
+        sys.modules[__name__],
+        "TEST_SUBMISSION_SETTINGS",
+        replace(TEST_SUBMISSION_SETTINGS, allowed_kinds=("pdf", "docx")),
+    )
 
 
 @pytest.fixture

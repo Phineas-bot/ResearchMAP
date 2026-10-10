@@ -14,7 +14,10 @@ from app.system.settings import ConfigurationError
 
 MiB = 1024 * 1024
 HARD_MAX_BYTES = 200 * MiB
+# Kinds a stored version may be. Word versions uploaded before RM-103 stay readable.
 FILE_KINDS = ("pdf", "docx")
+# New submissions and historical imports accept PDF only (owner decision, 2026-10-08/09).
+UPLOAD_KINDS: tuple["FileKind", ...] = ("pdf",)
 
 FileKind = Literal["pdf", "docx"]
 ScannerKind = Literal["clamav", "fake"]
@@ -23,7 +26,7 @@ ScannerKind = Literal["clamav", "fake"]
 @dataclass(frozen=True, slots=True)
 class SubmissionSettings:
     max_bytes: int = 50 * MiB
-    allowed_kinds: tuple[FileKind, ...] = FILE_KINDS
+    allowed_kinds: tuple[FileKind, ...] = UPLOAD_KINDS
     # Accepted uploads per person in a rolling hour.
     uploads_per_hour: int = 20
     # Every stored version of a ResearchWork counts, whatever its scan state.
@@ -58,13 +61,14 @@ class SubmissionSettings:
         retention = integer("SUBMISSION_ORPHAN_RETENTION_HOURS", 24, 1, 24 * 365)
         clamd_port = integer("CLAMD_PORT", 3310, 1, 65535)
 
-        kinds = tuple(
-            item.strip().lower()
-            for item in values.get("SUBMISSION_ALLOWED_TYPES", "pdf,docx").split(",")
-            if item.strip()
-        )
-        if not kinds or any(kind not in FILE_KINDS for kind in kinds):
-            errors.append("SUBMISSION_ALLOWED_TYPES must list pdf, docx or both")
+        # Retired by RM-103: uploads are PDF only. A leftover setting asking for anything
+        # else fails loudly rather than being silently ignored.
+        legacy = values.get("SUBMISSION_ALLOWED_TYPES", "").strip().lower()
+        if legacy and legacy != "pdf":
+            errors.append(
+                "SUBMISSION_ALLOWED_TYPES is no longer supported: uploads are PDF only. "
+                "Remove the setting."
+            )
         scanner = values.get("MALWARE_SCANNER", "clamav").strip().lower()
         if scanner not in ("clamav", "fake"):
             errors.append("MALWARE_SCANNER must be clamav or fake")
@@ -81,7 +85,7 @@ class SubmissionSettings:
             raise ConfigurationError(f"Invalid submission configuration:\n{details}")
         return cls(
             max_bytes=max_bytes,
-            allowed_kinds=cast(tuple[FileKind, ...], tuple(dict.fromkeys(kinds))),
+            allowed_kinds=UPLOAD_KINDS,
             uploads_per_hour=uploads_per_hour,
             work_quota_bytes=work_quota_bytes,
             orphan_retention_hours=retention,

@@ -85,6 +85,10 @@ def download(actor: Actor, version_id: str) -> Any:
     return actor.client.get(f"{API}/submission-versions/{version_id}/file")
 
 
+def view(actor: Actor, version_id: str) -> Any:
+    return actor.client.get(f"{API}/submission-versions/{version_id}/view")
+
+
 def workflow_revision(actor: Actor, work_id: str) -> int:
     return body(actor.workflow(work_id))["revision"]
 
@@ -177,7 +181,9 @@ def test_downloads_are_attachments_whose_bytes_match_the_checksum(
     database: Engine,
     people: dict[str, UUID],
     submission_store: SubmissionFileStore,
+    word_uploads: None,
 ) -> None:
+    """A Word version from before RM-103 stays downloadable, but doesn't open inline."""
     _, owner, draft = opened_draft(app_factory, database)
     content = docx_bytes("Méthodes et résultats")
     version = uploaded(owner, draft, content, filename="Résumé draft.docx", content_type=DOCX)
@@ -202,6 +208,79 @@ def test_downloads_are_attachments_whose_bytes_match_the_checksum(
     downloaded = [record for record in trail if record.action == "submission_version.downloaded"]
     assert len(downloaded) == 1
     assert downloaded[0].details["audience"] == "owner"
+    inline = view(owner, version["id"])
+    assert (inline.status_code, error_without_request_id(inline)["code"]) == (
+        409,
+        "view_not_available",
+    )
+
+
+def test_a_pdf_version_opens_in_the_browser_under_the_download_safeguards(
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
+) -> None:
+    _, owner, draft = opened_draft(app_factory, database)
+    content = pdf_bytes("Viewed inline")
+    version = uploaded(owner, draft, content, filename="Résumé draft.pdf")
+
+    pending = view(owner, version["id"])
+    assert (pending.status_code, error_without_request_id(pending)["code"]) == (
+        409,
+        "version_not_available",
+    )
+    assert "can't be opened" in error_without_request_id(pending)["message"]
+    scan(database, submission_store)
+    response = view(owner, version["id"])
+
+    assert response.status_code == 200, response.text
+    assert response.content == content
+    assert response.headers["content-type"] == PDF
+    assert response.headers["content-disposition"] == (
+        "inline; filename=\"Rsum draft.pdf\"; filename*=UTF-8''R%C3%A9sum%C3%A9%20draft.pdf"
+    )
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["content-security-policy"] == "sandbox; default-src 'none'"
+    assert response.headers["cache-control"] == "private, no-store"
+    with database.connect() as connection:
+        trail = audit_trail(connection, resource_id=UUID(version["id"]))
+    viewed = [record for record in trail if record.action == "submission_version.viewed"]
+    assert [record.details["audience"] for record in viewed] == ["owner"]
+    assert not [record for record in trail if record.action == "submission_version.downloaded"]
+
+    # Someone who can't see the work gets the same answer as for a missing version.
+    outsider = Actor(app_factory(), "mathematician")
+    assert view(outsider, version["id"]).status_code == 404
+    # A file whose bytes no longer match its checksum is never shown.
+    [stored] = [name for name in files(submission_store) if name.startswith("clean/")]
+    (submission_store.root / stored).write_bytes(content + b"tampered")
+    tampered = view(owner, version["id"])
+    assert (tampered.status_code, error_without_request_id(tampered)["code"]) == (
+        500,
+        "stored_file_integrity_failed",
+    )
+
+
+def test_word_uploads_are_refused_with_a_clear_message(
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
+) -> None:
+    work_id, owner, draft = opened_draft(app_factory, database)
+
+    response = upload(owner, draft, docx_bytes("Thesis"), filename="thesis.docx", content_type=DOCX)
+
+    assert response.status_code == 415, response.text
+    problem = error_without_request_id(response)
+    assert problem["code"] == "pdf_required"
+    assert "Save your document as a PDF" in problem["message"]
+    assert problem["details"]["field_errors"][0]["field"] == "file"
+    assert version_count(database) == 0
+    assert files(submission_store) == []
+    policy = body(owner.client.get(f"{API}/research-works/{work_id}/submissions"))["upload_policy"]
+    assert policy["allowed_types"] == ["pdf"]
 
 
 def multipart(name: str, content: bytes, content_type: str) -> tuple[bytes, str]:
@@ -218,7 +297,9 @@ def test_rejected_uploads_leave_no_record_and_no_file(
     database: Engine,
     people: dict[str, UUID],
     submission_store: SubmissionFileStore,
+    word_uploads: None,
 ) -> None:
+    """The Word structure checks still hold wherever Word is accepted (before RM-103)."""
     _, owner, draft = opened_draft(app_factory, database)
     good = pdf_bytes()
     cases: list[tuple[str, dict[str, Any], int, str]] = [
@@ -997,9 +1078,7 @@ def test_faculty_research_submits_its_output_with_a_file(
     owner = Actor(app_factory(), "researcher")
     moved(owner, work_id, "START_OUTPUT_SUBMISSION", 0)
     output = open_submission(owner, work_id)
-    version = uploaded(
-        owner, output, docx_bytes("Faculty output"), filename="o.docx", content_type=DOCX
-    )
+    version = uploaded(owner, output, pdf_bytes("Faculty output"), filename="o.pdf")
     scan(database, submission_store)
 
     response = submit(owner, output, version["id"], "SUBMIT_OUTPUT", 1)

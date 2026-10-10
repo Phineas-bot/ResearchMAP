@@ -318,12 +318,12 @@ function FileUpload({
             ? "Record file"
             : "Replace record file"
         }
-        hint={`PDF or Word (.docx). Its SHA-256 must be ${record.file.declared_sha256.slice(0, 12)}…, as declared.`}
+        hint={`PDF only. Its SHA-256 must be ${record.file.declared_sha256.slice(0, 12)}…, as declared.`}
       >
         <input
           className="file-input"
           type="file"
-          accept=".pdf,.docx,application/pdf"
+          accept=".pdf,application/pdf"
           onChange={(event) => {
             mutation.reset();
             setFile(event.target.files?.[0] ?? null);

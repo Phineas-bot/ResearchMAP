@@ -92,6 +92,9 @@ def test_exact_version_case_is_visible_only_to_the_current_reviewer(
     assert detail["source_version"]["version_number"] == 1
     assert detail["source_version"]["filename"] == "report.pdf"
     assert len(detail["source_version"]["sha256"]) == 64
+    # The reviewer reads the PDF in the browser or downloads it (RM-103).
+    assert detail["source_version"]["view_url"] == f"/api/v1/submission-versions/{version_id}/view"
+    assert detail["source_version"]["file_url"] == f"/api/v1/submission-versions/{version_id}/file"
     assert detail["evidence"]["compliance"]["status"] in {"PENDING", "UNAVAILABLE"}
     similarity = detail["evidence"]["similarity"]
     assert similarity["status"] == "UNAVAILABLE"
