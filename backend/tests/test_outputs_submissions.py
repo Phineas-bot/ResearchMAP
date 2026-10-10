@@ -236,7 +236,7 @@ def test_master_thesis_corrections_map_from_either_review_stage(
     with database.connect() as connection:
         cs = find_department_id(connection, science(database), "CS")
     examiner = person(
-        app_factory, "eve", "Eve Examiner", [{"role_code": "reviewer", "department_id": str(cs)}]
+        app_factory, "eve", "Eve Examiner", [{"role_code": "supervisor", "department_id": str(cs)}]
     )
     grant(
         app_factory, people["mathematician"], "faculty_administrator", faculty_id=science(database)

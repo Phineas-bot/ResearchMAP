@@ -157,9 +157,12 @@ def _authority(
         return faculty_governor, None
     if context.responsible == "faculty_administrator":
         return faculty_governor, None
+    # The assigned supervisor or examiner decides, acting in the Supervisor role: supervisors
+    # also examine (RM-100). The case names the exact assignment, so holding the other
+    # position on the work grants nothing here.
     assigned = (
         context.assigned_user_id == principal.user_id
-        and role.role_code == ("supervisor" if context.responsible == "supervisor" else "reviewer")
+        and role.role_code == "supervisor"
         and role.scope.department_id == context.department_id
     )
     return assigned, context.assignment_id if assigned else None

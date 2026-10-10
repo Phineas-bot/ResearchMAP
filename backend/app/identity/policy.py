@@ -44,9 +44,14 @@ ROLE_DEFINITIONS: dict[str, RoleDefinition] = {
     role.code: role
     for role in (
         _role("researcher", "Researcher", ScopeLevel.DEPARTMENT, Capability.WORKSPACE_RESEARCH),
-        _role("supervisor", "Supervisor", ScopeLevel.DEPARTMENT, Capability.WORKSPACE_SUPERVISION),
+        # Supervisors also examine (RM-100): the former Reviewer / Examiner role is retired,
+        # and a work's supervisor and examiner positions are both filled by supervisors.
         _role(
-            "reviewer", "Reviewer / Examiner", ScopeLevel.DEPARTMENT, Capability.WORKSPACE_REVIEW
+            "supervisor",
+            "Supervisor",
+            ScopeLevel.DEPARTMENT,
+            Capability.WORKSPACE_SUPERVISION,
+            Capability.WORKSPACE_REVIEW,
         ),
         _role(
             "department_coordinator",

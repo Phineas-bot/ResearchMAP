@@ -38,8 +38,7 @@ does not rewrite an active or completed instance.
 | Actor | V1 authority |
 | --- | --- |
 | Researcher | Draft, submit and revise owned proposals; upload new governed versions; respond to corrections. Cannot approve own work. |
-| Supervisor | Review assigned work, request corrections and recommend progression. Cannot exercise final or publication approval solely by being a supervisor. |
-| Reviewer / Examiner | Review the exact assigned version, request corrections, recommend approval or escalate with rationale. |
+| Supervisor | As a work's assigned supervisor or examiner: review the exact assigned version, request corrections, recommend progression or approval, or escalate with rationale. Cannot exercise final or publication approval solely by being a supervisor. |
 | Department Coordinator | Approve or reject proposals, manage authorized assignments and govern department-level workflow transitions. |
 | Faculty Administrator / Dean | Decide escalations, final academic approval and publication approval or withdrawal within the authorized faculty scope. |
 | Research Administrator | Stage imports, validate metadata, curate taxonomies and execute approved archival/removal operations. Has no default academic or publication decision authority. |
@@ -47,6 +46,22 @@ does not rewrite an active or completed instance.
 
 Every transition is server-authorized and records actor, role/capability,
 previous and next state, rationale/comments, policy/template version and time.
+
+### 1.4 Supervisors also examine
+
+*Amendment approved by the project owner on 2026-10-08 (RM-100).*
+
+- The Supervisor role holds every former Reviewer / Examiner ability. The Reviewer /
+  Examiner role is retired and can no longer be granted.
+- A ResearchWork still has two assigned positions, **supervisor** and **examiner**. Both
+  are filled by people holding the Supervisor role in the work's department, and **the
+  same person may hold both** on one work. Each stage is decided only by whoever holds
+  the position that stage needs.
+- The owner and the work's co-researchers can never be assigned to either position.
+- Existing Reviewer / Examiner grants became Supervisor grants (a grant duplicating an
+  existing Supervisor grant was revoked instead), so everyone kept the review cases they
+  could act on. Each change is audited as `identity.role_migrated`; earlier audit
+  records still name the old role.
 
 ## 2. V1 demonstration and pilot success
 

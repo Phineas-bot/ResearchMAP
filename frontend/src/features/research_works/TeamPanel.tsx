@@ -194,11 +194,7 @@ function ChangeForm({
             id={searchId}
             label="Search by name"
             hint={`Only people with the ${
-              position === "co_researcher"
-                ? "Researcher"
-                : position === "supervisor"
-                  ? "Supervisor"
-                  : "Reviewer / Examiner"
+              position === "co_researcher" ? "Researcher" : "Supervisor"
             } role in this department are listed.`}
           >
             <input

@@ -149,6 +149,73 @@ describe("People panel", () => {
     expect(search).toBeDefined();
   });
 
+  it("lets the coordinator make the supervisor the examiner too (RM-100)", async () => {
+    const examiner = { ...supervisor, id: "as2", role: "examiner" as const };
+    const calls = mockApi({
+      "GET /api/v1/me": coordinator,
+      "GET /api/v1/research-works/w1": work,
+      "GET /api/v1/research-works/w1/workflow": workflow,
+      "GET /api/v1/research-works/w1/team": [
+        () =>
+          json(
+            200,
+            teamOf({
+              can_manage: true,
+              team_revision: 4,
+              assignments: [supervisor],
+            }),
+          ),
+        () =>
+          json(
+            200,
+            teamOf({
+              can_manage: true,
+              team_revision: 5,
+              assignments: [supervisor, examiner],
+            }),
+          ),
+      ],
+      "GET /api/v1/research-works/w1/candidates": () =>
+        json(200, {
+          items: [{ id: "u7", display_name: "Sam Supervisor" }],
+          page: 1,
+          page_size: 20,
+          total: 1,
+        }),
+      "POST /api/v1/research-works/w1/assignments": () =>
+        json(201, { team_revision: 5, assignment: examiner, replaced: null }),
+    });
+    renderAt("/research-works/w1");
+
+    const panel = await people();
+    fireEvent.click(
+      within(panel).getByRole("button", { name: "Assign examiner" }),
+    );
+    expect(
+      await within(panel).findByText(
+        "Only people with the Supervisor role in this department are listed.",
+      ),
+    ).toBeInTheDocument();
+    const person = within(panel).getByRole("combobox", { name: "Person" });
+    await within(panel).findByRole("option", { name: "Sam Supervisor" });
+    fireEvent.change(person, { target: { value: "u7" } });
+    fireEvent.click(
+      within(panel).getAllByRole("button", { name: "Assign examiner" }).at(-1)!,
+    );
+
+    await vi.waitFor(() =>
+      expect(
+        within(panel).getByRole("list", { name: "Current team" }),
+      ).toHaveTextContent("Sam SupervisorExaminer"),
+    );
+    const post = calls.find((call) => call.key.startsWith("POST"));
+    expect(JSON.parse(String(post?.init?.body))).toMatchObject({
+      role: "examiner",
+      user_id: "u7",
+      team_revision: 4,
+    });
+  });
+
   it("requires a reason before replacing someone and sends nothing without one", async () => {
     const calls = mockApi({
       "GET /api/v1/me": coordinator,

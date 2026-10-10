@@ -182,12 +182,25 @@ def condition(principal: Principal, key: ViewKey, *, now: datetime) -> ColumnEle
         if key == "mine":
             return and_(in_department, or_(_works.c.owner_user_id == me, _co_researcher(principal)))
         return and_(in_department, _works.c.owner_user_id == me, responsible == "owner")
-    for capability, assigned in ASSIGNED_AS.items():
-        if principal.can(capability):
-            mine = and_(in_department, _assigned_to(principal, assigned))
-            if key == "assigned":
-                return mine
-            return and_(mine, responsible == assigned, not_own)
+    # A supervisor acts as supervisor and as examiner (RM-100), possibly on the same work.
+    positions = [
+        assigned for capability, assigned in ASSIGNED_AS.items() if principal.can(capability)
+    ]
+    if positions:
+        if key == "assigned":
+            return and_(
+                in_department, or_(*(_assigned_to(principal, position) for position in positions))
+            )
+        return and_(
+            in_department,
+            not_own,
+            or_(
+                *(
+                    and_(_assigned_to(principal, position), responsible == position)
+                    for position in positions
+                )
+            ),
+        )
     if principal.can(Capability.WORKSPACE_DEPARTMENT):
         if key == "department":
             return in_department

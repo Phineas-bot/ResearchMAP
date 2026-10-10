@@ -12,7 +12,7 @@ This document defines actor responsibilities, authorization boundaries and the m
 |---|---|
 | Researcher | BSc, Master's or faculty researcher participating in ResearchWorks |
 | Supervisor | Guides and reviews assigned research |
-| Reviewer / Examiner | Evaluates authorized submissions and evidence |
+| Reviewer / Examiner | Evaluates authorized submissions and evidence *(Superseded by RM-100: the Supervisor role now examines; see [V1 implementation policies §1.4](../product/v1-implementation-policies.md#14-supervisors-also-examine).)* |
 | Department Coordinator | Reviews proposals, assigns staff and oversees department workflows |
 | Faculty Administrator / Dean | Manages standards, escalations, final approval and publication governance |
 | Research Administrator | Imports historical work, validates metadata and curates research knowledge |

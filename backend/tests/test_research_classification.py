@@ -289,7 +289,7 @@ def test_who_may_propose_decide_or_only_read(
     with database.connect() as connection:
         cs = find_department_id(connection, science(database), "CS")
     person(
-        app_factory, "rex", "Rex Reviewer", [{"role_code": "reviewer", "department_id": str(cs)}]
+        app_factory, "rex", "Rex Reviewer", [{"role_code": "supervisor", "department_id": str(cs)}]
     )
     outsider = Actor(app_factory(), "mathematician").act_as("researcher")
     reviewer = Actor(app_factory(), "rex")

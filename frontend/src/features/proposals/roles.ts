@@ -1,6 +1,7 @@
 const ROLE_LABELS: Record<string, string> = {
   researcher: "Researcher",
   supervisor: "Supervisor",
+  // Retired by RM-100 (supervisors also examine); still named on earlier records.
   reviewer: "Reviewer / Examiner",
   department_coordinator: "Department Coordinator",
   faculty_administrator: "Faculty Administrator / Dean",

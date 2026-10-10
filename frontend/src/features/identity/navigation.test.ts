@@ -27,12 +27,18 @@ describe("role-aware navigation", () => {
       "Review queue",
       "Research portfolio",
     ]);
-    // Supervisors and examiners reach the same exact-version review workspace.
-    expect(navigationFor(["workspace.supervision"]).at(-1)).toEqual({
-      to: "/research-reviews",
-      label: "Supervision",
-      capability: "workspace.supervision",
-    });
+    // A supervisor supervises and examines (RM-100): one link to the review workspace.
+    expect(labels(["workspace.supervision", "workspace.review"])).toEqual([
+      "Dashboard",
+      "Discover",
+      "Supervision",
+    ]);
+    expect(
+      navigationFor(["workspace.supervision", "workspace.review"]).filter(
+        (item) => item.to === "/research-reviews",
+      ),
+    ).toHaveLength(1);
+    expect(labels(["workspace.review"])).toContain("Supervision");
     expect(labels(["workspace.faculty", "users.read_scoped"])).toEqual([
       "Dashboard",
       "Discover",

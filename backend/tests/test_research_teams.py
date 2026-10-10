@@ -34,7 +34,7 @@ class Cast:
     math: str
     sam: UUID  # Supervisor, Computer Science
     sue: UUID  # Supervisor, Computer Science
-    eve: UUID  # Reviewer / Examiner, Computer Science
+    eve: UUID  # Supervisor who examines, Computer Science
     cleo: UUID  # Researcher and Supervisor, Computer Science
 
 
@@ -54,7 +54,7 @@ def cast(app_factory: AppFactory, database: Engine, people: dict[str, UUID]) -> 
             app_factory, "sue", "Sue Supervisor", [{"role_code": "supervisor", "department_id": cs}]
         ),
         eve=person(
-            app_factory, "eve", "Eve Examiner", [{"role_code": "reviewer", "department_id": cs}]
+            app_factory, "eve", "Eve Examiner", [{"role_code": "supervisor", "department_id": cs}]
         ),
         cleo=person(
             app_factory,
@@ -216,7 +216,6 @@ def test_an_assigned_supervisor_sees_the_work_and_performs_its_stage(
 def test_assignment_rules_refuse_conflicts_and_ineligible_people(
     app_factory: AppFactory, database: Engine, people: dict[str, UUID], cast: Cast
 ) -> None:
-    grant(app_factory, cast.sam, "reviewer", department_id=cast.cs)
     grant(app_factory, cast.sam, "researcher", department_id=cast.cs)
     work_id = approved_work(app_factory)
     coordinator = Actor(app_factory(), "coordinator")
@@ -234,10 +233,16 @@ def test_assignment_rules_refuse_conflicts_and_ineligible_people(
             409,
             "assignment_conflict",
         ),
-        # Examiners need the Reviewer / Examiner role in the department.
-        (assign(coordinator, work_id, "examiner", cast.cleo, 2), 422, "team_change_invalid"),
-        # One person can't be both the supervisor and the examiner.
-        (assign(coordinator, work_id, "examiner", cast.sam, 2), 409, "assignment_conflict"),
+        # Examiners need the Supervisor role in the department (RM-100).
+        (
+            assign(coordinator, work_id, "examiner", people["coordinator"], 2),
+            422,
+            "team_change_invalid",
+        ),
+        # A co-researcher is never assigned, even holding the Supervisor role.
+        (assign(coordinator, work_id, "examiner", cast.cleo, 2), 409, "assignment_conflict"),
+        # Nobody holds the same position twice.
+        (assign(coordinator, work_id, "supervisor", cast.sam, 2), 409, "assignment_conflict"),
         # One active supervisor per work.
         (assign(coordinator, work_id, "supervisor", cast.sue, 2), 409, "assignment_role_filled"),
         # No role in the department.
@@ -350,7 +355,13 @@ def test_replacement_is_atomic_and_keeps_the_history(
         coordinator, work_id, "supervisor", cast.sue, 1, replaces=first["id"], reason="Busy."
     )
     ineligible = assign(
-        coordinator, work_id, "supervisor", cast.eve, 1, replaces=first["id"], reason=REASON
+        coordinator,
+        work_id,
+        "supervisor",
+        people["coordinator"],
+        1,
+        replaces=first["id"],
+        reason=REASON,
     )
     assert short.status_code == 422
     assert ineligible.status_code == 422
@@ -762,17 +773,26 @@ def test_candidates_are_coordinator_only_searchable_and_minimal(
     searched = body(coordinator.client.get(f"{url}?for=supervisor&q=sue"))
     paged = body(coordinator.client.get(f"{url}?for=supervisor&page_size=1&page=2"))
     researchers = body(coordinator.client.get(f"{url}?for=co_researcher"))
+    examiners = body(coordinator.client.get(f"{url}?for=examiner"))
 
     # The owner and the current supervisor are left out.
     assert [item["display_name"] for item in supervisors["items"]] == [
         "Cleo Colleague",
+        "Eve Examiner",
+        "Sue Supervisor",
+    ]
+    # The supervisor may also be the examiner (RM-100).
+    assert [item["display_name"] for item in examiners["items"]] == [
+        "Cleo Colleague",
+        "Eve Examiner",
+        "Sam Supervisor",
         "Sue Supervisor",
     ]
     assert set(supervisors["items"][0]) == {"id", "display_name"}
     assert [item["display_name"] for item in searched["items"]] == ["Sue Supervisor"]
     assert (paged["total"], [item["display_name"] for item in paged["items"]]) == (
-        2,
-        ["Sue Supervisor"],
+        3,
+        ["Eve Examiner"],
     )
     assert [item["display_name"] for item in researchers["items"]] == ["Cleo Colleague"]
     assert coordinator.client.get(f"{url}?for=supervisor&q=%25").json()["total"] == 0

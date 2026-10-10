@@ -178,8 +178,9 @@ research_participants = Table(
 )
 
 # ResearchWork-level supervisors and examiners. Assignments to review a specific
-# submission belong to review_supervision (RM-041). One active assignment per role, and
-# one per person, on a work. Rows are never deleted; only their end fields are set, once.
+# submission belong to review_supervision (RM-041). One active assignment per role on a
+# work; one person may hold both roles (RM-100). Rows are never deleted; only their end
+# fields are set, once.
 work_assignments = Table(
     "work_assignments",
     metadata,
@@ -200,14 +201,6 @@ work_assignments = Table(
         "uq_work_assignments_active_role",
         "research_work_id",
         "role",
-        unique=True,
-        postgresql_where=text("ended_at IS NULL"),
-        sqlite_where=text("ended_at IS NULL"),
-    ),
-    Index(
-        "uq_work_assignments_active_person",
-        "research_work_id",
-        "user_id",
         unique=True,
         postgresql_where=text("ended_at IS NULL"),
         sqlite_where=text("ended_at IS NULL"),

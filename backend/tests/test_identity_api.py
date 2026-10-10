@@ -203,7 +203,7 @@ def test_multi_role_user_can_switch_only_to_their_own_valid_roles(
         f"{API}/me/active-role", json={"assignment_id": supervisor}, headers=csrf(me)
     )
     assert switched.status_code == 200
-    assert switched.json()["capabilities"] == ["workspace.supervision"]
+    assert switched.json()["capabilities"] == ["workspace.review", "workspace.supervision"]
 
     with database.connect() as connection:
         someone_elses = connection.execute(
@@ -247,7 +247,7 @@ def test_revoked_and_expired_roles_cannot_be_exercised(
     expired = administrator.post(
         f"{API}/admin/users/{people['researcher']}/role-assignments",
         json={
-            "role_code": "reviewer",
+            "role_code": "department_coordinator",
             "department_id": cs,
             "starts_at": (utc_now() - timedelta(days=2)).isoformat(),
             "ends_at": (utc_now() - timedelta(days=1)).isoformat(),
@@ -255,7 +255,7 @@ def test_revoked_and_expired_roles_cannot_be_exercised(
         headers=csrf(admin_me),
     )
     assert expired.status_code == 201
-    assert "reviewer" not in [
+    assert "department_coordinator" not in [
         role["role_code"] for role in researcher.get(f"{API}/me").json()["roles"]
     ]
 

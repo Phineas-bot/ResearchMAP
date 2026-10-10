@@ -2,11 +2,12 @@
 
 - Only the Department Coordinator of the work's department changes the team, while the
   work is active.
-- A supervisor holds the Supervisor role in the work's department, an examiner the
-  Reviewer / Examiner role, and a co-researcher the Researcher role.
-- Each work has at most one active supervisor and one active examiner.
-- The owner and active co-researchers are never assigned, nobody is both the active
-  supervisor and the active examiner, and an assignee is never added as a co-researcher.
+- The supervisor and the examiner both hold the Supervisor role in the work's
+  department (RM-100), and a co-researcher the Researcher role.
+- Each work has at most one active supervisor and one active examiner. The same person
+  may hold both positions (owner decision, 2026-10-08).
+- The owner and active co-researchers are never assigned, and an assignee is never added
+  as a co-researcher.
 - Ending needs a trimmed reason of 10 to 2,000 characters. Replacing ends the old
   assignment and creates the new one in one transaction, with the work row locked, so a
   failed replacement leaves the original intact.
@@ -67,7 +68,7 @@ REASON_MAX = 2000
 CandidateFor = Literal["supervisor", "examiner", "co_researcher"]
 ROLE_NAMES: dict[str, str] = {
     "supervisor": "Supervisor",
-    "examiner": "Reviewer / Examiner",
+    "examiner": "Supervisor",
     "co_researcher": "Researcher",
 }
 
@@ -420,11 +421,8 @@ def assign(
             "assignment_conflict",
             "A co-researcher on this work can't be its supervisor or examiner.",
         )
-    held = team.assignment_of(user_id)
-    if held is not None:
-        raise _conflict(
-            "assignment_conflict", f"This person is already the {held.role} of this work."
-        )
+    if current is not None and current.user_id == user_id:
+        raise _conflict("assignment_conflict", f"This person is already the {role} of this work.")
     if replaces_id is None and current is not None:
         raise _conflict(
             "assignment_role_filled",
@@ -742,15 +740,20 @@ def candidates(
 ) -> tuple[list[tuple[UUID, str]], int]:
     """People the coordinator may add in this position: an identifier and a name only.
 
-    The owner, active co-researchers and active assignees are left out, because none
-    of them may take another position on the work.
+    The owner and active co-researchers are left out, as is whoever already holds this
+    position. A supervisor may also be the examiner (RM-100), but an assignee may not be a
+    co-researcher.
     """
     context = team_context(connection, principal, research_work_id, now=now)
     _govern(context)
     team = context.team
     taken: set[UUID] = {context.work.owner_user_id}
     taken |= {item.user_id for item in team.participants if item.ended_at is None}
-    taken |= {item.user_id for item in team.assignments if item.ended_at is None}
+    taken |= {
+        item.user_id
+        for item in team.assignments
+        if item.ended_at is None and (position == "co_researcher" or item.role == position)
+    }
     holders = role_holders(ROLE_CODES[position], now=now).subquery()
     people = (
         select(holders.c.user_id, holders.c.display_name)

@@ -131,7 +131,7 @@ def database(postgres_engine: Engine) -> Engine:
                 "proposal_text_embeddings, knowledge_index_versions, "
                 "proposal_versions, research_proposals, background_jobs, "
                 "outbox_events, stored_objects, audit_records, auth_sessions, email_sign_in_codes, "
-                "researcher_profiles, user_roles, users, academic_periods, "
+                "rm100_reviewer_grants, researcher_profiles, user_roles, users, academic_periods, "
                 "departments, faculties"
             )
         )

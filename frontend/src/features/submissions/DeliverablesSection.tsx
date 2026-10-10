@@ -186,7 +186,7 @@ export function DeliverablesSection({
           </ul>
           <p className="muted deliverables__note">
             {participant
-              ? "Files are kept exactly as uploaded and scanned for malware first. Until a version is submitted, only the researchers taking part in this work can see it; a submitted version is also visible to its reviewers and the work's governance staff."
+              ? "Files are kept exactly as uploaded and scanned for malware first. Until a version is submitted, only the researchers taking part in this work can see it; a submitted version is also visible to the work's supervisor, its examiner and its governance staff."
               : "Files are kept exactly as uploaded. You see a version once it has been submitted."}
           </p>
         </div>
