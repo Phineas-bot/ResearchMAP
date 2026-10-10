@@ -192,7 +192,7 @@ OPERATIONS: tuple[Operation, ...] = (
         "GET",
         "/audit-records",
         R,
-        "Audit records within your governance scope.",
+        "Audit records for your administrator role (RM-102).",
     ),
     # Proposals
     _op("list_proposals", "GET", "/proposals", R, "Proposals your role can see."),

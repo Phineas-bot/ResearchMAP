@@ -951,14 +951,14 @@
           "expected_http_status": 403
         },
         "department_coordinator": {
-          "result": "allow",
+          "result": "deny",
           "evidence": "backend/tests/test_notifications_audit.py::test_governance_audit_search_is_authorized_scoped_and_minimal",
-          "expected_http_status": 200
+          "expected_http_status": 403
         },
         "faculty_administrator": {
-          "result": "allow",
+          "result": "deny",
           "evidence": "backend/tests/test_notifications_audit.py::test_governance_audit_search_is_authorized_scoped_and_minimal",
-          "expected_http_status": 200
+          "expected_http_status": 403
         },
         "research_administrator": {
           "result": "allow",
@@ -976,8 +976,6 @@
         "backend/tests/test_release_authorization_matrix.py::test_release_matrix_protected_actions_require_authentication"
       ],
       "allowed_roles": [
-        "department_coordinator",
-        "faculty_administrator",
         "research_administrator",
         "system_administrator"
       ],

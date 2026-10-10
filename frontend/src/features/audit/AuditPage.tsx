@@ -7,32 +7,54 @@ import { z } from "zod";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { ErrorSummary } from "../../ui/ErrorSummary";
-import { Field } from "../../ui/Field";
+import { Field, SelectInput } from "../../ui/Field";
 import { summaryItems, type FormField } from "../../ui/forms";
 import { PageHeader } from "../../ui/PageHeader";
 import { EmptyState, ProblemNotice, Skeleton } from "../../ui/States";
 import { ExactTime } from "../../ui/When";
+import type { Me } from "../identity/api";
+import { roleLabel } from "../proposals/roles";
 import { auditKeys, searchAudit, type AuditFilters } from "./api";
+
+// Every role an audit record can name, including the retired reviewer role.
+const ACTOR_ROLES = [
+  "researcher",
+  "supervisor",
+  "reviewer",
+  "department_coordinator",
+  "faculty_administrator",
+  "research_administrator",
+  "system_administrator",
+] as const;
 
 const schema = z.object({
   action: z.string().trim().max(100, "Use 100 characters or fewer."),
-  target_id: z
+  actor_role: z
     .string()
-    .trim()
-    .refine((value) => value === "" || z.uuid().safeParse(value).success, {
-      message: "Enter a UUID or leave this blank.",
-    }),
-  correlation_id: z.string().trim().max(64, "Use 64 characters or fewer."),
+    .refine(
+      (value) =>
+        value === "" || (ACTOR_ROLES as readonly string[]).includes(value),
+      { message: "Choose a role from the list." },
+    ),
+  actor_name: z.string().trim().max(200, "Use 200 characters or fewer."),
 });
 
-const EMPTY: AuditFilters = { action: "", target_id: "", correlation_id: "" };
+const EMPTY: AuditFilters = { action: "", actor_role: "", actor_name: "" };
 const FIELDS = [
   { name: "action", id: "audit-action", label: "Action" },
-  { name: "target_id", id: "audit-target", label: "Target ID" },
-  { name: "correlation_id", id: "audit-correlation", label: "Correlation ID" },
+  { name: "actor_role", id: "audit-actor-role", label: "Actor role" },
+  { name: "actor_name", id: "audit-actor-name", label: "Actor name" },
 ] as const satisfies readonly FormField<AuditFilters>[];
 
-export function AuditPage() {
+// RM-102: each institution administrator sees one part of the audit.
+const DESCRIPTIONS: Record<string, string> = {
+  system_administrator:
+    "Search the permanent record of account, organization and agent activity.",
+  research_administrator:
+    "Search the permanent record of research and governance activity across the institution. Account, organization and agent activity is for the System Administrator.",
+};
+
+export function AuditPage({ me }: { me: Me }) {
   const [filters, setFilters] = useState<AuditFilters>(EMPTY);
   const [focusKey, setFocusKey] = useState(0);
   const form = useForm<AuditFilters>({
@@ -50,7 +72,10 @@ export function AuditPage() {
     <div className="page audit-page">
       <PageHeader
         title="Governance audit"
-        description="Search immutable evidence available to your current governance role and scope."
+        description={
+          DESCRIPTIONS[me.active_role?.role_code ?? ""] ??
+          "Only research and system administrators can search the audit."
+        }
       />
       <form
         className="panel audit-search"
@@ -74,21 +99,26 @@ export function AuditPage() {
             <input className="input" {...form.register("action")} />
           </Field>
           <Field
-            id="audit-target"
-            label="Target ID"
-            error={form.formState.errors.target_id?.message}
+            id="audit-actor-role"
+            label="Actor role"
+            error={form.formState.errors.actor_role?.message}
           >
-            <input className="input mono" {...form.register("target_id")} />
+            <SelectInput {...form.register("actor_role")}>
+              <option value="">Any role</option>
+              {ACTOR_ROLES.map((code) => (
+                <option key={code} value={code}>
+                  {roleLabel(code)}
+                </option>
+              ))}
+            </SelectInput>
           </Field>
           <Field
-            id="audit-correlation"
-            label="Correlation ID"
-            error={form.formState.errors.correlation_id?.message}
+            id="audit-actor-name"
+            label="Actor name"
+            hint="Part of a person's name."
+            error={form.formState.errors.actor_name?.message}
           >
-            <input
-              className="input mono"
-              {...form.register("correlation_id")}
-            />
+            <input className="input" {...form.register("actor_name")} />
           </Field>
           <div className="form-actions">
             <Button type="submit" variant="primary">
@@ -115,9 +145,7 @@ export function AuditPage() {
         />
       ) : records.data.items.length === 0 ? (
         <EmptyState icon="search" title="No audit records found">
-          <p>
-            Try broader search terms within your authorized governance scope.
-          </p>
+          <p>Try fewer or broader filters.</p>
         </EmptyState>
       ) : (
         <div className="rows audit-rows">

@@ -1546,8 +1546,22 @@ describe("accessibility of the restyled screens", () => {
           capabilities: ["workspace.department", "users.read_scoped"],
         }),
       );
+    const researchAdministrator = role(
+      "research_administrator",
+      "Research Administrator",
+      "a-administer",
+    );
+    const asResearchAdministrator = () =>
+      json(
+        200,
+        me({
+          active_role: researchAdministrator,
+          roles: [researchAdministrator],
+          capabilities: ["workspace.research_administration"],
+        }),
+      );
     mockApi({
-      "GET /api/v1/me": [asCoordinator, asCoordinator],
+      "GET /api/v1/me": [asCoordinator, asResearchAdministrator],
       "GET /api/v1/notifications": () =>
         json(200, {
           items: [

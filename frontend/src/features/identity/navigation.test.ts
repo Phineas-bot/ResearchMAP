@@ -22,7 +22,6 @@ describe("role-aware navigation", () => {
       "Dashboard",
       "Discover",
       "Coverage",
-      "Audit",
       "Historical import",
       "Review queue",
       "Research portfolio",
@@ -43,13 +42,19 @@ describe("role-aware navigation", () => {
       "Dashboard",
       "Discover",
       "Coverage",
-      "Audit",
       "Historical import",
       "Research portfolio",
       "Research reviews",
       "Standards",
       "Publication requests",
     ]);
+  });
+
+  it("offers the audit only to institution administrators (RM-102)", () => {
+    expect(labels(["workspace.research_administration"])).toContain("Audit");
+    expect(labels(["identity.administration"])).toContain("Audit");
+    expect(labels(["workspace.department"])).not.toContain("Audit");
+    expect(labels(["workspace.faculty"])).not.toContain("Audit");
   });
 
   it("gives system administrators no academic workspace", () => {

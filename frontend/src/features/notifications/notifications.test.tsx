@@ -98,20 +98,20 @@ describe("notification centre", () => {
 });
 
 describe("governance audit", () => {
-  it("is available to governance roles and searches approved summary fields", async () => {
-    const coordinator: RoleAssignment = role(
-      "department_coordinator",
-      "Department Coordinator",
-      "coordinate",
+  it("lets an institution administrator search by action, actor role and actor name", async () => {
+    const researchAdministrator: RoleAssignment = role(
+      "research_administrator",
+      "Research Administrator",
+      "administer",
     );
     const calls = mockApi({
       "GET /api/v1/me": () =>
         json(
           200,
           me({
-            active_role: coordinator,
-            roles: [coordinator],
-            capabilities: ["workspace.department", "users.read_scoped"],
+            active_role: researchAdministrator,
+            roles: [researchAdministrator],
+            capabilities: ["workspace.research_administration"],
           }),
         ),
       "GET /api/v1/notifications": () =>
@@ -121,6 +121,8 @@ describe("governance audit", () => {
           return json(200, { items: [], page: 1, page_size: 50, total: 0 });
         }
         expect(url.searchParams.get("action")).toBe("proposal.submitted");
+        expect(url.searchParams.get("actor_role")).toBe("researcher");
+        expect(url.searchParams.get("actor_name")).toBe("Rui");
         return json(200, {
           items: [
             {
@@ -145,8 +147,19 @@ describe("governance audit", () => {
     });
 
     renderAt("/audit");
+    expect(
+      await screen.findByText(
+        /research and governance activity across the institution/,
+      ),
+    ).toBeInTheDocument();
     fireEvent.change(await screen.findByLabelText("Action"), {
       target: { value: "proposal.submitted" },
+    });
+    fireEvent.change(screen.getByLabelText("Actor role"), {
+      target: { value: "researcher" },
+    });
+    fireEvent.change(screen.getByLabelText(/Actor name/), {
+      target: { value: " Rui " },
     });
     fireEvent.click(screen.getByRole("button", { name: "Search audit" }));
 

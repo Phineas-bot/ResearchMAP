@@ -129,7 +129,7 @@ function AuthenticatedApp({ me }: { me: Me }) {
         <Route path="coverage" element={<CoveragePage me={me} />} />
         <Route path="collaboration" element={<CollaborationPage me={me} />} />
         <Route path="notifications" element={<NotificationsPage me={me} />} />
-        <Route path="audit" element={<AuditPage />} />
+        <Route path="audit" element={<AuditPage me={me} />} />
         <Route path="imports" element={<ImportsPage me={me} />} />
         <Route path="imports/:batchId" element={<ImportBatchPage me={me} />} />
         <Route

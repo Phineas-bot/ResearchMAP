@@ -125,6 +125,23 @@ Each record holds:
 
 A PostgreSQL trigger rejects any `UPDATE` or `DELETE` on the table.
 
+### Searching the audit (RM-102)
+
+Owner decisions of 2026-10-10, recorded on #121. `GET /api/v1/audit-records` is for institution administrators only; every other role gets `403 forbidden`, and the navigation shows Audit only to these two.
+
+| Active role | Sees |
+| --- | --- |
+| System Administrator | Account, organization and agent records: actions starting `identity.`, `organization.` or `agent.`. |
+| Research Administrator | Every other record, across the institution. |
+
+Records an agent caused under another action, such as `proposal.created`, stay with the research administrator and carry `via_agent: true`.
+
+Filters, all optional and combined: `action` (part of the action, ignoring case), `actor_role` (exact role code), `actor_name` (part of the actor's display name, ignoring case), `target_type`, `target_id`, `actor_user_id`, `correlation_id` (the request ID), `occurred_from`, `occurred_to` and `result`. `%` and `_` match literally. Visibility, filters and paging (`page`, `page_size` up to 100) are applied in one query, newest first, so `total` counts exactly the matching records the role may see.
+
+Each item has only `id`, `actor` (`user_id`, `display_name`, `role`), `action`, `target` (`type`, `id`), `occurred_at`, `result`, `correlation_id` and `via_agent`: never the record's details. `result` is the first of the details' `result`, `outcome`, `decision`, `to_status`, `status` or `next_status`, otherwise the action's last part, in lower case.
+
+The Audit page searches by Action, Actor role and Actor name.
+
 ## Connected agents (RM-098)
 
 A person can connect an AI agent through MCP and OAuth; see [Agent access](agent-access.md) and ADR-016.

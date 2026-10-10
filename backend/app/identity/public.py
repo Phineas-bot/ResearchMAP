@@ -111,6 +111,7 @@ __all__ = [
     "require_capability",
     "require_principal",
     "role_holders",
+    "users_named",
     "utc_now",
 ]
 
@@ -292,6 +293,14 @@ def role_holders(role_code: str, *, now: datetime) -> Select[UUID, UUID | None, 
             or_(user_roles.c.ends_at.is_(None), user_roles.c.ends_at > now),
         )
     )
+
+
+def users_named(fragment: str) -> Select[UUID]:
+    """Ids of users whose display name contains ``fragment``, ignoring case (RM-102).
+
+    A query builder, so the caller filters and pages in one query.
+    """
+    return select(users.c.id).where(users.c.display_name.icontains(fragment, autoescape=True))
 
 
 @dataclass(frozen=True, slots=True)
