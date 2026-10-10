@@ -1,3 +1,4 @@
+import logging
 from dataclasses import replace
 from typing import Annotated
 from uuid import UUID
@@ -56,6 +57,7 @@ from app.identity.views import me_view, researcher_profile_view
 from app.integrations.public import MailDeliveryError, MailSender
 from app.system.problems import ApplicationProblem
 
+LOGGER = logging.getLogger(__name__)
 router = APIRouter()
 
 EngineDependency = Annotated[Engine, Depends(database_engine)]
@@ -170,16 +172,19 @@ def request_password_reset_route(
     sender: Mail,
     engine: EngineDependency,
 ) -> dict[str, str]:
-    """RM-104: always the same answer, so nothing is revealed about accounts."""
+    """RM-104: always the same answer, so nothing is revealed about accounts.
+
+    Only eligible accounts are emailed, so a delivery failure is never reported to the
+    caller: it would show that the account exists. The transaction rolls back (no link
+    exists that nobody received) and the failure is logged for operators.
+    """
     if not settings.enabled:
         raise _RESET_UNAVAILABLE
     try:
         with engine.begin() as connection:
             request_reset(connection, sender, settings, email=body.email, now=utc_now())
-    except MailDeliveryError as error:
-        raise ApplicationProblem(
-            503, "email_unavailable", "We couldn't send the email right now. Try again later."
-        ) from error
+    except MailDeliveryError:
+        LOGGER.warning("password reset email not sent; no link was created")
     return {"status": "accepted"}
 
 

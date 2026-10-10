@@ -258,7 +258,8 @@ def test_a_failed_email_leaves_no_link(
 
     response = ask(broken)
 
-    assert (response.status_code, body(response)["error"]["code"]) == (503, "email_unavailable")
+    # The same answer as for an unknown address: a failure would reveal the account.
+    assert (response.status_code, body(response)) == (202, {"status": "accepted"})
     assert tokens(database, people["researcher"]) == []
 
 
@@ -288,6 +289,11 @@ def test_settings_need_an_origin() -> None:
         PasswordResetSettings.from_environment({"PUBLIC_BASE_URL": "ftp://example.edu/path"})
     # Without a mail server it is off, so a deployment that sets PUBLIC_BASE_URL only for
     # agent access still starts.
+    # Plain http only on this computer: elsewhere the reset page could be replaced.
+    for origin in ("http://localhost:3000", "http://127.0.0.1:8080", "http://[::1]:3000"):
+        assert PasswordResetSettings.from_environment({"PUBLIC_BASE_URL": origin}).enabled
+    for origin in ("http://researchmap.example.edu", "http://10.0.0.5:3000"):
+        assert not PasswordResetSettings.from_environment({"PUBLIC_BASE_URL": origin}).enabled
     configured = PasswordResetSettings("https://r.example.edu")
     assert configured.requiring_mail(True) is configured
     assert configured.requiring_mail(False).enabled is False

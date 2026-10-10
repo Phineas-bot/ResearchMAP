@@ -17,12 +17,14 @@ Owner decisions, 2026-10-08 and 2026-10-10 (issue #121):
 """
 
 import hashlib
+import logging
 import os
 import re
 import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from sqlalchemy import Connection, func, select, update
@@ -35,10 +37,12 @@ from app.identity.tables import password_reset_tokens, users
 from app.integrations.public import MailMessage, MailSender
 from app.system.settings import ConfigurationError
 
+LOGGER = logging.getLogger(__name__)
 TOKEN_LIFETIME = timedelta(minutes=30)
 RESEND_INTERVAL = timedelta(minutes=2)
 HOURLY_LIMIT = 5
 TOKEN_BYTES = 32
+_LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
 _URL = re.compile(r"https?://[^\s?#/]+(?::\d+)?/?")
 
 
@@ -72,7 +76,10 @@ class PasswordResetSettings:
         PUBLIC_BASE_URL is also set for agent access, which needs no mail. Without reset,
         the sign-in page keeps telling people to ask an administrator.
         """
-        return self if mail_configured else PasswordResetSettings()
+        if mail_configured or not self.enabled:
+            return self
+        LOGGER.warning("password reset is off: it needs SMTP_HOST and MAIL_FROM")
+        return PasswordResetSettings()
 
     @classmethod
     def from_environment(cls, environ: Mapping[str, str] | None = None) -> "PasswordResetSettings":
@@ -83,11 +90,24 @@ class PasswordResetSettings:
                 "Invalid password reset configuration:\n- PUBLIC_BASE_URL must be an http or "
                 "https origin, such as https://researchmap.example.edu"
             )
+        if url is not None and not _secure_origin(url):
+            # Over plain http, anyone on the network could replace the reset page and read
+            # the token and the new password. Off, like without mail: never a cleartext link.
+            LOGGER.warning(
+                "password reset is off: PUBLIC_BASE_URL must use https outside localhost"
+            )
+            return cls()
         return cls(None if url is None else url.rstrip("/"))
 
     def link(self, token: str) -> str:
         assert self.base_url is not None
         return f"{self.base_url}/reset-password#token={token}"
+
+
+def _secure_origin(url: str) -> bool:
+    """https anywhere; plain http only on this computer, for development."""
+    parts = urlsplit(url)
+    return parts.scheme == "https" or parts.hostname in _LOOPBACK
 
 
 def token_hash(token: str) -> str:

@@ -52,11 +52,11 @@ This is configured with `EMAIL_SIGN_IN_DOMAINS` (for example `ictuniversity.edu.
 
 ## Forgotten passwords (RM-104)
 
-Owner decisions recorded on #121. Anyone with a password account can reset it from an emailed link. It's on when `PUBLIC_BASE_URL` (where links point) and a mail server (`SMTP_HOST`, `MAIL_FROM`) are both configured. Otherwise it's off, and the sign-in page still says to ask an administrator. `GET /auth/sign-in-options` reports `password_reset_enabled`, and the sign-in page shows "Forgot password?" only then.
+Owner decisions recorded on #121. Anyone with a password account can reset it from an emailed link. It's on when `PUBLIC_BASE_URL` (where links point) and a mail server (`SMTP_HOST`, `MAIL_FROM`) are both configured, and `PUBLIC_BASE_URL` uses https (plain http only on `localhost`, `127.0.0.1` or `::1`, for development). Otherwise it's off, with a warning in the log, and the sign-in page still says to ask an administrator. `GET /auth/sign-in-options` reports `password_reset_enabled`, and the sign-in page shows "Forgot password?" only then.
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /api/v1/auth/password-reset-requests` | `{"email"}`. Always `202 {"status": "accepted"}`, so it reveals nothing about accounts. An active password account is emailed a link; an account that signs in with a university email code is told so instead; unknown and inactive addresses get nothing. `503 email_unavailable` if the email can't be sent (then no link exists). |
+| `POST /api/v1/auth/password-reset-requests` | `{"email"}`. Always `202 {"status": "accepted"}`, so it reveals nothing about accounts. An active password account is emailed a link; an account that signs in with a university email code is told so instead; unknown and inactive addresses get nothing. If the email can't be sent, the answer is still `202` (anything else would reveal the account): no link is saved, and the failure is logged. |
 | `POST /api/v1/auth/password-resets` | `{"token", "new_password"}`. `204` on success. An invalid, used, cancelled or expired link gets `400 reset_link_invalid`; a weak password gets `422 validation_failed` naming `new_password` and leaves the link usable. |
 
 Both answer `404 password_reset_unavailable` while the feature is off, and neither is an agent tool.

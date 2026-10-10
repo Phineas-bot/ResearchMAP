@@ -99,7 +99,7 @@ export function ForgotPasswordPage() {
             />
             <ProblemNotice
               error={formLevelError(mutation.error)}
-              fallback="The reset link couldn't be sent. Try again."
+              fallback="Your request couldn't be sent. Try again."
             />
             <Field
               id="forgot-email"
