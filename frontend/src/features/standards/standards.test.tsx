@@ -292,6 +292,64 @@ describe("Faculty standards", () => {
     ]);
   });
 
+  it("shows a server validation error beside the rule field it names", async () => {
+    page({
+      "GET /api/v1/standard-profiles": () => json(200, { items: [] }),
+      "POST /api/v1/standard-profiles": () =>
+        json(422, {
+          error: {
+            code: "validation_failed",
+            message: "The request contains invalid fields.",
+            details: {
+              field_errors: [
+                {
+                  field: "body.rules.1.ABSTRACT_WORD_COUNT.minimum",
+                  message: "Input should be less than or equal to 1000000",
+                },
+              ],
+            },
+            request_id: "req-1",
+          },
+        }),
+    });
+    renderAt("/standards");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "New standard" }),
+    );
+    fireEvent.change(screen.getByLabelText("Submission requirement code"), {
+      target: { value: "FINAL_REPORT" },
+    });
+    const [first] = screen.getAllByRole("group");
+    fireEvent.change(within(first).getByLabelText("Title"), {
+      target: { value: "Abstract present" },
+    });
+    fireEvent.change(within(first).getByLabelText("Section title"), {
+      target: { value: "Abstract" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add rule" }));
+    const [, second] = screen.getAllByRole("group");
+    fireEvent.change(within(second).getByLabelText("Check"), {
+      target: { value: "ABSTRACT_WORD_COUNT" },
+    });
+    fireEvent.change(within(second).getByLabelText("Title"), {
+      target: { value: "Abstract length" },
+    });
+    fireEvent.change(within(second).getByLabelText("Minimum (optional)"), {
+      target: { value: "150" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create draft" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Input should be less than or equal to 1000000",
+    );
+    expect(
+      within(second).getByLabelText("Minimum (optional)"),
+    ).toHaveAccessibleDescription(
+      /Input should be less than or equal to 1000000/,
+    );
+  });
+
   it("activates a validated version from a future time read as UTC", async () => {
     const calls = page({
       "GET /api/v1/standard-profiles": () =>

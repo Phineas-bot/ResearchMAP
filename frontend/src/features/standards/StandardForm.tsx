@@ -1,10 +1,13 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { type ChangeEvent, useId, useState } from "react";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { z } from "zod";
 
 import { Button } from "../../ui/Button";
 import { ErrorSummary, type SummaryItem } from "../../ui/ErrorSummary";
 import { Field, SelectInput } from "../../ui/Field";
-import { formLevelError } from "../../ui/forms";
+import { formLevelError, serverFieldErrorPaths } from "../../ui/forms";
 import { ProblemNotice } from "../../ui/States";
 import type { Me } from "../identity/api";
 import { RULE_TYPES, SEVERITY } from "../compliance/labels";
@@ -235,6 +238,89 @@ function ruleProblems(rule: RuleDraft, n: number): Record<string, string> {
   return issues;
 }
 
+interface StandardFormValues {
+  research_type: ResearchType;
+  code: string;
+  rules: RuleDraft[];
+}
+
+const RULE_FIELDS = [
+  "title",
+  "value",
+  "alternatives",
+  "minimum",
+  "maximum",
+] as const;
+type RuleField = (typeof RULE_FIELDS)[number];
+
+/**
+ * The form's schema. Each rule is checked by `ruleProblems`, so a message can name the
+ * rule's position ("Give rule 2 a title."); the code is checked only when creating.
+ */
+function standardSchema(
+  creating: boolean,
+): z.ZodType<StandardFormValues, StandardFormValues> {
+  return z
+    .object({
+      research_type: z.enum([
+        "BSC_PROJECT",
+        "MASTERS_THESIS",
+        "FACULTY_RESEARCH",
+      ]),
+      code: z.string(),
+      rules: z.array(z.custom<RuleDraft>()).min(1).max(MAX_RULES),
+    })
+    .superRefine((values, context) => {
+      if (creating && !CODE.test(values.code.trim().toUpperCase())) {
+        context.addIssue({
+          code: "custom",
+          path: ["code"],
+          message:
+            "Enter the requirement code in capital letters, digits and underscores, such as FINAL_REPORT.",
+        });
+      }
+      values.rules.forEach((rule, index) => {
+        for (const [field, message] of Object.entries(
+          ruleProblems(rule, index + 1),
+        )) {
+          context.addIssue({
+            code: "custom",
+            path: ["rules", index, field],
+            message,
+          });
+        }
+      });
+    });
+}
+
+/** Where a server field error belongs: the API names a rule's fields by its own schema. */
+function ruleFieldOf(rule: RuleDraft, apiField: string): RuleField | null {
+  switch (apiField) {
+    case "title":
+    case "alternatives":
+      return apiField;
+    case "section_title":
+      return "value";
+    case "minimum":
+    case "maximum":
+      return isRange(rule.type) ? apiField : "value";
+    default:
+      return null;
+  }
+}
+
+function blankRule(taken: readonly RuleDraft[]): RuleDraft {
+  return {
+    key: newKey(),
+    id: freshId("REQUIRED_SECTION", taken),
+    type: "REQUIRED_SECTION",
+    title: "",
+    severity: "WARNING",
+    value: "",
+    ...EMPTY,
+  };
+}
+
 /**
  * Create a standard for one exact scope, or edit a draft's rules. Rule order is the
  * order findings are reported in.
@@ -253,35 +339,39 @@ export function StandardForm({
 }) {
   const formId = useId();
   const queryClient = useQueryClient();
-  const [researchType, setResearchType] = useState<ResearchType>("BSC_PROJECT");
-  const [code, setCode] = useState("");
-  const [rules, setRules] = useState<RuleDraft[]>(() =>
-    draft
-      ? draft.rules.map((rule) => draftOf(rule, newKey()))
-      : [
-          {
-            key: newKey(),
-            id: "required-section-1",
-            type: "REQUIRED_SECTION",
-            title: "",
-            severity: "WARNING",
-            value: "",
-            ...EMPTY,
-          },
-        ],
-  );
-  const [problems, setProblems] = useState<Record<string, string>>({});
   const [focusKey, setFocusKey] = useState(0);
+  const form = useForm<StandardFormValues>({
+    resolver: zodResolver(standardSchema(!draft)),
+    shouldFocusError: false,
+    defaultValues: {
+      research_type: "BSC_PROJECT",
+      code: "",
+      rules: draft
+        ? draft.rules.map((rule) => draftOf(rule, newKey()))
+        : [{ ...blankRule([]), id: "required-section-1" }],
+    },
+  });
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "rules",
+    keyName: "fieldKey",
+  });
+  const rules = useWatch({ control: form.control, name: "rules" });
+  const errors = form.formState.errors;
+
+  const fieldId = (name: string) => `${formId}-${name}`;
+  const ruleFieldId = (key: number, name: string) =>
+    `${formId}-rule-${key}-${name}`;
 
   const mutation = useMutation({
-    mutationFn: () => {
-      const payload = rules.map(ruleOf);
+    mutationFn: (values: StandardFormValues) => {
+      const payload = values.rules.map(ruleOf);
       return draft
         ? updateStandard(me.csrf_token, draft.id, payload)
         : createStandard(me.csrf_token, {
             faculty_id: facultyId,
-            research_type: researchType,
-            submission_requirement_code: code.trim(),
+            research_type: values.research_type,
+            submission_requirement_code: values.code.trim().toUpperCase(),
             rules: payload,
           });
     },
@@ -291,51 +381,68 @@ export function StandardForm({
       });
       onDone();
     },
+    onError: (error) => {
+      const current = form.getValues("rules");
+      const other: string[] = [];
+      const found = serverFieldErrorPaths(error);
+      for (const { field, message } of found) {
+        const parts = field.split(".");
+        if (field === "submission_requirement_code") {
+          form.setError("code", { type: "server", message });
+          continue;
+        }
+        const index = Number(parts[1]);
+        const rule = parts[0] === "rules" ? current[index] : undefined;
+        const target = rule ? ruleFieldOf(rule, parts[parts.length - 1]) : null;
+        if (target) {
+          form.setError(`rules.${index}.${target}`, {
+            type: "server",
+            message,
+          });
+        } else {
+          other.push(message);
+        }
+      }
+      if (other.length > 0) {
+        form.setError("root.server", {
+          type: "server",
+          message: other.join(" "),
+        });
+      }
+      if (found.length > 0) setFocusKey((count) => count + 1);
+    },
   });
 
-  const fieldId = (name: string) => `${formId}-${name}`;
-  const ruleFieldId = (rule: RuleDraft, name: string) =>
-    `${formId}-rule-${rule.key}-${name}`;
+  const summary: SummaryItem[] = [
+    ...(errors.code?.message
+      ? [{ fieldId: fieldId("code"), message: errors.code.message }]
+      : []),
+    ...fields.flatMap((field, index) =>
+      RULE_FIELDS.flatMap((name) => {
+        const message = errors.rules?.[index]?.[name]?.message;
+        return message
+          ? [{ fieldId: ruleFieldId(field.key, name), message }]
+          : [];
+      }),
+    ),
+    ...(errors.root?.server?.message
+      ? [{ message: errors.root.server.message }]
+      : []),
+  ];
 
-  function changeRule(key: number, change: Partial<RuleDraft>) {
-    setRules((current) =>
-      current.map((rule) => (rule.key === key ? { ...rule, ...change } : rule)),
-    );
-    setProblems({});
+  function edited() {
     mutation.reset();
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const issues: Record<string, string> = {};
-    if (!draft && !CODE.test(code.trim())) {
-      issues.code =
-        "Enter the requirement code in capital letters, digits and underscores, such as FINAL_REPORT.";
-    }
-    rules.forEach((rule, index) => {
-      for (const [name, message] of Object.entries(
-        ruleProblems(rule, index + 1),
-      )) {
-        issues[ruleFieldId(rule, name)] = message;
-      }
-    });
-    setProblems(issues);
-    if (Object.keys(issues).length > 0) {
-      setFocusKey((count) => count + 1);
-      return;
-    }
-    mutation.mutate();
-  }
-
-  const summary: SummaryItem[] = Object.entries(problems).map(
-    ([key, message]) => ({
-      fieldId: key === "code" ? fieldId("code") : key,
-      message,
-    }),
-  );
-
   return (
-    <form className="form standard-form" noValidate onSubmit={submit}>
+    <form
+      className="form standard-form"
+      noValidate
+      onSubmit={form.handleSubmit(
+        (values) => mutation.mutate(values),
+        () => setFocusKey((count) => count + 1),
+      )}
+    >
       <ErrorSummary
         action={draft ? "saving the draft" : "creating the standard"}
         items={summary}
@@ -348,12 +455,7 @@ export function StandardForm({
       {draft ? null : (
         <div className="standard-form__scope">
           <Field id={fieldId("type")} label="Research type">
-            <SelectInput
-              value={researchType}
-              onChange={(event) =>
-                setResearchType(event.target.value as ResearchType)
-              }
-            >
+            <SelectInput {...form.register("research_type")}>
               {Object.entries(RESEARCH_TYPES).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -365,47 +467,54 @@ export function StandardForm({
             id={fieldId("code")}
             label="Submission requirement code"
             hint="As the requirement is defined in the workflow, such as FINAL_REPORT."
-            error={problems.code}
+            error={errors.code?.message}
           >
             <input
               className="input mono"
-              value={code}
               autoComplete="off"
               spellCheck={false}
-              onChange={(event) => {
-                setCode(event.target.value.toUpperCase());
-                setProblems({});
-                mutation.reset();
-              }}
+              {...form.register("code", {
+                onChange: (event: ChangeEvent<HTMLInputElement>) => {
+                  form.setValue("code", event.target.value.toUpperCase());
+                  edited();
+                },
+              })}
             />
           </Field>
         </div>
       )}
       <ol className="standard-rules">
-        {rules.map((rule, index) => {
+        {fields.map((field, index) => {
+          const rule = rules[index] ?? field;
           const parameter = isRange(rule.type) ? null : PARAMETER[rule.type];
+          const ruleErrors = errors.rules?.[index];
           return (
-            <li key={rule.key}>
+            <li key={field.fieldKey}>
               <fieldset className="standard-rule">
                 <legend className="standard-rule__legend">
                   Rule {index + 1}
                 </legend>
                 <div className="standard-rule__grid">
-                  <Field id={ruleFieldId(rule, "type")} label="Check">
+                  <Field id={ruleFieldId(field.key, "type")} label="Check">
                     <SelectInput
-                      value={rule.type}
-                      onChange={(event) => {
-                        const type = event.target.value as RuleType;
-                        changeRule(rule.key, {
-                          type,
-                          value: "",
-                          ...EMPTY,
-                          id: freshId(
-                            type,
-                            rules.filter((other) => other.key !== rule.key),
-                          ),
-                        });
-                      }}
+                      {...form.register(`rules.${index}.type`, {
+                        onChange: (event: ChangeEvent<HTMLSelectElement>) => {
+                          const type = event.target.value as RuleType;
+                          const others = form
+                            .getValues("rules")
+                            .filter((_, other) => other !== index);
+                          form.setValue(
+                            `rules.${index}.id`,
+                            freshId(type, others),
+                          );
+                          form.setValue(`rules.${index}.value`, "");
+                          form.setValue(`rules.${index}.alternatives`, "");
+                          form.setValue(`rules.${index}.minimum`, "");
+                          form.setValue(`rules.${index}.maximum`, "");
+                          form.clearErrors(`rules.${index}`);
+                          edited();
+                        },
+                      })}
                     >
                       {Object.entries(RULE_TYPES).map(([value, label]) => (
                         <option key={value} value={value}>
@@ -415,14 +524,14 @@ export function StandardForm({
                     </SelectInput>
                   </Field>
                   {parameter ? (
-                    <Field id={ruleFieldId(rule, "severity")} label="Severity">
+                    <Field
+                      id={ruleFieldId(field.key, "severity")}
+                      label="Severity"
+                    >
                       <SelectInput
-                        value={rule.severity}
-                        onChange={(event) =>
-                          changeRule(rule.key, {
-                            severity: event.target.value as Severity,
-                          })
-                        }
+                        {...form.register(`rules.${index}.severity`, {
+                          onChange: edited,
+                        })}
                       >
                         {Object.entries(SEVERITY).map(([value, label]) => (
                           <option key={value} value={value}>
@@ -434,53 +543,48 @@ export function StandardForm({
                   ) : null}
                 </div>
                 <Field
-                  id={ruleFieldId(rule, "title")}
+                  id={ruleFieldId(field.key, "title")}
                   label="Title"
                   hint="Shown with each finding, such as “Includes a methodology section”."
-                  error={problems[ruleFieldId(rule, "title")]}
+                  error={ruleErrors?.title?.message}
                 >
                   <input
                     className="input"
-                    value={rule.title}
-                    onChange={(event) =>
-                      changeRule(rule.key, { title: event.target.value })
-                    }
+                    {...form.register(`rules.${index}.title`, {
+                      onChange: edited,
+                    })}
                   />
                 </Field>
                 {parameter ? (
                   <Field
-                    id={ruleFieldId(rule, "value")}
+                    id={ruleFieldId(field.key, "value")}
                     label={parameter.label}
                     hint={parameter.hint}
-                    error={problems[ruleFieldId(rule, "value")]}
+                    error={ruleErrors?.value?.message}
                   >
                     <input
                       className="input"
                       inputMode={
                         rule.type === "REQUIRED_SECTION" ? undefined : "numeric"
                       }
-                      value={rule.value}
-                      onChange={(event) =>
-                        changeRule(rule.key, { value: event.target.value })
-                      }
+                      {...form.register(`rules.${index}.value`, {
+                        onChange: edited,
+                      })}
                     />
                   </Field>
                 ) : null}
                 {rule.type === "REQUIRED_SECTION" ? (
                   <Field
-                    id={ruleFieldId(rule, "alternatives")}
+                    id={ruleFieldId(field.key, "alternatives")}
                     label="Other titles (optional)"
                     hint="Also accepted for this section, separated by commas, such as Related Work."
-                    error={problems[ruleFieldId(rule, "alternatives")]}
+                    error={ruleErrors?.alternatives?.message}
                   >
                     <input
                       className="input"
-                      value={rule.alternatives}
-                      onChange={(event) =>
-                        changeRule(rule.key, {
-                          alternatives: event.target.value,
-                        })
-                      }
+                      {...form.register(`rules.${index}.alternatives`, {
+                        onChange: edited,
+                      })}
                     />
                   </Field>
                 ) : null}
@@ -492,50 +596,43 @@ export function StandardForm({
                     </p>
                     <div className="standard-rule__grid">
                       <Field
-                        id={ruleFieldId(rule, "minimum")}
+                        id={ruleFieldId(field.key, "minimum")}
                         label="Minimum (optional)"
-                        error={problems[ruleFieldId(rule, "minimum")]}
+                        error={ruleErrors?.minimum?.message}
                       >
                         <input
                           className="input"
                           inputMode="numeric"
-                          value={rule.minimum}
-                          onChange={(event) =>
-                            changeRule(rule.key, {
-                              minimum: event.target.value,
-                            })
-                          }
+                          {...form.register(`rules.${index}.minimum`, {
+                            onChange: edited,
+                          })}
                         />
                       </Field>
                       <Field
-                        id={ruleFieldId(rule, "maximum")}
+                        id={ruleFieldId(field.key, "maximum")}
                         label="Maximum (optional)"
-                        error={problems[ruleFieldId(rule, "maximum")]}
+                        error={ruleErrors?.maximum?.message}
                       >
                         <input
                           className="input"
                           inputMode="numeric"
-                          value={rule.maximum}
-                          onChange={(event) =>
-                            changeRule(rule.key, {
-                              maximum: event.target.value,
-                            })
-                          }
+                          {...form.register(`rules.${index}.maximum`, {
+                            onChange: edited,
+                          })}
                         />
                       </Field>
                     </div>
                   </>
                 ) : null}
-                {rules.length > 1 ? (
+                {fields.length > 1 ? (
                   <div className="standard-rule__actions">
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={() => {
-                        setRules((current) =>
-                          current.filter((other) => other.key !== rule.key),
-                        );
-                        setProblems({});
+                        remove(index);
+                        form.clearErrors();
+                        edited();
                       }}
                     >
                       Remove rule {index + 1}
@@ -547,24 +644,11 @@ export function StandardForm({
           );
         })}
       </ol>
-      {rules.length < MAX_RULES ? (
+      {fields.length < MAX_RULES ? (
         <div>
           <Button
             size="sm"
-            onClick={() =>
-              setRules((current) => [
-                ...current,
-                {
-                  key: newKey(),
-                  id: freshId("REQUIRED_SECTION", current),
-                  type: "REQUIRED_SECTION",
-                  title: "",
-                  severity: "WARNING",
-                  value: "",
-                  ...EMPTY,
-                },
-              ])
-            }
+            onClick={() => append(blankRule(form.getValues("rules")))}
           >
             Add rule
           </Button>
