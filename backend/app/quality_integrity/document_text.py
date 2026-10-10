@@ -9,7 +9,9 @@ laid out unusually may need a reviewer's eye.
   letter case, chapter, section, part and appendix prefixes ("Chapter 2", "CHAPTER TWO",
   "Section 3.1"), leading numbering ("2.", "2.1", "II.", "a)"), punctuation and dashes
   are ignored. The whole line must match, so a sentence or a table-of-contents entry
-  with a page number ("Literature Review ..... 12") is not a heading. A short label
+  with a page number ("Literature Review ..... 12", or "Literature Review" followed by a
+  line holding only "12"), or any line after the "Table of Contents" heading on its page,
+  is not a heading. A short label
   before a colon also counts, so "Keywords: energy, sensors" has a Keywords section.
 - **Abstract.** From an "Abstract" heading (or a line starting "Abstract:") to the next
   heading-like line: a keywords line, a known front-matter or chapter heading, or a
@@ -52,6 +54,7 @@ _FIRST_CHAPTER = re.compile(r"^\s*chapter\s+(?:1|one|i)\b", re.IGNORECASE)
 _NUMBERED_HEADING = re.compile(r"^\s*\d+(?:\.\d+)*\.?\s+[A-Z]")
 _ITEM_SEPARATORS = re.compile(r"[,;•·|]")
 _DOT_LEADERS = re.compile(r"(?:\.\s*){4,}|…{2,}")
+_PAGE_NUMBER_LINE = re.compile(r"^(?:\d{1,4}|[ivxlcdm]{1,8})$", re.IGNORECASE)
 _TRAILING_PAGE = re.compile(r"\s(?:\d+|[ivxlcdm]+)\s*$", re.IGNORECASE)
 _BARE_CHAPTER = re.compile(
     rf"^\s*(?:chapter|section|part)\s+(?:\d+(?:\.\d+)*|[ivxlcdm]+|{_NUMBER_WORDS})\s*$",
@@ -84,6 +87,7 @@ FRONT_MATTER = frozenset(
     }
 )
 REFERENCE_HEADINGS = frozenset({"references", "bibliography", "reference list", "works cited"})
+CONTENTS_HEADINGS = frozenset({"table of contents", "contents"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,21 +139,28 @@ def word_count(text: str) -> int:
     return len(_WORD.findall(text.replace("\f", " ")))
 
 
-def location(text: str, start: int, end: int, *, paginated: bool) -> Location:
-    """Page-relative offsets for a PDF, like extracted spans; whole-text offsets otherwise."""
+def locations(text: str, start: int, end: int, *, paginated: bool) -> list[Location]:
+    """Where a stretch of text is, in the same form as extracted spans.
+
+    For a PDF, offsets are relative to their page, so a stretch crossing pages becomes one
+    location per page it touches. Other documents get one location in whole-text offsets.
+    """
     if not paginated:
-        return Location(None, start, end)
-    page_start = 0
+        return [Location(None, start, end)]
+    found: list[Location] = []
     page_number = 1
-    search = 0
-    while True:
-        found = text.find(PAGE_BREAK, search)
-        if found == -1 or found >= start:
+    page_start = 0
+    while page_start <= len(text):
+        page_break = text.find(PAGE_BREAK, page_start)
+        page_end = len(text) if page_break == -1 else page_break
+        low, high = max(start, page_start), min(end, page_end)
+        if low < high:
+            found.append(Location(page_number, low - page_start, high - page_start))
+        if page_break == -1 or page_end >= end:
             break
         page_number += 1
-        page_start = found + len(PAGE_BREAK)
-        search = page_start
-    return Location(page_number, start - page_start, end - page_start)
+        page_start = page_break + len(PAGE_BREAK)
+    return found
 
 
 def _contents_entry(text: str) -> bool:
@@ -159,9 +170,43 @@ def _contents_entry(text: str) -> bool:
     return bool(_TRAILING_PAGE.search(text)) and not _BARE_CHAPTER.match(text)
 
 
-def _is_heading_candidate(line: Line) -> bool:
-    stripped = line.text.strip()
-    return 0 < len(stripped) <= HEADING_MAX_CHARACTERS and not _contents_entry(stripped)
+def _contents_lines(all_lines: list[Line]) -> list[bool]:
+    """Which lines belong to a table of contents, and so are never headings.
+
+    A line is a contents entry when its page number is on the same line, when the next line
+    is only a page number (extraction often splits them), or, in a paginated PDF, when it
+    follows the "Table of Contents" heading on that heading's page. Text without pages has
+    no reliable end to a contents block, so only the first two rules apply to it.
+    """
+    paginated = any(line.text == "\f" for line in all_lines)
+    flags: list[bool] = []
+    in_contents = False
+    for index, line in enumerate(all_lines):
+        stripped = line.text.strip()
+        if line.text == "\f":
+            in_contents = False
+        following = next(
+            (item.text.strip() for item in all_lines[index + 1 :] if item.text.strip()), ""
+        )
+        flags.append(
+            bool(stripped)
+            and (
+                in_contents
+                or _contents_entry(stripped)
+                or (following != "\f" and bool(_PAGE_NUMBER_LINE.match(following)))
+            )
+        )
+        if paginated and not flags[-1] and normalize_heading(stripped) in CONTENTS_HEADINGS:
+            in_contents = True
+    return flags
+
+
+def _heading_candidates(all_lines: list[Line]) -> list[bool]:
+    """Which whole lines may be headings: short, and not part of a table of contents."""
+    return [
+        0 < len(line.text.strip()) <= HEADING_MAX_CHARACTERS and not contents
+        for line, contents in zip(all_lines, _contents_lines(all_lines), strict=True)
+    ]
 
 
 def _inline_label(line: Line) -> str | None:
@@ -175,19 +220,24 @@ def _inline_label(line: Line) -> str | None:
 def heading_lines(text: str, titles: Iterable[str]) -> list[Line]:
     """Every line that is one of these headings, tolerantly, or starts with one and a colon."""
     wanted = {normalize_heading(title) for title in titles} - {""}
+    all_lines = lines(text)
+    contents = _contents_lines(all_lines)
+    candidates = _heading_candidates(all_lines)
     found: list[Line] = []
-    for line in lines(text):
-        if _is_heading_candidate(line) and normalize_heading(line.text) in wanted:
+    for index, line in enumerate(all_lines):
+        if candidates[index] and normalize_heading(line.text) in wanted:
             found.append(line)
             continue
+        # A labelled line ("Abstract: This study…") may be long; it still can't be an entry
+        # of the table of contents.
         label = _inline_label(line)
-        if label is not None and normalize_heading(label) in wanted:
+        if not contents[index] and label is not None and normalize_heading(label) in wanted:
             found.append(line)
     return found
 
 
-def _ends_abstract(line: Line) -> bool:
-    if not _is_heading_candidate(line):
+def _ends_abstract(line: Line, candidate: bool) -> bool:
+    if not candidate:
         return False
     if _KEYWORDS_LINE.match(line.text) or _CHAPTER_LINE.match(line.text):
         return True
@@ -198,17 +248,20 @@ def _ends_abstract(line: Line) -> bool:
 
 def abstract_region(text: str) -> Region | None:
     all_lines = lines(text)
+    candidates = _heading_candidates(all_lines)
     for index, line in enumerate(all_lines):
         inline = _ABSTRACT_INLINE.match(line.text)
         if inline is not None:
             start = line.start + inline.start("text")
-        elif _is_heading_candidate(line) and normalize_heading(line.text) == "abstract":
+        elif candidates[index] and normalize_heading(line.text) == "abstract":
             start = line.end
         else:
             continue
         end = len(text)
-        for following in all_lines[index + 1 :]:
-            if _ends_abstract(following):
+        for following, candidate in zip(
+            all_lines[index + 1 :], candidates[index + 1 :], strict=True
+        ):
+            if _ends_abstract(following, candidate):
                 end = following.start
                 break
         return Region(start, end, word_count(text[start:end]))
@@ -218,11 +271,12 @@ def abstract_region(text: str) -> Region | None:
 def keywords(text: str) -> tuple[list[str], Region] | None:
     """The keyword list and where it is."""
     all_lines = lines(text)
+    candidates = _heading_candidates(all_lines)
     for index, line in enumerate(all_lines):
         match = _KEYWORDS_LINE.match(line.text)
         heading_only = (
             match is None
-            and _is_heading_candidate(line)
+            and candidates[index]
             and normalize_heading(line.text) in {"keywords", "key words", "index terms"}
         )
         if match is None and not heading_only:
@@ -245,11 +299,12 @@ def keywords(text: str) -> tuple[list[str], Region] | None:
 
 def main_text_region(text: str) -> Region | None:
     all_lines = lines(text)
+    candidates = _heading_candidates(all_lines)
     start = next(
         (
             line.start
-            for line in all_lines
-            if _is_heading_candidate(line)
+            for line, candidate in zip(all_lines, candidates, strict=True)
+            if candidate
             and (
                 normalize_heading(line.text) in {"introduction", "general introduction"}
                 or _FIRST_CHAPTER.match(line.text)
@@ -262,9 +317,9 @@ def main_text_region(text: str) -> Region | None:
     end = next(
         (
             line.start
-            for line in all_lines
+            for line, candidate in zip(all_lines, candidates, strict=True)
             if line.start > start
-            and _is_heading_candidate(line)
+            and candidate
             and normalize_heading(line.text) in REFERENCE_HEADINGS
         ),
         len(text),

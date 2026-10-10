@@ -21,7 +21,7 @@ from app.quality_integrity.document_text import (
     abstract_region,
     heading_lines,
     keywords,
-    location,
+    locations,
     main_text_region,
 )
 from app.quality_integrity.standards import RANGE_TYPES
@@ -163,8 +163,13 @@ def _located(item: Location, ordinal: int) -> dict[str, object]:
 
 
 def _text_evidence(source: ComplianceSource, start: int, end: int) -> dict[str, object]:
-    found = location(source.text, start, end, paginated=source.media_type == "application/pdf")
-    return {"source": "RM-107", "validation_state": "UNVERIFIED", "spans": [_located(found, 1)]}
+    """One span per page the stretch touches, each relative to its own page."""
+    found = locations(source.text, start, end, paginated=source.media_type == "application/pdf")
+    return {
+        "source": "RM-107",
+        "validation_state": "UNVERIFIED",
+        "spans": [_located(item, index) for index, item in enumerate(found, start=1)],
+    }
 
 
 def _measure(
@@ -273,11 +278,19 @@ def evaluate_rules(
             evidence = {
                 "source": "RM-107",
                 "validation_state": "UNVERIFIED",
+                # A heading is one line, so each match is one span.
                 "spans": [
-                    _located(
-                        location(source.text, line.start, line.end, paginated=paginated), index
+                    _located(item, index)
+                    for index, item in enumerate(
+                        (
+                            span
+                            for line in found
+                            for span in locations(
+                                source.text, line.start, line.end, paginated=paginated
+                            )
+                        ),
+                        start=1,
                     )
-                    for index, line in enumerate(found, start=1)
                 ],
             }
         elif kind == "REQUIRED_SECTION":
