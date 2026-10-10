@@ -9,7 +9,8 @@ laid out unusually may need a reviewer's eye.
   letter case, chapter, section, part and appendix prefixes ("Chapter 2", "CHAPTER TWO",
   "Section 3.1"), leading numbering ("2.", "2.1", "II.", "a)"), punctuation and dashes
   are ignored. The whole line must match, so a sentence or a table-of-contents entry
-  with a page number ("Literature Review ..... 12") is not a heading.
+  with a page number ("Literature Review ..... 12") is not a heading. A short label
+  before a colon also counts, so "Keywords: energy, sensors" has a Keywords section.
 - **Abstract.** From an "Abstract" heading (or a line starting "Abstract:") to the next
   heading-like line: a keywords line, a known front-matter or chapter heading, or a
   numbered heading.
@@ -27,6 +28,8 @@ from dataclasses import dataclass
 
 PAGE_BREAK = "\n\f\n"
 HEADING_MAX_CHARACTERS = 150
+# A label before a colon, such as "Keywords" in "Keywords: energy, sensors".
+INLINE_LABEL_MAX_CHARACTERS = 40
 
 _NUMBER_WORDS = (
     "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen"
@@ -161,14 +164,26 @@ def _is_heading_candidate(line: Line) -> bool:
     return 0 < len(stripped) <= HEADING_MAX_CHARACTERS and not _contents_entry(stripped)
 
 
+def _inline_label(line: Line) -> str | None:
+    """The label of a line such as "Keywords: energy, sensors" or "Abstract: This study…"."""
+    label, colon, _rest = line.text.partition(":")
+    if not colon or not 0 < len(label.strip()) <= INLINE_LABEL_MAX_CHARACTERS:
+        return None
+    return label
+
+
 def heading_lines(text: str, titles: Iterable[str]) -> list[Line]:
-    """Every line that is one of these headings, tolerantly."""
+    """Every line that is one of these headings, tolerantly, or starts with one and a colon."""
     wanted = {normalize_heading(title) for title in titles} - {""}
-    return [
-        line
-        for line in lines(text)
-        if _is_heading_candidate(line) and normalize_heading(line.text) in wanted
-    ]
+    found: list[Line] = []
+    for line in lines(text):
+        if _is_heading_candidate(line) and normalize_heading(line.text) in wanted:
+            found.append(line)
+            continue
+        label = _inline_label(line)
+        if label is not None and normalize_heading(label) in wanted:
+            found.append(line)
+    return found
 
 
 def _ends_abstract(line: Line) -> bool:

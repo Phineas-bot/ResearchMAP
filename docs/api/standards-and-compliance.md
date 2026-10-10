@@ -18,6 +18,8 @@ Owner decisions, 2026-10-09. The engine is `researchmap-compliance-v2`; reports 
 | `KEYWORD_COUNT` | `minimum` and/or `maximum` | Items in the line starting "Keywords", "Key words" or "Index terms" (or the line after such a heading), split on commas, semicolons and bullets. The finding lists them. |
 | `MAIN_TEXT_WORD_COUNT` | `minimum` and/or `maximum` | Words from the first "Introduction" or "Chapter 1" heading to the "References" or "Bibliography" heading (or the end), headings included. |
 
+The IT faculty's final-submission standards (RM-108) use these types; see [IT faculty standards](../standards/it-faculty-final-submissions.md).
+
 **Range semantics.** A range rule takes no severity of its own: below the minimum fails with severity `ERROR`; above the maximum fails with severity `WARNING`; otherwise it passes. Limits are whole numbers from 0 to 1,000,000, at least one is required, and the minimum can't exceed the maximum. Words are runs of letters and digits, keeping hyphenated words and contractions whole.
 
 **Evidence.** Text-based findings are read from the run's normalized text and are advisory and unverified, like extracted structure: a document laid out unusually may need a reviewer's eye. Missing evidence is `NOT_EVALUATED` with a reason (`text_unavailable`, `abstract_not_found`, `keywords_not_found`, `main_text_start_not_found`, or the existing page-count reasons), never an inferred pass or failure. A run without stored text keeps the earlier exact match on extracted headings for `REQUIRED_SECTION`. Structure and reference evidence from document processing is explicitly unverified and advisory. Missing evidence and DOCX pagination produce `NOT_EVALUATED`, never an inferred pass or failure.

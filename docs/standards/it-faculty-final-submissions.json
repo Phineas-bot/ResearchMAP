@@ -1,0 +1,454 @@
+{
+  "schema_version": 1,
+  "faculty_code": "IT",
+  "source": "The Complete Thesis Writing Guide — CS / IT / ICT (ICT University), as confirmed by the project owner on 2026-10-09 (RM-108). See it-faculty-final-submissions.md.",
+  "rationale": "IT faculty standards for final submissions from the institutional thesis guide (RM-108).",
+  "standards": [
+    {
+      "research_type": "BSC_PROJECT",
+      "submission_requirement_code": "FINAL_REPORT",
+      "rules": [
+        {
+          "id": "abstract",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Abstract present",
+          "section_title": "Abstract"
+        },
+        {
+          "id": "keywords",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Keywords present",
+          "section_title": "Keywords",
+          "alternatives": [
+            "Key words",
+            "Index Terms"
+          ]
+        },
+        {
+          "id": "chapter-introduction",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Chapter 1: General Introduction",
+          "section_title": "General Introduction",
+          "alternatives": [
+            "Introduction"
+          ]
+        },
+        {
+          "id": "chapter-literature-review",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Chapter 2: Literature Review",
+          "section_title": "Literature Review",
+          "alternatives": [
+            "Literature Review and Theoretical Study",
+            "Review of Literature",
+            "Related Work"
+          ]
+        },
+        {
+          "id": "chapter-methodology",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Chapter 3: Methodology",
+          "section_title": "Methodology",
+          "alternatives": [
+            "Research Methodology",
+            "Research Methodology, Tools, and System Design",
+            "Research Methodology and System Design",
+            "Methodology and Design"
+          ]
+        },
+        {
+          "id": "chapter-implementation",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Chapter 4: Implementation and Evaluation",
+          "section_title": "Implementation and System Evaluation",
+          "alternatives": [
+            "Implementation and Evaluation",
+            "Implementation",
+            "Implementation and Results",
+            "Results",
+            "Results and Discussion"
+          ]
+        },
+        {
+          "id": "chapter-conclusion",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Chapter 5: Conclusion",
+          "section_title": "Conclusion and Perspectives",
+          "alternatives": [
+            "Conclusion",
+            "Conclusions",
+            "General Conclusion",
+            "Conclusion and Recommendations"
+          ]
+        },
+        {
+          "id": "references",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "References present",
+          "section_title": "References",
+          "alternatives": [
+            "Bibliography",
+            "Reference List",
+            "References (Bibliography)"
+          ]
+        },
+        {
+          "id": "list-of-figures",
+          "type": "REQUIRED_SECTION",
+          "severity": "WARNING",
+          "title": "List of Figures present",
+          "section_title": "List of Figures"
+        },
+        {
+          "id": "list-of-tables",
+          "type": "REQUIRED_SECTION",
+          "severity": "WARNING",
+          "title": "List of Tables present",
+          "section_title": "List of Tables"
+        },
+        {
+          "id": "list-of-acronyms",
+          "type": "REQUIRED_SECTION",
+          "severity": "WARNING",
+          "title": "List of Acronyms present",
+          "section_title": "List of Acronyms",
+          "alternatives": [
+            "List of Abbreviations",
+            "List of Acronyms and Abbreviations",
+            "Abbreviations",
+            "Acronyms"
+          ]
+        },
+        {
+          "id": "acknowledgements",
+          "type": "REQUIRED_SECTION",
+          "severity": "WARNING",
+          "title": "Acknowledgements present",
+          "section_title": "Acknowledgements",
+          "alternatives": [
+            "Acknowledgments",
+            "Acknowledgement",
+            "Acknowledgment"
+          ]
+        },
+        {
+          "id": "pages",
+          "type": "PDF_PAGE_COUNT",
+          "title": "Length in pages",
+          "minimum": 40,
+          "maximum": 80
+        },
+        {
+          "id": "abstract-length",
+          "type": "ABSTRACT_WORD_COUNT",
+          "title": "Abstract length",
+          "minimum": 150,
+          "maximum": 250
+        },
+        {
+          "id": "keyword-count",
+          "type": "KEYWORD_COUNT",
+          "title": "Number of keywords",
+          "minimum": 5,
+          "maximum": 7
+        },
+        {
+          "id": "main-text-length",
+          "type": "MAIN_TEXT_WORD_COUNT",
+          "title": "Main-text length",
+          "minimum": 8000,
+          "maximum": 15000
+        }
+      ]
+    },
+    {
+      "research_type": "MASTERS_THESIS",
+      "submission_requirement_code": "MASTER_THESIS",
+      "rules": [
+        {
+          "id": "abstract",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Abstract present",
+          "section_title": "Abstract"
+        },
+        {
+          "id": "keywords",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Keywords present",
+          "section_title": "Keywords",
+          "alternatives": [
+            "Key words",
+            "Index Terms"
+          ]
+        },
+        {
+          "id": "chapter-introduction",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Chapter 1: General Introduction",
+          "section_title": "General Introduction",
+          "alternatives": [
+            "Introduction"
+          ]
+        },
+        {
+          "id": "chapter-literature-review",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Chapter 2: Literature Review",
+          "section_title": "Literature Review",
+          "alternatives": [
+            "Literature Review and Theoretical Study",
+            "Review of Literature",
+            "Related Work"
+          ]
+        },
+        {
+          "id": "chapter-methodology",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Chapter 3: Methodology",
+          "section_title": "Methodology",
+          "alternatives": [
+            "Research Methodology",
+            "Research Methodology, Tools, and System Design",
+            "Research Methodology and System Design",
+            "Methodology and Design"
+          ]
+        },
+        {
+          "id": "chapter-implementation",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Chapter 4: Implementation and Evaluation",
+          "section_title": "Implementation and System Evaluation",
+          "alternatives": [
+            "Implementation and Evaluation",
+            "Implementation",
+            "Implementation and Results",
+            "Results",
+            "Results and Discussion"
+          ]
+        },
+        {
+          "id": "chapter-conclusion",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Chapter 5: Conclusion",
+          "section_title": "Conclusion and Perspectives",
+          "alternatives": [
+            "Conclusion",
+            "Conclusions",
+            "General Conclusion",
+            "Conclusion and Recommendations"
+          ]
+        },
+        {
+          "id": "references",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "References present",
+          "section_title": "References",
+          "alternatives": [
+            "Bibliography",
+            "Reference List",
+            "References (Bibliography)"
+          ]
+        },
+        {
+          "id": "list-of-figures",
+          "type": "REQUIRED_SECTION",
+          "severity": "WARNING",
+          "title": "List of Figures present",
+          "section_title": "List of Figures"
+        },
+        {
+          "id": "list-of-tables",
+          "type": "REQUIRED_SECTION",
+          "severity": "WARNING",
+          "title": "List of Tables present",
+          "section_title": "List of Tables"
+        },
+        {
+          "id": "list-of-acronyms",
+          "type": "REQUIRED_SECTION",
+          "severity": "WARNING",
+          "title": "List of Acronyms present",
+          "section_title": "List of Acronyms",
+          "alternatives": [
+            "List of Abbreviations",
+            "List of Acronyms and Abbreviations",
+            "Abbreviations",
+            "Acronyms"
+          ]
+        },
+        {
+          "id": "acknowledgements",
+          "type": "REQUIRED_SECTION",
+          "severity": "WARNING",
+          "title": "Acknowledgements present",
+          "section_title": "Acknowledgements",
+          "alternatives": [
+            "Acknowledgments",
+            "Acknowledgement",
+            "Acknowledgment"
+          ]
+        },
+        {
+          "id": "pages",
+          "type": "PDF_PAGE_COUNT",
+          "title": "Length in pages",
+          "minimum": 60
+        },
+        {
+          "id": "abstract-length",
+          "type": "ABSTRACT_WORD_COUNT",
+          "title": "Abstract length",
+          "minimum": 250,
+          "maximum": 300
+        },
+        {
+          "id": "keyword-count",
+          "type": "KEYWORD_COUNT",
+          "title": "Number of keywords",
+          "minimum": 5,
+          "maximum": 7
+        },
+        {
+          "id": "main-text-length",
+          "type": "MAIN_TEXT_WORD_COUNT",
+          "title": "Main-text length",
+          "minimum": 15000,
+          "maximum": 40000
+        }
+      ]
+    },
+    {
+      "research_type": "FACULTY_RESEARCH",
+      "submission_requirement_code": "RESEARCH_OUTPUT",
+      "rules": [
+        {
+          "id": "abstract",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Abstract present",
+          "section_title": "Abstract"
+        },
+        {
+          "id": "keywords",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Keywords present",
+          "section_title": "Keywords",
+          "alternatives": [
+            "Key words",
+            "Index Terms"
+          ]
+        },
+        {
+          "id": "introduction",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Introduction",
+          "section_title": "Introduction"
+        },
+        {
+          "id": "related-work",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Related Work",
+          "section_title": "Related Work",
+          "alternatives": [
+            "Literature Review"
+          ]
+        },
+        {
+          "id": "methods",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Methods",
+          "section_title": "Methods",
+          "alternatives": [
+            "Materials and Methods",
+            "Methodology",
+            "Method"
+          ]
+        },
+        {
+          "id": "results",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Results",
+          "section_title": "Results",
+          "alternatives": [
+            "Results and Discussion"
+          ]
+        },
+        {
+          "id": "discussion",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Discussion",
+          "section_title": "Discussion",
+          "alternatives": [
+            "Results and Discussion"
+          ]
+        },
+        {
+          "id": "conclusion",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "Conclusion",
+          "section_title": "Conclusion",
+          "alternatives": [
+            "Conclusions",
+            "Conclusion and Future Work"
+          ]
+        },
+        {
+          "id": "references",
+          "type": "REQUIRED_SECTION",
+          "severity": "ERROR",
+          "title": "References present",
+          "section_title": "References",
+          "alternatives": [
+            "Bibliography",
+            "Reference List",
+            "References (Bibliography)"
+          ]
+        },
+        {
+          "id": "pages",
+          "type": "PDF_PAGE_COUNT",
+          "title": "Length in pages",
+          "minimum": 4,
+          "maximum": 12
+        },
+        {
+          "id": "abstract-length",
+          "type": "ABSTRACT_WORD_COUNT",
+          "title": "Abstract length",
+          "minimum": 150,
+          "maximum": 250
+        },
+        {
+          "id": "keyword-count",
+          "type": "KEYWORD_COUNT",
+          "title": "Number of keywords",
+          "minimum": 4,
+          "maximum": 6
+        }
+      ]
+    }
+  ]
+}

@@ -53,6 +53,16 @@ def test_only_whole_heading_lines_match_and_listed_alternatives_count() -> None:
     ]
 
 
+def test_a_label_before_a_colon_counts_as_its_heading() -> None:
+    text = "Abstract: This study measures energy.\nKeywords: energy, sensors\nNote: none."
+
+    assert [line.text for line in heading_lines(text, ["Keywords"])] == [
+        "Keywords: energy, sensors"
+    ]
+    assert len(heading_lines(text, ["Abstract"])) == 1
+    assert heading_lines(text, ["Introduction"]) == []
+
+
 def test_words_ignore_punctuation_and_keep_contractions_and_hyphens() -> None:
     assert word_count("Data-driven, low-cost: it's 2 tools.\fNext page") == 7
 
