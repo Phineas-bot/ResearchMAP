@@ -2,10 +2,14 @@ from __future__ import annotations
 
 import json
 import tempfile
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from tests.performance.bounded_load import (
+    HttpFetcher,
     Observation,
     percentile,
     reject_output_alias,
@@ -69,6 +73,57 @@ class BoundedLoadTests(unittest.TestCase):
             reject_output_alias(CONFIGURATION, [CONFIGURATION])
         with tempfile.TemporaryDirectory() as directory:
             reject_output_alias(Path(directory) / "report.json", [CONFIGURATION])
+
+
+class _Api(BaseHTTPRequestHandler):
+    """Counts sign-ins and answers a protected path only with the session cookie."""
+
+    sign_ins = 0
+    lock = threading.Lock()
+
+    def do_POST(self) -> None:
+        self.rfile.read(int(self.headers["Content-Length"]))
+        with _Api.lock:
+            _Api.sign_ins += 1
+        self.send_response(200)
+        self.send_header("Set-Cookie", "session=s1; Path=/; HttpOnly")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def do_GET(self) -> None:
+        signed_in = "session=s1" in (self.headers.get("Cookie") or "")
+        self.send_response(200 if signed_in else 401)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *args: object) -> None:
+        pass
+
+
+class HttpFetcherTests(unittest.TestCase):
+    def test_threads_share_one_sign_in(self) -> None:
+        """Sign-in is setup, not a measured target: concurrent workers must not repeat it.
+
+        Sign-in deliberately runs a slow password hash under a row lock, so ten workers
+        signing in at once queue behind each other and the last one can exceed the
+        request budget on a busy runner.
+        """
+        _Api.sign_ins = 0
+        server = ThreadingHTTPServer(("127.0.0.1", 0), _Api)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        fetcher = HttpFetcher(
+            f"http://127.0.0.1:{server.server_port}", "researcher@researchmap.test", "pw", 5
+        )
+        target = {"name": "workspace", "path": "/api/v1/proposals", "authenticated": True}
+
+        with ThreadPoolExecutor(max_workers=10) as executor:
+            observations = list(executor.map(fetcher, [target] * 40))
+
+        self.assertEqual(_Api.sign_ins, 1)
+        self.assertEqual({item.status for item in observations}, {200})
 
 
 if __name__ == "__main__":
