@@ -350,6 +350,122 @@ def _complete_unsubmitted_version(
     return owner, submission_id, version
 
 
+def test_range_rules_and_tolerant_headings_run_on_the_extracted_text(
+    app_factory,
+    database,
+    people,
+    submission_store: SubmissionFileStore,
+) -> None:
+    """RM-107 end to end: a standard with the new rule types checks a real extraction."""
+    dean = faculty_dean(app_factory, database, people)
+    payload = {
+        **standard_payload(str(science(database))),
+        "rules": [
+            {
+                "id": "literature",
+                "type": "REQUIRED_SECTION",
+                "severity": "ERROR",
+                "title": "Literature review",
+                "section_title": "Literature Review",
+                "alternatives": ["Related Work"],
+            },
+            {"id": "pages", "type": "PDF_PAGE_COUNT", "title": "Pages", "minimum": 3},
+            {
+                "id": "abstract",
+                "type": "ABSTRACT_WORD_COUNT",
+                "title": "Abstract length",
+                "minimum": 5,
+                "maximum": 300,
+            },
+            {"id": "keywords", "type": "KEYWORD_COUNT", "title": "Keywords", "maximum": 2},
+        ],
+    }
+    created = dean.client.post(f"{API}/standard-profiles", json=payload, headers=csrf(dean.me))
+    assert created.status_code == 201, created.text
+    draft = body(created)
+    assert draft["rules"][1] == {
+        "id": "pages",
+        "type": "PDF_PAGE_COUNT",
+        "title": "Pages",
+        "minimum": 3,
+    }
+    validated = dean.client.post(
+        f"{API}/standard-versions/{draft['id']}/validate", headers=csrf(dean.me)
+    )
+    assert validated.status_code == 200, validated.text
+    with database.begin() as connection:
+        connection.execute(
+            standard_activations.insert().values(
+                id=uuid4(),
+                profile_id=UUID(draft["profile_id"]),
+                standard_version_id=UUID(draft["id"]),
+                effective_at=utc_now() - timedelta(days=1),
+                rationale="Approved RM-107 test standard.",
+                activated_by=people["mathematician"],
+                activated_at=utc_now() - timedelta(days=1),
+            )
+        )
+    work_id = approved_work(app_factory)
+    assert relay_outbox(database, submission_outbox_handlers(), batch_size=200) >= 1
+    owner = Actor(app_factory(), "researcher")
+    moved(owner, work_id, "START_DRAFT_SUBMISSION", 0)
+    submission_id = open_submission(owner, work_id)
+    version = uploaded(owner, submission_id, pdf_bytes("Thesis"))
+    assert scan(database, submission_store) == ["succeeded"]
+    assert relay_outbox(database, processing_outbox_handlers(), batch_size=200) >= 1
+    parser = StubDocumentParser(
+        ExtractedDocument(
+            kind="pdf",
+            pages=(
+                ExtractedPage(
+                    1,
+                    "Abstract\nWe schedule heating with occupancy sensors.\n"
+                    "Keywords: energy; sensors; scheduling",
+                ),
+                ExtractedPage(2, "Chapter 2 — Related Work\nEarlier studies."),
+            ),
+            text=None,
+            warnings=(),
+        )
+    )
+    assert (
+        run_next_job(
+            database,
+            processing_job_handlers(submission_store, parser),
+            worker_id="rm107-processing",
+            lease_seconds=60,
+        )
+        == "succeeded"
+    )
+    queued = owner.client.post(
+        f"{API}/submission-versions/{version['id']}/compliance-checks",
+        headers=csrf(owner.me) | {"Idempotency-Key": "rm107-check"},
+    )
+    assert queued.status_code == 202, queued.text
+    assert (
+        run_next_job(
+            database, compliance_job_handlers(), worker_id="rm107-compliance", lease_seconds=60
+        )
+        == "succeeded"
+    )
+
+    report = owner.client.get(f"{API}/submission-versions/{version['id']}/compliance-reports")
+    [run] = body(report)["items"]
+    assert run["status"] == "COMPLETE"
+    assert run["engine_version"] == "researchmap-compliance-v2"
+    found = {item["rule_id"]: item for item in run["findings"]}
+    assert (found["literature"]["outcome"], found["literature"]["severity"]) == ("PASS", "ERROR")
+    assert found["literature"]["evidence"]["spans"][0]["page_number"] == 2
+    assert (found["pages"]["outcome"], found["pages"]["severity"]) == ("FAIL", "ERROR")
+    assert found["pages"]["actual_value"] == {"count": 2}
+    assert (found["abstract"]["outcome"], found["abstract"]["actual_value"]) == (
+        "PASS",
+        {"count": 6},
+    )
+    assert (found["keywords"]["outcome"], found["keywords"]["severity"]) == ("FAIL", "WARNING")
+    assert found["keywords"]["actual_value"]["keywords"] == ["energy", "sensors", "scheduling"]
+
+
 def test_pre_submission_check_is_idempotent_and_no_standard_is_explicit(
     app_factory,
     database,

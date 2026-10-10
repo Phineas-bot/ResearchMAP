@@ -60,12 +60,24 @@ function standings(
 function parameter(rule: Rule): Record<string, unknown> {
   switch (rule.type) {
     case "REQUIRED_SECTION":
-      return { section_title: rule.section_title };
+      return {
+        section_title: rule.section_title,
+        alternatives: rule.alternatives,
+      };
     case "MIN_REFERENCE_COUNT":
       return { minimum: rule.minimum };
     case "MAX_PDF_PAGE_COUNT":
       return { maximum: rule.maximum };
+    default:
+      return { minimum: rule.minimum, maximum: rule.maximum };
   }
+}
+
+/** A range's severity follows from the limit crossed (RM-107). */
+function severityText(rule: Rule): string {
+  return "severity" in rule
+    ? SEVERITY[rule.severity]
+    : "Error below the minimum, warning above the maximum";
 }
 
 function RuleList({ rules }: { rules: readonly Rule[] }) {
@@ -76,7 +88,7 @@ function RuleList({ rules }: { rules: readonly Rule[] }) {
           <strong>{rule.title}</strong>
           <span className="muted">
             {RULE_TYPES[rule.type]}: {expectedText(rule.type, parameter(rule))}{" "}
-            · {SEVERITY[rule.severity]}
+            · {severityText(rule)}
           </span>
         </li>
       ))}

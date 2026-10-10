@@ -1,7 +1,16 @@
 import { requestJson } from "../../api/client";
 
+/** Counts with an optional minimum and maximum (RM-107). */
+export type RangeRuleType =
+  | "PDF_PAGE_COUNT"
+  | "ABSTRACT_WORD_COUNT"
+  | "KEYWORD_COUNT"
+  | "MAIN_TEXT_WORD_COUNT";
 export type RuleType =
-  "REQUIRED_SECTION" | "MIN_REFERENCE_COUNT" | "MAX_PDF_PAGE_COUNT";
+  | "REQUIRED_SECTION"
+  | "MIN_REFERENCE_COUNT"
+  | "MAX_PDF_PAGE_COUNT"
+  | RangeRuleType;
 export type Severity = "INFO" | "WARNING" | "ERROR";
 export type RuleOutcome = "PASS" | "FAIL" | "NOT_EVALUATED";
 export type ComplianceStatus =

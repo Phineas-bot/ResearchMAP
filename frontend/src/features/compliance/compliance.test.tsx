@@ -195,6 +195,91 @@ describe("Compliance evidence", () => {
     expect(panel).not.toHaveTextContent(/compliant|score/i);
   });
 
+  it("shows range checks with their limits, count and where the text was found", async () => {
+    page([version()], {
+      "GET /api/v1/submission-versions/v1/compliance-reports": () =>
+        json(200, {
+          submission_version_id: "v1",
+          items: [
+            run({
+              findings: [
+                finding({
+                  rule_id: "abstract",
+                  rule_type: "ABSTRACT_WORD_COUNT",
+                  title: "Abstract length",
+                  severity: "ERROR",
+                  outcome: "FAIL",
+                  expected_value: { minimum: 150, maximum: 300 },
+                  actual_value: { count: 120 },
+                }),
+                finding({
+                  ordinal: 2,
+                  rule_id: "keywords",
+                  rule_type: "KEYWORD_COUNT",
+                  title: "Keywords",
+                  severity: "WARNING",
+                  outcome: "FAIL",
+                  expected_value: { maximum: 2 },
+                  actual_value: {
+                    count: 3,
+                    keywords: ["energy", "sensors", "scheduling"],
+                  },
+                }),
+                finding({
+                  ordinal: 3,
+                  rule_id: "literature",
+                  title: "Literature review",
+                  expected_value: {
+                    section_title: "Literature Review",
+                    alternatives: ["Related Work"],
+                  },
+                }),
+                finding({
+                  ordinal: 4,
+                  rule_id: "main-text",
+                  rule_type: "MAIN_TEXT_WORD_COUNT",
+                  title: "Main text",
+                  severity: "ERROR",
+                  outcome: "NOT_EVALUATED",
+                  expected_value: { minimum: 8000 },
+                  actual_value: { reason: "main_text_start_not_found" },
+                  evidence: {
+                    source: "RM-107",
+                    validation_state: "UNVERIFIED",
+                    spans: [],
+                  },
+                }),
+              ],
+            }),
+          ],
+        }),
+    });
+    renderAt("/research-works/w1");
+
+    const panel = await screen.findByRole("region", {
+      name: "Compliance check",
+    });
+    const [abstract, keywords, literature, main] = within(
+      within(panel).getByRole("list", { name: "Rules checked" }),
+    ).getAllByRole("listitem");
+    expect(abstract).toHaveTextContent("From 150 to 300 words in the abstract");
+    expect(abstract).toHaveTextContent("120 words in the abstract");
+    expect(abstract).toHaveTextContent("Page 2, characters 0–11");
+    expect(abstract).toHaveTextContent("Error");
+    expect(keywords).toHaveTextContent("At most 2 keywords");
+    expect(keywords).toHaveTextContent(
+      "3 keywords: energy, sensors, scheduling",
+    );
+    expect(keywords).toHaveTextContent("Warning");
+    expect(literature).toHaveTextContent(
+      "A section titled “Literature Review”, or “Related Work”",
+    );
+    expect(main).toHaveTextContent("At least 8,000 words in the main text");
+    expect(main).toHaveTextContent(
+      "No introduction or first chapter was found",
+    );
+  });
+
   it("says when no standard applied instead of showing an empty pass", async () => {
     page([version()], {
       "GET /api/v1/submission-versions/v1/compliance-reports": () =>

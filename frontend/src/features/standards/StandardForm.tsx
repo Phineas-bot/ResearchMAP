@@ -10,6 +10,7 @@ import type { Me } from "../identity/api";
 import { RULE_TYPES, SEVERITY } from "../compliance/labels";
 import {
   createStandard,
+  type RangeRuleType,
   type ResearchType,
   type Rule,
   type RuleType,
@@ -21,6 +22,18 @@ import { RESEARCH_TYPES } from "./labels";
 
 const MAX_RULES = 100;
 const CODE = /^[A-Z0-9_]{1,40}$/;
+const RANGE_MAX = 1_000_000;
+const MAX_ALTERNATIVES = 10;
+const RANGE_TYPES: readonly RangeRuleType[] = [
+  "PDF_PAGE_COUNT",
+  "ABSTRACT_WORD_COUNT",
+  "KEYWORD_COUNT",
+  "MAIN_TEXT_WORD_COUNT",
+];
+
+function isRange(type: RuleType): type is RangeRuleType {
+  return (RANGE_TYPES as readonly RuleType[]).includes(type);
+}
 
 interface RuleDraft {
   key: number;
@@ -30,12 +43,20 @@ interface RuleDraft {
   severity: Severity;
   /** The section title, or the number of references or pages. */
   value: string;
+  /** A required section's other titles, separated by commas (RM-107). */
+  alternatives: string;
+  /** A range check's limits; either may be empty, not both (RM-107). */
+  minimum: string;
+  maximum: string;
 }
 
-const PARAMETER: Record<RuleType, { label: string; hint?: string }> = {
+const PARAMETER: Record<
+  "REQUIRED_SECTION" | "MIN_REFERENCE_COUNT" | "MAX_PDF_PAGE_COUNT",
+  { label: string; hint?: string }
+> = {
   REQUIRED_SECTION: {
     label: "Section title",
-    hint: "Matched against extracted headings, ignoring case.",
+    hint: "Matched against whole lines, ignoring case, numbering such as “Chapter 2” and punctuation.",
   },
   MIN_REFERENCE_COUNT: { label: "Minimum number of references" },
   MAX_PDF_PAGE_COUNT: {
@@ -44,40 +65,107 @@ const PARAMETER: Record<RuleType, { label: string; hint?: string }> = {
   },
 };
 
+const RANGE_HINT: Record<RangeRuleType, string> = {
+  PDF_PAGE_COUNT:
+    "Counts the PDF's pages. Word files are reported as not evaluated.",
+  ABSTRACT_WORD_COUNT:
+    "Counts the words from the Abstract heading to the keywords or the next heading.",
+  KEYWORD_COUNT:
+    "Counts the items in the line starting “Keywords:”, separated by commas or semicolons.",
+  MAIN_TEXT_WORD_COUNT:
+    "Counts the words from the Introduction or Chapter 1 heading to the References heading.",
+};
+
+const EMPTY = { alternatives: "", minimum: "", maximum: "" };
+
+function listOf(value: string): string[] {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item !== "");
+}
+
 /** React keys for rule rows; ids can change with the rule's type, keys can't. */
 let lastKey = 0;
 const newKey = () => ++lastKey;
 
 function draftOf(rule: Rule, key: number): RuleDraft {
-  return {
-    key,
-    id: rule.id,
-    type: rule.type,
-    title: rule.title,
-    severity: rule.severity,
-    value:
-      rule.type === "REQUIRED_SECTION"
-        ? rule.section_title
-        : String(
-            rule.type === "MIN_REFERENCE_COUNT" ? rule.minimum : rule.maximum,
-          ),
-  };
+  const common = { key, id: rule.id, title: rule.title, ...EMPTY };
+  switch (rule.type) {
+    case "REQUIRED_SECTION":
+      return {
+        ...common,
+        type: rule.type,
+        severity: rule.severity,
+        value: rule.section_title,
+        alternatives: (rule.alternatives ?? []).join(", "),
+      };
+    case "MIN_REFERENCE_COUNT":
+      return {
+        ...common,
+        type: rule.type,
+        severity: rule.severity,
+        value: String(rule.minimum),
+      };
+    case "MAX_PDF_PAGE_COUNT":
+      return {
+        ...common,
+        type: rule.type,
+        severity: rule.severity,
+        value: String(rule.maximum),
+      };
+    default:
+      return {
+        ...common,
+        type: rule.type,
+        severity: "ERROR",
+        value: "",
+        minimum: rule.minimum === undefined ? "" : String(rule.minimum),
+        maximum: rule.maximum === undefined ? "" : String(rule.maximum),
+      };
+  }
 }
 
 function ruleOf(draft: RuleDraft): Rule {
-  const base = {
-    id: draft.id,
-    severity: draft.severity,
-    title: draft.title.trim(),
-  };
+  const title = draft.title.trim();
+  if (isRange(draft.type)) {
+    return {
+      id: draft.id,
+      type: draft.type,
+      title,
+      ...(draft.minimum.trim() === ""
+        ? {}
+        : { minimum: Number(draft.minimum) }),
+      ...(draft.maximum.trim() === ""
+        ? {}
+        : { maximum: Number(draft.maximum) }),
+    };
+  }
+  const base = { id: draft.id, severity: draft.severity, title };
   switch (draft.type) {
-    case "REQUIRED_SECTION":
-      return { ...base, type: draft.type, section_title: draft.value.trim() };
+    case "REQUIRED_SECTION": {
+      const alternatives = listOf(draft.alternatives);
+      return {
+        ...base,
+        type: draft.type,
+        section_title: draft.value.trim(),
+        ...(alternatives.length > 0 ? { alternatives } : {}),
+      };
+    }
     case "MIN_REFERENCE_COUNT":
       return { ...base, type: draft.type, minimum: Number(draft.value) };
-    case "MAX_PDF_PAGE_COUNT":
-      return { ...base, type: draft.type, maximum: Number(draft.value) };
+    default:
+      return {
+        ...base,
+        type: "MAX_PDF_PAGE_COUNT",
+        maximum: Number(draft.value),
+      };
   }
+}
+
+function wholeNumber(value: string, highest: number): boolean {
+  const number = Number(value);
+  return Number.isInteger(number) && number >= 0 && number <= highest;
 }
 
 /** A new rule's identifier stays with it through later versions of the standard. */
@@ -96,11 +184,41 @@ function ruleProblems(rule: RuleDraft, n: number): Record<string, string> {
   else if (title.length > 200) {
     issues.title = "Keep the title to 200 characters or fewer.";
   }
+  if (isRange(rule.type)) {
+    const low = rule.minimum.trim();
+    const high = rule.maximum.trim();
+    const limit = RANGE_MAX.toLocaleString("en-GB");
+    if (!low && !high) {
+      issues.minimum = `Enter a minimum, a maximum or both for rule ${n}.`;
+    }
+    if (low && !wholeNumber(low, RANGE_MAX)) {
+      issues.minimum = `Enter a whole number from 0 to ${limit}.`;
+    }
+    if (high && !wholeNumber(high, RANGE_MAX)) {
+      issues.maximum = `Enter a whole number from 0 to ${limit}.`;
+    }
+    if (
+      low &&
+      high &&
+      !issues.minimum &&
+      !issues.maximum &&
+      Number(low) > Number(high)
+    ) {
+      issues.maximum = `Rule ${n}'s maximum must be at least its minimum.`;
+    }
+    return issues;
+  }
   if (rule.type === "REQUIRED_SECTION") {
     const section = rule.value.trim();
     if (!section) issues.value = `Enter the section title for rule ${n}.`;
     else if (section.length > 200) {
       issues.value = "Keep the section title to 200 characters or fewer.";
+    }
+    const others = listOf(rule.alternatives);
+    if (others.length > MAX_ALTERNATIVES) {
+      issues.alternatives = `List up to ${MAX_ALTERNATIVES} other titles.`;
+    } else if (others.some((title) => title.length > 200)) {
+      issues.alternatives = "Keep each title to 200 characters or fewer.";
     }
   } else {
     const lowest = rule.type === "MAX_PDF_PAGE_COUNT" ? 1 : 0;
@@ -148,6 +266,7 @@ export function StandardForm({
             title: "",
             severity: "WARNING",
             value: "",
+            ...EMPTY,
           },
         ],
   );
@@ -264,7 +383,7 @@ export function StandardForm({
       )}
       <ol className="standard-rules">
         {rules.map((rule, index) => {
-          const parameter = PARAMETER[rule.type];
+          const parameter = isRange(rule.type) ? null : PARAMETER[rule.type];
           return (
             <li key={rule.key}>
               <fieldset className="standard-rule">
@@ -280,6 +399,7 @@ export function StandardForm({
                         changeRule(rule.key, {
                           type,
                           value: "",
+                          ...EMPTY,
                           id: freshId(
                             type,
                             rules.filter((other) => other.key !== rule.key),
@@ -294,22 +414,24 @@ export function StandardForm({
                       ))}
                     </SelectInput>
                   </Field>
-                  <Field id={ruleFieldId(rule, "severity")} label="Severity">
-                    <SelectInput
-                      value={rule.severity}
-                      onChange={(event) =>
-                        changeRule(rule.key, {
-                          severity: event.target.value as Severity,
-                        })
-                      }
-                    >
-                      {Object.entries(SEVERITY).map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </SelectInput>
-                  </Field>
+                  {parameter ? (
+                    <Field id={ruleFieldId(rule, "severity")} label="Severity">
+                      <SelectInput
+                        value={rule.severity}
+                        onChange={(event) =>
+                          changeRule(rule.key, {
+                            severity: event.target.value as Severity,
+                          })
+                        }
+                      >
+                        {Object.entries(SEVERITY).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </SelectInput>
+                    </Field>
+                  ) : null}
                 </div>
                 <Field
                   id={ruleFieldId(rule, "title")}
@@ -325,23 +447,85 @@ export function StandardForm({
                     }
                   />
                 </Field>
-                <Field
-                  id={ruleFieldId(rule, "value")}
-                  label={parameter.label}
-                  hint={parameter.hint}
-                  error={problems[ruleFieldId(rule, "value")]}
-                >
-                  <input
-                    className="input"
-                    inputMode={
-                      rule.type === "REQUIRED_SECTION" ? undefined : "numeric"
-                    }
-                    value={rule.value}
-                    onChange={(event) =>
-                      changeRule(rule.key, { value: event.target.value })
-                    }
-                  />
-                </Field>
+                {parameter ? (
+                  <Field
+                    id={ruleFieldId(rule, "value")}
+                    label={parameter.label}
+                    hint={parameter.hint}
+                    error={problems[ruleFieldId(rule, "value")]}
+                  >
+                    <input
+                      className="input"
+                      inputMode={
+                        rule.type === "REQUIRED_SECTION" ? undefined : "numeric"
+                      }
+                      value={rule.value}
+                      onChange={(event) =>
+                        changeRule(rule.key, { value: event.target.value })
+                      }
+                    />
+                  </Field>
+                ) : null}
+                {rule.type === "REQUIRED_SECTION" ? (
+                  <Field
+                    id={ruleFieldId(rule, "alternatives")}
+                    label="Other titles (optional)"
+                    hint="Also accepted for this section, separated by commas, such as Related Work."
+                    error={problems[ruleFieldId(rule, "alternatives")]}
+                  >
+                    <input
+                      className="input"
+                      value={rule.alternatives}
+                      onChange={(event) =>
+                        changeRule(rule.key, {
+                          alternatives: event.target.value,
+                        })
+                      }
+                    />
+                  </Field>
+                ) : null}
+                {isRange(rule.type) ? (
+                  <>
+                    <p className="muted">
+                      {RANGE_HINT[rule.type]} Below the minimum fails as an
+                      error; above the maximum fails as a warning.
+                    </p>
+                    <div className="standard-rule__grid">
+                      <Field
+                        id={ruleFieldId(rule, "minimum")}
+                        label="Minimum (optional)"
+                        error={problems[ruleFieldId(rule, "minimum")]}
+                      >
+                        <input
+                          className="input"
+                          inputMode="numeric"
+                          value={rule.minimum}
+                          onChange={(event) =>
+                            changeRule(rule.key, {
+                              minimum: event.target.value,
+                            })
+                          }
+                        />
+                      </Field>
+                      <Field
+                        id={ruleFieldId(rule, "maximum")}
+                        label="Maximum (optional)"
+                        error={problems[ruleFieldId(rule, "maximum")]}
+                      >
+                        <input
+                          className="input"
+                          inputMode="numeric"
+                          value={rule.maximum}
+                          onChange={(event) =>
+                            changeRule(rule.key, {
+                              maximum: event.target.value,
+                            })
+                          }
+                        />
+                      </Field>
+                    </div>
+                  </>
+                ) : null}
                 {rules.length > 1 ? (
                   <div className="standard-rule__actions">
                     <Button
@@ -377,6 +561,7 @@ export function StandardForm({
                   title: "",
                   severity: "WARNING",
                   value: "",
+                  ...EMPTY,
                 },
               ])
             }

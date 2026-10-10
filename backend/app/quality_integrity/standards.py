@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 from uuid import UUID, uuid4
 
 from sqlalchemy import Connection, func, select, update
@@ -17,8 +17,18 @@ from app.quality_integrity.tables import (
     standard_versions,
 )
 
-RULE_TYPES = frozenset({"REQUIRED_SECTION", "MIN_REFERENCE_COUNT", "MAX_PDF_PAGE_COUNT"})
+# Range rules (RM-107): an optional minimum and maximum. Their severity follows from
+# which limit is crossed (below the minimum is an error, above the maximum a warning), so
+# they take no severity of their own.
+RANGE_TYPES = frozenset(
+    {"PDF_PAGE_COUNT", "ABSTRACT_WORD_COUNT", "KEYWORD_COUNT", "MAIN_TEXT_WORD_COUNT"}
+)
+RULE_TYPES = (
+    frozenset({"REQUIRED_SECTION", "MIN_REFERENCE_COUNT", "MAX_PDF_PAGE_COUNT"}) | RANGE_TYPES
+)
 SEVERITIES = frozenset({"INFO", "WARNING", "ERROR"})
+RANGE_MAXIMUM = 1_000_000
+ALTERNATIVES_MAXIMUM = 10
 
 
 class StandardRuleError(Exception):
@@ -80,6 +90,11 @@ def _validate_rules(rules: list[dict[str, Any]], schema_version: int) -> None:
         if identifier in identifiers:
             raise StandardRuleError(422, "invalid_rules", "Rule identifiers must be unique.")
         identifiers.add(identifier)
+        if kind in RANGE_TYPES:
+            if not isinstance(rule.get("title"), str) or not 1 <= len(rule["title"]) <= 200:
+                raise StandardRuleError(422, "invalid_rules", "Every rule needs a title.")
+            _validate_range(rule)
+            continue
         if kind not in RULE_TYPES or rule.get("severity") not in SEVERITIES:
             raise StandardRuleError(
                 422, "invalid_rules", "Every rule must use an allowlisted type and severity."
@@ -88,6 +103,9 @@ def _validate_rules(rules: list[dict[str, Any]], schema_version: int) -> None:
             raise StandardRuleError(422, "invalid_rules", "Every rule needs a title.")
         keys = set(rule)
         common = {"id", "type", "severity", "title"}
+        if kind == "REQUIRED_SECTION":
+            keys.discard("alternatives")
+            _validate_alternatives(rule.get("alternatives", []))
         expected = {
             "REQUIRED_SECTION": common | {"section_title"},
             "MIN_REFERENCE_COUNT": common | {"minimum"},
@@ -115,6 +133,45 @@ def _validate_rules(rules: list[dict[str, Any]], schema_version: int) -> None:
             raise StandardRuleError(
                 422, "invalid_rules", "Numeric rule limits must be between 0 and 10000."
             )
+
+
+def _validate_alternatives(alternatives: object) -> None:
+    """Other titles a required section may have, such as "Related Work" (RM-107)."""
+    items: list[object] = (
+        list(cast(list[object], alternatives)) if isinstance(alternatives, list) else []
+    )
+    if (
+        not isinstance(alternatives, list)
+        or len(items) > ALTERNATIVES_MAXIMUM
+        or any(not isinstance(item, str) or not 1 <= len(item) <= 200 for item in items)
+    ):
+        raise StandardRuleError(
+            422,
+            "invalid_rules",
+            f"A required section may list up to {ALTERNATIVES_MAXIMUM} other titles.",
+        )
+
+
+def _validate_range(rule: dict[str, Any]) -> None:
+    limits = set(rule) - {"id", "type", "title"}
+    if not limits or not limits <= {"minimum", "maximum"}:
+        raise StandardRuleError(
+            422,
+            "invalid_rules",
+            "A range rule needs a minimum, a maximum or both, and no other fields.",
+        )
+    for name in limits:
+        value = rule[name]
+        if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= RANGE_MAXIMUM:
+            raise StandardRuleError(
+                422,
+                "invalid_rules",
+                f"Range limits must be whole numbers between 0 and {RANGE_MAXIMUM:,}.",
+            )
+    if limits == {"minimum", "maximum"} and rule["minimum"] > rule["maximum"]:
+        raise StandardRuleError(
+            422, "invalid_rules", "A range's minimum can't be above its maximum."
+        )
 
 
 def _version_statement():
