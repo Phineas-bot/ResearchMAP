@@ -12,6 +12,8 @@ dependencies = [
   # The MCP server and OAuth handlers for user-directed agent access (RM-098, ADR-016).
   "mcp>=2.3,<3",
   "neo4j>=5.26,<7",
+  # Vector arithmetic for paraphrase similarity (RM-106); also used by the model runtime.
+  "numpy>=2.3,<3",
   "psycopg[binary]>=3.2,<4",
   "python-multipart>=0.0.20,<1",
   "sqlalchemy>=2.0,<3",
@@ -25,10 +27,19 @@ dev = [
   "pytest>=8.3,<10",
   "ruff>=0.11,<1",
 ]
-# The local embedding model behind the related-work check. Only the worker image installs it.
+# The model runtime (RM-106, ADR-018): the api and workers run the pinned int8 ONNX models.
 intelligence = [
-  "sentence-transformers>=6.1,<7",
+  "onnxruntime>=1.31,<2",
+  "tokenizers>=0.22,<1",
+]
+# Only the image's model-build stage installs these, to export and quantize the models.
+model-build = [
+  "onnx>=1.19,<2",
+  "onnxruntime>=1.31,<2",
+  "optimum[onnx]>=2.1,<3",
+  "safetensors>=0.6,<1",
   "torch>=2.14,<3",
+  "transformers>=4.57,<5",
 ]
 # Installed only in the isolated, no-network document parser image.
 document-processing = [
@@ -58,7 +69,7 @@ reportUnknownVariableType = false
 [tool.uv]
 package = false
 
-# CPU-only PyTorch: the worker runs the model without a GPU, and the CUDA builds are gigabytes.
+# CPU-only PyTorch for the model-build stage: the CUDA builds are gigabytes.
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu" }]
 

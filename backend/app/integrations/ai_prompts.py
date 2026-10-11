@@ -59,6 +59,15 @@ _TASKS: Mapping[AITask, str] = {
         "Describe patterns across the inputs, such as recurring topics or methods, "
         "as neutral observations without ranking people or work."
     ),
+    "explain_similarity_match": (
+        "One input is a passage from a submitted document and another is a passage from "
+        "a different project; a third says how a similarity check labelled the pair and in "
+        "which languages each passage is written. In at most 80 words, explain what the "
+        "two passages say in common and how their wording differs. Cite both passages in "
+        "source_references only; don't write references, identifiers or labels in the "
+        "explanation. Do not say whether the pair is plagiarism, copying or misconduct, or "
+        "who wrote first."
+    ),
 }
 
 PROMPT_TEMPLATES: Mapping[AITask, PromptTemplate] = {

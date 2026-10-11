@@ -65,6 +65,15 @@ latency are not measured by this portable suite.
 - Accessibility: not applicable. This issue adds no UI, interactive control or rendered
   document.
 
+## Paraphrase similarity (RM-106)
+
+`datasets/similarity-paraphrase-v1.json` is a separate hand-authored CC0 set: 24 English and French topics, each with a near-verbatim copy, a paraphrase, a translation, a related-topic passage and sometimes a hard negative (the same words making a different claim). There is also a document case. Two thirds of the groups tune the thresholds and one third is held out.
+
+- `python tools/evaluate_paraphrase.py` labels the recorded scores in `recordings/` with the production rule and reports each split, a confusion matrix, every error and the document case. It needs no models.
+- `--tune` searches the entailment threshold on the tune split only.
+- `--record --model-dir … --reranker-dir … --entailment-dir …` re-scores the pairs with the built models.
+- Tests: `python -m unittest tests.evaluations.test_paraphrase_evaluation`.
+
 The portable repository check remains:
 
 ```bash

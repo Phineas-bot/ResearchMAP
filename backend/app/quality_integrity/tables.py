@@ -6,8 +6,11 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
+    PrimaryKeyConstraint,
     String,
     Table,
     Text,
@@ -218,6 +221,10 @@ similarity_reports = Table(
     Column("queued_at", _TIMESTAMP, nullable=False),
     Column("started_at", _TIMESTAMP),
     Column("completed_at", _TIMESTAMP),
+    # RM-106 (v2 reports only): characters of the target's compared pieces, the basis of
+    # coverage, and how long each stage took.
+    Column("compared_characters", Integer()),
+    Column("stage_timings", _JSON),
     CheckConstraint("status IN ('QUEUED', 'PROCESSING', 'COMPLETE', 'FAILED')", name="status"),
     CheckConstraint("length(configuration_digest) = 64", name="configuration_digest"),
     CheckConstraint("length(input_digest) = 64", name="input_digest"),
@@ -278,6 +285,139 @@ similarity_matches = Table(
     UniqueConstraint("report_id", "target_chunk_id", "source_chunk_id"),
 )
 
+# RM-106, ADR-018: sentence-sized pieces of a processing run's main text. Derived and
+# deterministic: the same extraction always gives the same pieces.
+similarity_piece_runs = Table(
+    "similarity_piece_runs",
+    metadata,
+    Column(
+        "processing_run_id",
+        Uuid(),
+        ForeignKey("document_processing_runs.id"),
+        primary_key=True,
+    ),
+    Column("submission_version_id", Uuid(), ForeignKey("submission_versions.id"), nullable=False),
+    Column("segmentation_version", String(50), nullable=False),
+    Column("piece_count", Integer(), nullable=False),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    CheckConstraint("piece_count >= 0", name="piece_count"),
+)
+
+similarity_pieces = Table(
+    "similarity_pieces",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column(
+        "processing_run_id",
+        Uuid(),
+        ForeignKey("similarity_piece_runs.processing_run_id"),
+        nullable=False,
+    ),
+    Column("ordinal", Integer(), nullable=False),
+    Column("text", Text(), nullable=False),
+    # Whole-text offsets, and the same span as a page location.
+    Column("start_offset", Integer(), nullable=False),
+    Column("end_offset", Integer(), nullable=False),
+    Column("page_number", Integer()),
+    Column("page_start", Integer(), nullable=False),
+    Column("page_end", Integer(), nullable=False),
+    Column("normalized_sha256", String(64), nullable=False),
+    Column("language", String(3), nullable=False),
+    CheckConstraint("ordinal >= 1", name="ordinal"),
+    CheckConstraint("end_offset > start_offset", name="span"),
+    CheckConstraint("length(normalized_sha256) = 64", name="normalized_sha256"),
+    UniqueConstraint("processing_run_id", "ordinal"),
+)
+
+# One float32 matrix per run and model, rows in piece order: a whole corpus loads in one
+# row per document. A projection: deleting it only means embedding the run again.
+similarity_piece_vectors = Table(
+    "similarity_piece_vectors",
+    metadata,
+    Column(
+        "processing_run_id",
+        Uuid(),
+        ForeignKey("similarity_piece_runs.processing_run_id"),
+        nullable=False,
+    ),
+    Column("index_version_id", Uuid(), ForeignKey("knowledge_index_versions.id"), nullable=False),
+    Column("piece_count", Integer(), nullable=False),
+    Column("dimensions", Integer(), nullable=False),
+    Column("vectors", LargeBinary(), nullable=False),
+    Column("vectors_sha256", String(64), nullable=False),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    PrimaryKeyConstraint("processing_run_id", "index_version_id"),
+    CheckConstraint("length(vectors) = piece_count * dimensions * 4", name="matrix_size"),
+)
+
+similarity_piece_matches = Table(
+    "similarity_piece_matches",
+    metadata,
+    Column("report_id", Uuid(), ForeignKey("similarity_reports.id"), primary_key=True),
+    Column("ordinal", Integer(), primary_key=True),
+    Column("target_piece_id", Uuid(), ForeignKey("similarity_pieces.id"), nullable=False),
+    Column("source_piece_id", Uuid(), ForeignKey("similarity_pieces.id"), nullable=False),
+    Column(
+        "source_submission_version_id", Uuid(), ForeignKey("submission_versions.id"), nullable=False
+    ),
+    Column(
+        "source_processing_run_id",
+        Uuid(),
+        ForeignKey("document_processing_runs.id"),
+        nullable=False,
+    ),
+    Column("source_research_work_id", Uuid(), ForeignKey("research_works.id"), nullable=False),
+    Column("label", String(20), nullable=False),
+    Column("word_overlap", Float(), nullable=False),
+    Column("cosine", Float(), nullable=False),
+    # None when the pair was beyond the confirmation cap.
+    Column("confirmation_score", Float()),
+    # The probability that the source passage entails the submission's; None when
+    # not checked.
+    Column("entailment_score", Float()),
+    Column("target_language", String(3), nullable=False),
+    Column("source_language", String(3), nullable=False),
+    CheckConstraint("ordinal >= 1", name="ordinal"),
+    CheckConstraint("label IN ('verbatim', 'paraphrase', 'related_topic')", name="label"),
+    CheckConstraint("word_overlap BETWEEN 0 AND 1", name="word_overlap"),
+    CheckConstraint("cosine BETWEEN -1 AND 1", name="cosine"),
+    CheckConstraint(
+        "confirmation_score IS NULL OR confirmation_score BETWEEN 0 AND 1",
+        name="confirmation_score",
+    ),
+    CheckConstraint(
+        "entailment_score IS NULL OR entailment_score BETWEEN 0 AND 1",
+        name="entailment_score",
+    ),
+    UniqueConstraint("report_id", "target_piece_id", "source_piece_id"),
+    Index("ix_similarity_piece_matches_source", "report_id", "source_research_work_id"),
+)
+
+# Advisory AI explanations of a report's strongest pairs (RM-106). Stored per match, so a
+# viewer sees an explanation only when they can see the match's source.
+similarity_explanations = Table(
+    "similarity_explanations",
+    metadata,
+    Column("report_id", Uuid(), primary_key=True),
+    Column("match_ordinal", Integer(), primary_key=True),
+    Column("status", String(20), nullable=False),
+    Column("explanation", Text()),
+    Column("citations", _JSON, nullable=False),
+    Column("provenance", _JSON, nullable=False),
+    Column("unavailable_reason", String(50)),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    ForeignKeyConstraint(
+        ["report_id", "match_ordinal"],
+        ["similarity_piece_matches.report_id", "similarity_piece_matches.ordinal"],
+    ),
+    CheckConstraint("status IN ('COMPLETE', 'UNAVAILABLE')", name="status"),
+    CheckConstraint(
+        "(status = 'COMPLETE' AND explanation IS NOT NULL AND unavailable_reason IS NULL) OR "
+        "(status = 'UNAVAILABLE' AND explanation IS NULL AND unavailable_reason IS NOT NULL)",
+        name="outcome",
+    ),
+)
+
 __all__ = [
     "compliance_findings",
     "compliance_runs",
@@ -285,6 +425,11 @@ __all__ = [
     "standard_profiles",
     "standard_versions",
     "similarity_corpus_versions",
+    "similarity_explanations",
     "similarity_matches",
+    "similarity_piece_matches",
+    "similarity_piece_runs",
+    "similarity_piece_vectors",
+    "similarity_pieces",
     "similarity_reports",
 ]

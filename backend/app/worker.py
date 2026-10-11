@@ -3,6 +3,7 @@ import os
 import signal
 import socket
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from uuid import uuid4
 
@@ -29,8 +30,15 @@ from app.integrations.public import (
     build_ai_gateway,
 )
 from app.integrations.sandboxed_documents import SandboxedDocumentParser
-from app.intelligence.embeddings import EmbedderProvider, SentenceTransformerEmbedder
-from app.intelligence.model import BASELINE_MODEL
+from app.intelligence.embeddings import (
+    EmbedderProvider,
+    EntailmentProvider,
+    OnnxEmbedder,
+    OnnxEntailment,
+    OnnxReranker,
+    RerankerProvider,
+)
+from app.intelligence.model import BASELINE_MODEL, ENTAILMENT_MODEL, RERANKER_MODEL
 from app.notifications.public import notification_outbox_handlers
 from app.publication.embargo import release_due_embargoes
 from app.quality_integrity.jobs import compliance_job_handlers, compliance_outbox_handlers
@@ -51,6 +59,7 @@ from app.system.readiness import build_readiness_service
 from app.system.settings import RuntimeSettings
 from app.system.storage import LocalObjectStorage
 from app.system.work import (
+    JobHandler,
     OutboxHandler,
     combine_job_handlers,
     combine_outbox_handlers,
@@ -100,27 +109,40 @@ def process_available_work(
     processing_settings: ProcessingSettings,
     graph: GraphProjector,
     ai_gateway: AIGateway | None = None,
+    rerankers: RerankerProvider | None = None,
+    role: str = "all",
+    entailments: EntailmentProvider | None = None,
 ) -> int:
-    """Relay committed outbox events, then run eligible jobs from PostgreSQL."""
-    # Audited embargo releases that are due (RM-071); their events relay next cycle.
-    processed = release_due_embargoes(engine, now=utc_now())
-    processed += relay_outbox(engine, worker_outbox_handlers(processing_settings))
-    handlers = combine_job_handlers(
-        job_handlers(storage),
-        knowledge_job_handlers(embedders),
-        search_job_handlers(embedders),
-        submission_job_handlers(submission_store, scanner),
-        processing_job_handlers(submission_store, parser, processing_settings),
-        compliance_job_handlers(),
-        similarity_job_handlers(embedders),
-        graph_job_handlers(graph),
-        # Optional and advisory: disabled unless configured (RM-080, RM-081).
-        assistance_job_handlers(ai_gateway or AIGateway.disabled()),
-        # Staged historical import files are scanned with the same scanner (RM-082).
-        import_job_handlers(
-            SubmissionFileStore(submission_store.root.parent / "import-staging"), scanner
-        ),
-    )
+    """Relay committed outbox events, then run eligible jobs from PostgreSQL.
+
+    RM-106: a ``similarity`` worker runs only similarity jobs and needs the reranker; a
+    ``general`` worker runs everything else, including the outbox relay; ``all`` (the
+    default) does both, as a single worker always has.
+    """
+    processed = 0
+    groups: list[Mapping[str, JobHandler]] = []
+    if role in {"all", "general"}:
+        # Audited embargo releases that are due (RM-071); their events relay next cycle.
+        processed += release_due_embargoes(engine, now=utc_now())
+        processed += relay_outbox(engine, worker_outbox_handlers(processing_settings))
+        groups += [
+            job_handlers(storage),
+            knowledge_job_handlers(embedders),
+            search_job_handlers(embedders),
+            submission_job_handlers(submission_store, scanner),
+            processing_job_handlers(submission_store, parser, processing_settings),
+            compliance_job_handlers(),
+            graph_job_handlers(graph),
+            # Optional and advisory: disabled unless configured (RM-080, RM-081).
+            assistance_job_handlers(ai_gateway or AIGateway.disabled()),
+            # Staged historical import files are scanned with the same scanner (RM-082).
+            import_job_handlers(
+                SubmissionFileStore(submission_store.root.parent / "import-staging"), scanner
+            ),
+        ]
+    if role in {"all", "similarity"}:
+        groups.append(similarity_job_handlers(embedders, rerankers, ai_gateway, entailments))
+    handlers = combine_job_handlers(*groups)
     for _ in range(MAX_JOBS_PER_CYCLE):
         if not running:
             break
@@ -155,11 +177,20 @@ def main() -> None:
         max_output_bytes=processing_settings.max_output_bytes,
     )
     worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid4().hex[:8]}"
-    # The model loads on the first related-work check, not at startup, so the
-    # worker reports healthy while it is still reading the weights.
+    # The models load on first use, not at startup, so the worker reports healthy
+    # while it is still reading the weights.
     model_dir = Path(settings.overlap_model_dir)
+    reranker_dir = Path(settings.reranker_model_dir)
+    threads = settings.model_threads
     embedders = EmbedderProvider(
-        lambda: SentenceTransformerEmbedder(model_dir), spec=BASELINE_MODEL
+        lambda: OnnxEmbedder(model_dir, threads=threads), spec=BASELINE_MODEL
+    )
+    rerankers = RerankerProvider(
+        lambda: OnnxReranker(reranker_dir, threads=threads), spec=RERANKER_MODEL
+    )
+    entailment_dir = Path(settings.entailment_model_dir)
+    entailments = EntailmentProvider(
+        lambda: OnnxEntailment(entailment_dir, threads=threads), spec=ENTAILMENT_MODEL
     )
     graph = Neo4jGraphAdapter(
         settings.neo4j_uri,
@@ -170,7 +201,10 @@ def main() -> None:
 
     ai_gateway = build_ai_gateway(AIGatewaySettings.from_environment())
 
-    logger.info("ResearchMAP worker started", extra={"worker_id": worker_id})
+    logger.info(
+        "ResearchMAP worker started",
+        extra={"worker_id": worker_id, "role": settings.worker_role},
+    )
     next_heartbeat = 0.0
     while running:
         if time.monotonic() >= next_heartbeat:
@@ -199,6 +233,9 @@ def main() -> None:
                 processing_settings=processing_settings,
                 graph=graph,
                 ai_gateway=ai_gateway,
+                rerankers=rerankers,
+                role=settings.worker_role,
+                entailments=entailments,
             )
         except Exception as error:
             logger.warning(

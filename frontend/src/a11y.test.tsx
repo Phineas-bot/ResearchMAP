@@ -701,6 +701,97 @@ describe("accessibility of the restyled screens", () => {
           decisions: [],
           allowed_outcomes: ["APPROVE", "REQUEST_CORRECTIONS", "ESCALATE"],
         }),
+      // RM-106: a paraphrase report with a labelled, explained pair.
+      [`GET /api/v1/submission-versions/${review.source_version.id}/similarity-reports`]:
+        () =>
+          json(200, {
+            submission_version_id: review.source_version.id,
+            advisory: "HUMAN_REVIEW_EVIDENCE_NOT_MISCONDUCT_DECISION",
+            items: [
+              {
+                id: "s2",
+                submission_version_id: review.source_version.id,
+                processing_run_id: "p1",
+                corpus: {
+                  id: "c1",
+                  definition: "faculty-submitted-active-chunks-v1",
+                  digest: "b".repeat(64),
+                  exclusions: {},
+                  created_at: "2026-10-11T09:00:00Z",
+                },
+                index_version_id: "i1",
+                rerun_of_report_id: null,
+                status: "COMPLETE",
+                algorithm_version: "submission-paraphrase-v2",
+                configuration: {},
+                configuration_digest: "c".repeat(64),
+                input_digest: "d".repeat(64),
+                failure: null,
+                queued_at: "2026-10-11T09:00:00Z",
+                started_at: "2026-10-11T09:00:10Z",
+                completed_at: "2026-10-11T09:00:51Z",
+                runtime_ms: 41000,
+                matches: [],
+                coverage: 0.17,
+                coverage_by_label: { verbatim: 0.17, paraphrase: 0 },
+                compared_characters: 900,
+                stage_timings: { target_pieces: 12 },
+                can_rerun: true,
+                sources: [
+                  {
+                    research_work_id: "w2",
+                    title: "Occupancy-driven heating control",
+                    research_type: "BSC_PROJECT",
+                    same_research_work: false,
+                    strongest_label: "verbatim",
+                    coverage: 0.17,
+                    pair_count: 1,
+                    pairs: [
+                      {
+                        ordinal: 1,
+                        label: "verbatim",
+                        word_overlap: 0.94,
+                        cosine: 0.97,
+                        confirmation_score: null,
+                        entailment_score: null,
+                        target_language: "en",
+                        source_language: "en",
+                        target_text:
+                          "Occupancy sensors scheduled heating in halls.",
+                        source_text:
+                          "Occupancy sensors scheduled the heating in halls.",
+                        target_location: {
+                          page_number: 3,
+                          start_offset: 0,
+                          end_offset: 44,
+                        },
+                        source_location: {
+                          page_number: 9,
+                          start_offset: 5,
+                          end_offset: 54,
+                        },
+                        source_submission_version_id: "v9",
+                        target_file_url: "/api/v1/submission-versions/v1/file",
+                        source_file_url: "/api/v1/submission-versions/v9/file",
+                        explanation: {
+                          status: "COMPLETE",
+                          text: "Both passages describe the same heating schedule.",
+                          citations: ["a", "b"],
+                          unavailable_reason: null,
+                          provider: "local",
+                          model: "local-model",
+                          policy_version: "v1",
+                          egress: "institutional",
+                          created_at: "2026-10-11T09:01:00Z",
+                          advisory: "AI_EXPLANATION_ADVISORY_ONLY",
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          }),
     });
 
     renderAt("/research-reviews");
@@ -710,6 +801,9 @@ describe("accessibility of the restyled screens", () => {
 
     renderAt(`/research-reviews/${review.id}`);
     await screen.findByRole("region", { name: "AI-risk signals" });
+    await screen.findByText(
+      "Both passages describe the same heating schedule.",
+    );
     expect(await seriousViolations()).toEqual([]);
   });
 

@@ -11,11 +11,13 @@ import type { Me } from "../identity/api";
 import type { SimilarityEvidencePanel } from "../submission_reviews/api";
 import {
   getSimilarityReports,
+  PARAPHRASE_ALGORITHM,
   requestSimilarityRerun,
   similarityKeys,
   type SimilarityCoordinates,
   type SimilarityReport,
 } from "./api";
+import { ParaphraseReport } from "./ParaphraseReport";
 
 function location(coordinates: SimilarityCoordinates) {
   const span = `${coordinates.start_offset}–${coordinates.end_offset}`;
@@ -63,6 +65,32 @@ function EvidenceMatches({ report }: { report: SimilarityReport }) {
   );
 }
 
+function EarlierRuns({ reports }: { reports: SimilarityReport[] }) {
+  if (reports.length < 2) return null;
+  return (
+    <Disclosure summary={`Earlier runs (${reports.length - 1})`}>
+      <ol className="similarity-history">
+        {reports.slice(1).map((item) => (
+          <li key={item.id}>
+            <Badge tone={item.status === "COMPLETE" ? "success" : "neutral"}>
+              {item.status.toLowerCase()}
+            </Badge>{" "}
+            {item.algorithm_version === PARAPHRASE_ALGORITHM ? null : (
+              <>
+                <Badge tone="neutral">Earlier method</Badge>{" "}
+              </>
+            )}
+            <ExactTime value={item.completed_at ?? item.queued_at} /> ·{" "}
+            {item.algorithm_version === PARAPHRASE_ALGORITHM
+              ? `${(item.sources ?? []).length} source projects`
+              : `${item.matches.length} chunk matches`}
+          </li>
+        ))}
+      </ol>
+    </Disclosure>
+  );
+}
+
 export function SimilarityPanel({
   me,
   versionId,
@@ -107,7 +135,7 @@ export function SimilarityPanel({
           On <Rev n={versionNumber} /> · {status ?? "No run"}
         </>
       }
-      disclaimer="Evidence for human review only. It is not a misconduct decision, threshold or verdict."
+      disclaimer="Informs review. It is not a finding of plagiarism or misconduct. Sources you can't see don't appear here and aren't counted."
       action={
         latest?.can_rerun ? (
           <Button
@@ -132,6 +160,11 @@ export function SimilarityPanel({
           {latest?.failure?.message ??
             "No completed similarity report is available."}
         </p>
+      ) : latest?.algorithm_version === PARAPHRASE_ALGORITHM ? (
+        <>
+          <ParaphraseReport report={latest} />
+          <EarlierRuns reports={reports.data?.items ?? []} />
+        </>
       ) : latest ? (
         <>
           <p>
@@ -167,25 +200,7 @@ export function SimilarityPanel({
             </dl>
           </Disclosure>
           <EvidenceMatches report={latest} />
-          {reports.data && reports.data.items.length > 1 ? (
-            <Disclosure
-              summary={`Earlier runs (${reports.data.items.length - 1})`}
-            >
-              <ol className="similarity-history">
-                {reports.data.items.slice(1).map((item) => (
-                  <li key={item.id}>
-                    <Badge
-                      tone={item.status === "COMPLETE" ? "success" : "neutral"}
-                    >
-                      {item.status.toLowerCase()}
-                    </Badge>{" "}
-                    <ExactTime value={item.completed_at ?? item.queued_at} /> ·{" "}
-                    {item.matches.length} visible matches
-                  </li>
-                ))}
-              </ol>
-            </Disclosure>
-          ) : null}
+          <EarlierRuns reports={reports.data?.items ?? []} />
         </>
       ) : (
         <p>

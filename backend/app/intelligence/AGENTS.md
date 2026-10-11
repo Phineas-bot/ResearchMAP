@@ -2,7 +2,7 @@
 
 These rules extend the root and backend instructions.
 
-- Start with a reproducible SentenceTransformers baseline and version the model, revision, preprocessing, dimensions, and source checksum.
+- Run pinned local models reproducibly (ADR-018: BGE-M3, its reranker and an entailment model as ONNX) and version the model, revision, preprocessing, dimensions, source checksums and built-file checksum.
 - Keep embeddings in pgvector through a replaceable adapter. Re-embedding is idempotent, resumable, observable, and rollback-safe.
 - Return evidence and model metadata with similarity or relevance output. Represent uncertainty and missing data explicitly.
 - Never implement automatic proposal rejection, project approval, plagiarism findings, project recognition, or supervisor allocation.

@@ -1,0 +1,313 @@
+{
+  "schema_version": 1,
+  "dataset": {
+    "id": "similarity-paraphrase-v1",
+    "license": "CC0-1.0",
+    "kind": "synthetic",
+    "contains_private_research": false,
+    "provenance": "Hand-authored for RM-106 (#111) in English and French; every passage is invented and names no real person or project.",
+    "labels": {
+      "verbatim": "The same words, allowing for punctuation, case and a few changed words.",
+      "paraphrase": "The same claim in substantially different words, including a translation into the other language.",
+      "related_topic": "The same subject, but a different claim, method or finding.",
+      "none": "A different subject."
+    },
+    "derived_pairs": {
+      "verbatim": "Each original paired with an exact copy of itself.",
+      "none": "Each original paired with the paraphrase of the next group in the list, which is on another subject."
+    },
+    "splits": {
+      "tune": "Thresholds are chosen on these groups only.",
+      "test": "Held out: reported with the chosen thresholds and never used to choose them."
+    },
+    "limitations": [
+      "One author and one labelling pass; not an institutional validation set.",
+      "Passages are one or two sentences, the size of a similarity piece, not whole documents.",
+      "English and French only; other languages are untested."
+    ]
+  },
+  "groups": [
+    {
+      "id": "g01-heating",
+      "split": "tune",
+      "language": "en",
+      "original": "Occupancy sensors were used to schedule heating in lecture halls, which reduced the campus energy demand by eighteen percent over one semester.",
+      "near_verbatim": "Occupancy sensors were used to schedule the heating in lecture halls, reducing campus energy demand by 18% over a single semester.",
+      "paraphrase": "By switching the heating of teaching rooms on and off according to whether people were detected in them, the university consumed almost a fifth less energy during a term.",
+      "translation": "Des capteurs de présence ont servi à programmer le chauffage des amphithéâtres, ce qui a réduit la demande énergétique du campus de dix-huit pour cent en un semestre.",
+      "related": "Heating accounts for the largest share of energy use on university campuses, yet most buildings still follow fixed timetables rather than actual attendance.",
+      "hard_negative": "Heating schedules were used to estimate occupancy in lecture halls, which increased the accuracy of attendance records by eighteen percent over one semester."
+    },
+    {
+      "id": "g02-mobile-money",
+      "split": "tune",
+      "language": "en",
+      "original": "A gradient boosting model trained on transaction histories detected fraudulent mobile money transfers with a recall of 0.91 while keeping false alarms below two percent.",
+      "near_verbatim": "A gradient-boosting model trained on transaction histories detected fraudulent mobile money transfers with a recall of 0.91, keeping false alarms under 2 percent.",
+      "paraphrase": "Using past transactions to train boosted decision trees, the system caught about nine in ten fraudulent mobile wallet payments and raised very few unnecessary alerts.",
+      "translation": "Un modèle de gradient boosting entraîné sur l'historique des transactions a détecté les transferts frauduleux d'argent mobile avec un rappel de 0,91 tout en maintenant les fausses alertes sous deux pour cent.",
+      "related": "Mobile money has expanded access to financial services in Central Africa, but agents report that social engineering scams are becoming more frequent.",
+      "hard_negative": null
+    },
+    {
+      "id": "g03-cassava",
+      "split": "tune",
+      "language": "en",
+      "original": "A convolutional neural network classified photographs of cassava leaves into four disease categories and achieved an accuracy of 93 percent on images taken by farmers.",
+      "near_verbatim": "A convolutional neural network classified photos of cassava leaves into four disease categories, achieving 93 percent accuracy on images taken by farmers.",
+      "paraphrase": "Pictures of cassava foliage captured by growers were sorted by a deep image model into four kinds of illness, and it was right in more than nine cases out of ten.",
+      "translation": "Un réseau de neurones convolutif a classé des photographies de feuilles de manioc en quatre catégories de maladies et a atteint une précision de 93 pour cent sur des images prises par des agriculteurs.",
+      "related": "Cassava mosaic disease spreads through whiteflies and infected cuttings, and early detection in the field remains difficult for smallholder farmers.",
+      "hard_negative": null
+    },
+    {
+      "id": "g04-water-lora",
+      "split": "tune",
+      "language": "en",
+      "original": "Low-power LoRa nodes measured turbidity and pH at twelve wells and transmitted readings every thirty minutes to a gateway located up to six kilometres away.",
+      "near_verbatim": "Low power LoRa nodes measured the turbidity and pH of twelve wells and sent readings every 30 minutes to a gateway up to six kilometres away.",
+      "paraphrase": "Battery-friendly long-range radio sensors checked how cloudy and how acidic the water was in a dozen wells, reporting twice an hour to a receiver several kilometres distant.",
+      "translation": "Des nœuds LoRa à faible consommation ont mesuré la turbidité et le pH de douze puits et transmis les relevés toutes les trente minutes à une passerelle située jusqu'à six kilomètres.",
+      "related": "Contaminated wells remain a major cause of waterborne disease in rural areas, where laboratory testing is rare and expensive.",
+      "hard_negative": "A gateway located six kilometres away sent configuration updates every thirty minutes to twelve LoRa nodes, but no water readings were collected."
+    },
+    {
+      "id": "g05-dropout",
+      "split": "tune",
+      "language": "en",
+      "original": "Logistic regression on first-semester grades, attendance and tuition payment delays predicted which students would drop out with an area under the curve of 0.84.",
+      "near_verbatim": "Logistic regression using first-semester grades, attendance and delays in tuition payment predicted student dropout with an AUC of 0.84.",
+      "paraphrase": "Looking at how students performed and attended in their first term, and whether they paid fees late, a simple statistical model could tell fairly reliably who was likely to abandon their studies.",
+      "translation": "Une régression logistique fondée sur les notes du premier semestre, l'assiduité et les retards de paiement des frais de scolarité a prédit l'abandon des étudiants avec une aire sous la courbe de 0,84.",
+      "related": "Universities in sub-Saharan Africa report high attrition in the first year, often linked to financial hardship rather than academic ability.",
+      "hard_negative": null
+    },
+    {
+      "id": "g06-malaria",
+      "split": "tune",
+      "language": "en",
+      "original": "Weekly malaria cases were forecast four weeks ahead from rainfall and temperature data, with a mean absolute error of eleven cases per health district.",
+      "near_verbatim": "Weekly malaria cases were forecast four weeks in advance from rainfall and temperature data, with a mean absolute error of 11 cases per health district.",
+      "paraphrase": "Using weather records, the model anticipated a month in advance how many people would catch malaria each week, missing by about a dozen cases per district on average.",
+      "translation": "Les cas hebdomadaires de paludisme ont été prévus quatre semaines à l'avance à partir des données de pluviométrie et de température, avec une erreur absolue moyenne de onze cas par district de santé.",
+      "related": "Malaria transmission depends on mosquito breeding sites, which multiply after the rainy season begins.",
+      "hard_negative": null
+    },
+    {
+      "id": "g07-phishing",
+      "split": "tune",
+      "language": "en",
+      "original": "Features extracted from email headers and embedded links allowed a random forest to flag phishing messages with a precision of 0.96 on a corporate mailbox.",
+      "near_verbatim": "Features extracted from the email headers and embedded links allowed a random forest to flag phishing messages with 0.96 precision on a corporate mailbox.",
+      "paraphrase": "By inspecting message metadata and the addresses that links pointed to, an ensemble of decision trees picked out fraudulent emails in a company inbox and was almost always correct when it raised an alarm.",
+      "translation": "Des caractéristiques extraites des en-têtes des courriels et des liens intégrés ont permis à une forêt aléatoire de signaler les messages d'hameçonnage avec une précision de 0,96 sur une messagerie d'entreprise.",
+      "related": "Phishing remains the most common way attackers gain initial access to organisations, according to several incident reports.",
+      "hard_negative": "A random forest flagged corporate emails with embedded links as safe, and phishing messages were extracted from the headers with a precision of 0.96."
+    },
+    {
+      "id": "g08-microgrid",
+      "split": "tune",
+      "language": "en",
+      "original": "The proposed sizing method combined solar panels, batteries and a diesel backup to supply a village clinic at the lowest cost while meeting demand 99 percent of the time.",
+      "near_verbatim": "The proposed sizing method combined solar panels, batteries and diesel backup to power a village clinic at the lowest cost while meeting demand ninety-nine percent of the time.",
+      "paraphrase": "We chose the cheapest mix of photovoltaic modules, storage and a generator that would keep a rural health centre powered almost without interruption.",
+      "translation": "La méthode de dimensionnement proposée combinait panneaux solaires, batteries et groupe électrogène de secours pour alimenter un centre de santé villageois au moindre coût tout en couvrant la demande 99 pour cent du temps.",
+      "related": "Many rural clinics lack reliable electricity, which affects vaccine refrigeration and night-time deliveries.",
+      "hard_negative": null
+    },
+    {
+      "id": "g09-traffic",
+      "split": "tune",
+      "language": "en",
+      "original": "GPS traces from motorcycle taxis were used to estimate travel times on the main roads of Douala, revealing that congestion peaks between seven and nine in the morning.",
+      "near_verbatim": "GPS traces from motorcycle taxis were used to estimate travel times on Douala's main roads, revealing that congestion peaks between 7 and 9 am.",
+      "paraphrase": "Location data collected from moto-taxi riders showed how long journeys took across the city's arterial roads, and the worst traffic occurred in the early morning rush.",
+      "translation": "Des traces GPS de motos-taxis ont servi à estimer les temps de parcours sur les grands axes de Douala, montrant que la congestion culmine entre sept et neuf heures du matin.",
+      "related": "Rapid urbanisation in Douala has outpaced road construction, and public transport remains largely informal.",
+      "hard_negative": null
+    },
+    {
+      "id": "g10-elearning",
+      "split": "tune",
+      "language": "en",
+      "original": "Students who watched lecture videos at least twice a week obtained final marks eight points higher than those who rarely logged in to the learning platform.",
+      "near_verbatim": "Students who watched the lecture videos at least twice per week obtained final marks eight points higher than those who rarely logged into the learning platform.",
+      "paraphrase": "Learners who returned to the recorded classes regularly ended the course with noticeably better grades than classmates who hardly used the online system.",
+      "translation": "Les étudiants qui regardaient les vidéos de cours au moins deux fois par semaine ont obtenu des notes finales supérieures de huit points à ceux qui se connectaient rarement à la plateforme.",
+      "related": "Online learning platforms record detailed activity logs, but teachers rarely use them to adapt their courses.",
+      "hard_negative": "Students who obtained final marks eight points higher were asked to watch lecture videos twice a week, but their platform logins did not change."
+    },
+    {
+      "id": "g11-land-registry",
+      "split": "tune",
+      "language": "en",
+      "original": "A permissioned blockchain recorded land title transfers so that every change of ownership could be traced, and it processed about forty transactions per second in tests.",
+      "near_verbatim": "A permissioned blockchain recorded land title transfers so that each change of ownership could be traced, processing around forty transactions per second in tests.",
+      "paraphrase": "Property deeds were written to a ledger shared by authorised offices, which made the history of every sale auditable and handled a few dozen operations each second during trials.",
+      "translation": "Une blockchain à permission a enregistré les transferts de titres fonciers afin que chaque changement de propriétaire soit traçable, et elle a traité environ quarante transactions par seconde lors des essais.",
+      "related": "Land disputes are frequent where paper registries are incomplete or have been damaged.",
+      "hard_negative": null
+    },
+    {
+      "id": "g12-fulfulde-asr",
+      "split": "tune",
+      "language": "en",
+      "original": "Fine-tuning a multilingual speech model on twelve hours of recorded Fulfulde reduced the word error rate from 64 percent to 31 percent.",
+      "near_verbatim": "Fine-tuning a multilingual speech model on 12 hours of recorded Fulfulde lowered the word error rate from 64% to 31%.",
+      "paraphrase": "After further training on half a day of Fulfulde recordings, the speech recogniser made roughly half as many word mistakes as before.",
+      "translation": "L'affinage d'un modèle vocal multilingue sur douze heures d'enregistrements en fulfulde a réduit le taux d'erreur de mots de 64 pour cent à 31 pour cent.",
+      "related": "Most speech recognition systems support only a few dozen languages, leaving many African languages without usable tools.",
+      "hard_negative": null
+    },
+    {
+      "id": "g13-appointments",
+      "split": "tune",
+      "language": "en",
+      "original": "An SMS reminder sent two days before each appointment reduced missed consultations at the district hospital from 27 percent to 12 percent.",
+      "near_verbatim": "An SMS reminder sent two days before every appointment reduced missed consultations at the district hospital from 27% to 12%.",
+      "paraphrase": "When patients received a text message a couple of days ahead of their visit, far fewer of them failed to turn up at the hospital.",
+      "translation": "Un rappel par SMS envoyé deux jours avant chaque rendez-vous a réduit les consultations manquées à l'hôpital de district de 27 pour cent à 12 pour cent.",
+      "related": "Missed appointments waste clinicians' time and delay treatment, especially for chronic conditions such as diabetes.",
+      "hard_negative": "Missed consultations at the district hospital were reported by SMS two days later, and the number of appointments fell from 27 to 12."
+    },
+    {
+      "id": "g14-intrusion",
+      "split": "tune",
+      "language": "en",
+      "original": "An autoencoder trained only on normal network traffic flagged intrusions whenever its reconstruction error exceeded a threshold, detecting 88 percent of attacks in the test capture.",
+      "near_verbatim": "An autoencoder trained only on normal network traffic flagged intrusions when its reconstruction error exceeded a threshold, detecting 88% of the attacks in the test capture.",
+      "paraphrase": "The detector learned what ordinary traffic looks like and raised an alert whenever it could not reproduce a flow well, catching most of the attacks in the recorded data.",
+      "translation": "Un autoencodeur entraîné uniquement sur du trafic réseau normal a signalé des intrusions dès que son erreur de reconstruction dépassait un seuil, détectant 88 pour cent des attaques de la capture de test.",
+      "related": "Signature-based intrusion detection systems cannot recognise attacks that have never been seen before.",
+      "hard_negative": null
+    },
+    {
+      "id": "g15-dechets",
+      "split": "tune",
+      "language": "fr",
+      "original": "L'optimisation des tournées de collecte des déchets à Yaoundé a réduit la distance parcourue par les camions de vingt-deux pour cent sans diminuer le nombre de points desservis.",
+      "near_verbatim": "L'optimisation des tournées de collecte de déchets à Yaoundé a réduit de 22 % la distance parcourue par les camions, sans réduire le nombre de points desservis.",
+      "paraphrase": "En réorganisant l'ordre de passage des bennes à ordures dans la capitale, les véhicules ont roulé nettement moins tout en continuant à vider les mêmes bacs.",
+      "translation": "Optimising waste collection routes in Yaoundé reduced the distance travelled by trucks by twenty-two percent without reducing the number of points served.",
+      "related": "La croissance rapide de Yaoundé produit chaque jour davantage de déchets que les services municipaux ne peuvent en collecter.",
+      "hard_negative": null
+    },
+    {
+      "id": "g16-qualite-air",
+      "split": "tune",
+      "language": "fr",
+      "original": "Des capteurs à bas coût installés près de trois marchés ont montré que la concentration de particules fines dépasse les seuils recommandés pendant plus de la moitié de la journée.",
+      "near_verbatim": "Des capteurs bon marché installés près de trois marchés ont montré que la concentration de particules fines dépasse les seuils recommandés plus de la moitié de la journée.",
+      "paraphrase": "Les mesures relevées par des appareils peu coûteux autour de trois places commerçantes indiquent que l'air y est trop chargé en poussières pendant la majeure partie des heures de la journée.",
+      "translation": "Low-cost sensors installed near three markets showed that the concentration of fine particles exceeds the recommended limits for more than half of the day.",
+      "related": "La pollution de l'air urbain est liée aux maladies respiratoires, mais peu de villes africaines disposent de stations de mesure.",
+      "hard_negative": "Des seuils recommandés ont été installés près de trois marchés, et la concentration de capteurs à bas coût a dépassé la moitié des particules fines."
+    },
+    {
+      "id": "g17-fraude-electricite",
+      "split": "test",
+      "language": "fr",
+      "original": "L'analyse des courbes de consommation des compteurs intelligents a permis d'identifier les branchements frauduleux avec une précision de 0,89 dans un quartier pilote.",
+      "near_verbatim": "L'analyse des courbes de consommation des compteurs intelligents a permis de repérer les branchements frauduleux avec une précision de 0,89 dans un quartier pilote.",
+      "paraphrase": "En étudiant la manière dont l'électricité était consommée au fil des heures, les chercheurs ont trouvé presque à coup sûr les raccordements illégaux dans le secteur test.",
+      "translation": "Analysing consumption curves from smart meters made it possible to identify fraudulent connections with a precision of 0.89 in a pilot neighbourhood.",
+      "related": "Les pertes non techniques représentent une part importante du manque à gagner des distributeurs d'électricité.",
+      "hard_negative": null
+    },
+    {
+      "id": "g18-recommandation-cours",
+      "split": "test",
+      "language": "fr",
+      "original": "Un système de recommandation fondé sur le filtrage collaboratif a proposé des cours optionnels qui correspondaient aux choix réels des étudiants dans soixante-dix pour cent des cas.",
+      "near_verbatim": "Un système de recommandation basé sur le filtrage collaboratif a proposé des cours optionnels correspondant aux choix réels des étudiants dans 70 % des cas.",
+      "paraphrase": "En s'appuyant sur les préférences d'étudiants semblables, l'outil suggérait des matières à option que les apprenants finissaient effectivement par choisir dans la plupart des cas.",
+      "translation": "A recommender system based on collaborative filtering suggested elective courses that matched students' actual choices in seventy percent of cases.",
+      "related": "Le choix des cours optionnels est souvent fait sans conseil, ce qui conduit certains étudiants à des parcours incohérents.",
+      "hard_negative": "Les étudiants ont recommandé des cours optionnels au système de filtrage collaboratif, qui a réduit leurs choix réels de soixante-dix pour cent."
+    },
+    {
+      "id": "g19-chatbot-banque",
+      "split": "test",
+      "language": "fr",
+      "original": "Le chatbot déployé par la banque a répondu automatiquement à soixante pour cent des demandes des clients et a réduit le temps d'attente moyen au centre d'appel de quatre minutes.",
+      "near_verbatim": "Le chatbot déployé par la banque a répondu automatiquement à 60 % des demandes des clients et a réduit de quatre minutes l'attente moyenne au centre d'appels.",
+      "paraphrase": "L'assistant conversationnel de l'établissement bancaire a traité seul la majorité des questions et les clients ont patienté nettement moins longtemps au téléphone.",
+      "translation": "The chatbot deployed by the bank automatically answered sixty percent of customer requests and reduced the average waiting time at the call centre by four minutes.",
+      "related": "Les banques camerounaises investissent dans les canaux numériques pour toucher une clientèle jeune et urbaine.",
+      "hard_negative": null
+    },
+    {
+      "id": "g20-mais",
+      "split": "test",
+      "language": "fr",
+      "original": "Un modèle combinant des images satellitaires et des relevés de pluie a estimé le rendement du maïs à l'échelle de la parcelle avec une erreur moyenne de quatorze pour cent.",
+      "near_verbatim": "Un modèle combinant images satellite et relevés de pluie a estimé le rendement du maïs à l'échelle de la parcelle avec une erreur moyenne de 14 %.",
+      "paraphrase": "À partir de vues prises depuis l'espace et des précipitations mesurées, l'approche prévoyait la récolte de maïs champ par champ sans trop s'écarter des quantités réelles.",
+      "translation": "A model combining satellite images and rainfall records estimated maize yield at plot level with a mean error of fourteen percent.",
+      "related": "Le maïs est la céréale la plus cultivée dans les régions de l'Ouest et du Nord-Ouest du Cameroun.",
+      "hard_negative": null
+    },
+    {
+      "id": "g21-api-mobiles",
+      "split": "test",
+      "language": "fr",
+      "original": "L'audit de quarante applications mobiles a révélé que la moitié transmettaient des jetons d'authentification sans chiffrement vers leurs serveurs.",
+      "near_verbatim": "L'audit de 40 applications mobiles a révélé que la moitié transmettait des jetons d'authentification non chiffrés vers leurs serveurs.",
+      "paraphrase": "En examinant une quarantaine d'applications pour téléphone, nous avons constaté qu'une sur deux envoyait les identifiants de session en clair sur le réseau.",
+      "translation": "The audit of forty mobile applications revealed that half of them sent authentication tokens to their servers without encryption.",
+      "related": "Les applications mobiles locales sont souvent développées rapidement, avec peu de tests de sécurité avant leur publication.",
+      "hard_negative": "Les serveurs de quarante applications mobiles ont chiffré la moitié des jetons d'authentification transmis lors de l'audit."
+    },
+    {
+      "id": "g22-telemedecine",
+      "split": "test",
+      "language": "en",
+      "original": "Teleconsultations over a low-bandwidth video link allowed nurses in three rural health posts to obtain a doctor's opinion within one hour for most urgent cases.",
+      "near_verbatim": "Teleconsultations over a low bandwidth video link let nurses in three rural health posts obtain a doctor's opinion within an hour for most urgent cases.",
+      "paraphrase": "Thanks to video calls that worked on weak connections, nurses working in remote clinics could usually consult a physician about emergencies in under sixty minutes.",
+      "translation": "Des téléconsultations par liaison vidéo à faible débit ont permis aux infirmiers de trois postes de santé ruraux d'obtenir l'avis d'un médecin en moins d'une heure pour la plupart des cas urgents.",
+      "related": "Rural health posts are often staffed by a single nurse who must handle every condition without specialist support.",
+      "hard_negative": null
+    },
+    {
+      "id": "g23-livraison",
+      "split": "test",
+      "language": "en",
+      "original": "A genetic algorithm planned delivery routes for a fleet of twenty vans and cut fuel costs by fifteen percent compared with the dispatcher's manual plans.",
+      "near_verbatim": "A genetic algorithm planned the delivery routes of a fleet of 20 vans and cut fuel costs by 15% compared with the dispatcher's manual plans.",
+      "paraphrase": "Evolving candidate itineraries automatically produced van rounds that burned noticeably less fuel than the schedules the dispatcher used to draw up by hand.",
+      "translation": "Un algorithme génétique a planifié les tournées de livraison d'une flotte de vingt camionnettes et a réduit les coûts de carburant de quinze pour cent par rapport aux plans manuels du répartiteur.",
+      "related": "Fuel is the largest operating cost for small delivery companies in Cameroonian cities.",
+      "hard_negative": "The dispatcher manually planned routes for a genetic algorithm that served twenty vans, and fuel costs rose by fifteen percent."
+    },
+    {
+      "id": "g24-sentiments",
+      "split": "test",
+      "language": "en",
+      "original": "A sentiment classifier fine-tuned on tweets mixing French, English and Pidgin reached an F1 score of 0.78, far above a model trained on French alone.",
+      "near_verbatim": "A sentiment classifier fine-tuned on tweets that mix French, English and Pidgin reached an F1 score of 0.78, well above a model trained only on French.",
+      "paraphrase": "Training on posts where people switch between French, English and Pidgin gave a much better opinion detector than using French text only.",
+      "translation": "Un classifieur de sentiments affiné sur des tweets mêlant français, anglais et pidgin a atteint un score F1 de 0,78, bien au-dessus d'un modèle entraîné sur le français seul.",
+      "related": "Cameroonian social media users frequently switch between languages within a single message.",
+      "hard_negative": null
+    }
+  ],
+  "documents": {
+    "description": "A target thesis chapter built from groups: three paraphrased passages from one source project, one translated passage from a second, one related-topic passage from a third, and three original passages that match nothing. Checks coverage, one entry per source and labels at document level.",
+    "sources": [
+      {"id": "source-a", "groups": ["g01-heating", "g08-microgrid", "g22-telemedecine"]},
+      {"id": "source-b", "groups": ["g13-appointments", "g06-malaria"]},
+      {"id": "source-c", "groups": ["g09-traffic", "g23-livraison"]}
+    ],
+    "target": [
+      {"group": "g01-heating", "variant": "paraphrase", "expected_source": "source-a", "expected_label": "paraphrase"},
+      {"group": "g08-microgrid", "variant": "paraphrase", "expected_source": "source-a", "expected_label": "paraphrase"},
+      {"group": "g22-telemedecine", "variant": "near_verbatim", "expected_source": "source-a", "expected_label": "verbatim"},
+      {"group": "g13-appointments", "variant": "translation", "expected_source": "source-b", "expected_label": "paraphrase"},
+      {"group": "g09-traffic", "variant": "related", "expected_source": "source-c", "expected_label": "related_topic"},
+      {"original_text": "Interviews with twenty secondary school teachers showed that most prepared lessons on their phones because school computers were unavailable.", "expected_source": null, "expected_label": null},
+      {"original_text": "The survey was distributed in both official languages and remained open for three weeks in March.", "expected_source": null, "expected_label": null},
+      {"original_text": "Chapter four compares these results with earlier studies conducted in Ghana and Nigeria.", "expected_source": null, "expected_label": null}
+    ]
+  }
+}

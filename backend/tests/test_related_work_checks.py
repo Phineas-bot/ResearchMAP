@@ -182,7 +182,7 @@ def test_a_researcher_checks_a_revision_and_reads_the_report_later(
         "name": TEST_EMBEDDER.spec.name,
         "revision": TEST_EMBEDDER.spec.revision,
         "weights_sha256": TEST_EMBEDDER.spec.weights_sha256,
-        "dimensions": 384,
+        "dimensions": TEST_EMBEDDER.spec.dimensions,
     }
     assert provenance["preprocessing_version"] == "proposal-text-v1"
     assert provenance["ranking_version"] == "overlap-ranking-v1"

@@ -10,6 +10,7 @@ from sqlalchemy import Connection, select
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 
 from app.intelligence.embeddings import Embedder
+from app.intelligence.model import ModelSpec
 from app.research_knowledge.ranking import (
     ChunkVector,
     exclude_approved_template_chunks,
@@ -146,25 +147,44 @@ def stored_chunks_for_runs(
     ]
 
 
-def _chunk_index(connection: Connection, embedder: Embedder, *, now: datetime) -> UUID:
-    spec = embedder.spec
-    identity = {
+def _index_identity(spec: ModelSpec, preprocessing_version: str) -> dict[str, object]:
+    return {
         "model_name": spec.name,
         "model_revision": spec.revision,
         "weights_sha256": spec.weights_sha256,
         "dimensions": spec.dimensions,
-        "preprocessing_version": "submission-chunk-v1",
+        "preprocessing_version": preprocessing_version,
     }
-    connection.execute(
-        postgres_insert(knowledge_index_versions)
-        .values(id=uuid4(), created_at=now, **identity)
-        .on_conflict_do_nothing(constraint="uq_knowledge_index_versions_identity")
-    )
+
+
+def find_index_version(
+    connection: Connection, spec: ModelSpec, preprocessing_version: str
+) -> UUID | None:
+    """The index version of this model and preprocessing, if vectors were ever made."""
+    identity = _index_identity(spec, preprocessing_version)
     return connection.execute(
         select(knowledge_index_versions.c.id).where(
             *(knowledge_index_versions.c[name] == value for name, value in identity.items())
         )
-    ).scalar_one()
+    ).scalar_one_or_none()
+
+
+def ensure_index_version(
+    connection: Connection, spec: ModelSpec, preprocessing_version: str, *, now: datetime
+) -> UUID:
+    """One index version per model and preprocessing, so vectors are never mixed."""
+    connection.execute(
+        postgres_insert(knowledge_index_versions)
+        .values(id=uuid4(), created_at=now, **_index_identity(spec, preprocessing_version))
+        .on_conflict_do_nothing(constraint="uq_knowledge_index_versions_identity")
+    )
+    found = find_index_version(connection, spec, preprocessing_version)
+    assert found is not None
+    return found
+
+
+def _chunk_index(connection: Connection, embedder: Embedder, *, now: datetime) -> UUID:
+    return ensure_index_version(connection, embedder.spec, "submission-chunk-v1", now=now)
 
 
 def compare_document_chunks(
@@ -248,6 +268,8 @@ def verified_research_areas(
 
 
 __all__ = [
+    "ensure_index_version",
+    "find_index_version",
     "ActiveResearchArea",
     "ProjectionStates",
     "active_research_areas",

@@ -1,0 +1,1701 @@
+{
+ "dataset_sha256": "ebd2935792fa2ca19a9d1812d41c924e8d77812fa998a79af4bed5829a736f71",
+ "embedding_model": {
+  "name": "BAAI/bge-m3",
+  "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+  "weights_sha256": "830e6134ead4638c9ead5131e8d857790f535830ff04bcde10266a3023ba6748",
+  "dimensions": 1024,
+  "license": "MIT"
+ },
+ "confirmation_model": {
+  "name": "BAAI/bge-reranker-v2-m3",
+  "revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+  "weights_sha256": "5bd1737a76f08667ea12c6133d3a6954524d241dc4864916b3b9bfc8dc94da9a",
+  "dimensions": 1,
+  "license": "Apache-2.0"
+ },
+ "entailment_model": {
+  "name": "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7",
+  "revision": "b5113eb38ab63efdd7f280f8c144ea8b13f978ce",
+  "weights_sha256": "f85ba6831c7741a11e67548bf338f5799c3025000696fd1f0e1c48a77d69c64b",
+  "dimensions": 3,
+  "license": "MIT"
+ },
+ "pairs": [
+  {
+   "group": "g01-heating",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999979,
+   "entailment": 0.974329,
+   "entailment_reverse": 0.974329
+  },
+  {
+   "group": "g01-heating",
+   "kind": "near_verbatim",
+   "word_overlap": 0.744186,
+   "cosine": 0.968835,
+   "confirmation": 0.99803,
+   "entailment": 0.875837,
+   "entailment_reverse": 0.987972
+  },
+  {
+   "group": "g01-heating",
+   "kind": "paraphrase",
+   "word_overlap": 0.156863,
+   "cosine": 0.767648,
+   "confirmation": 0.992994,
+   "entailment": 0.947458,
+   "entailment_reverse": 0.095845
+  },
+  {
+   "group": "g01-heating",
+   "kind": "translation",
+   "word_overlap": 0.039216,
+   "cosine": 0.801749,
+   "confirmation": 0.975595,
+   "entailment": 0.873586,
+   "entailment_reverse": 0.546731
+  },
+  {
+   "group": "g01-heating",
+   "kind": "related",
+   "word_overlap": 0.133333,
+   "cosine": 0.644345,
+   "confirmation": 0.058868,
+   "entailment": 0.000822,
+   "entailment_reverse": 0.000144
+  },
+  {
+   "group": "g01-heating",
+   "kind": "hard_negative",
+   "word_overlap": 0.622222,
+   "cosine": 0.796284,
+   "confirmation": 0.825516,
+   "entailment": 0.0009,
+   "entailment_reverse": 0.002202
+  },
+  {
+   "group": "g01-heating",
+   "kind": "unrelated",
+   "word_overlap": 0.085106,
+   "cosine": 0.43378,
+   "confirmation": 1.6e-05,
+   "entailment": 0.040811,
+   "entailment_reverse": 9.4e-05
+  },
+  {
+   "group": "g02-mobile-money",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999978,
+   "entailment": 0.651275,
+   "entailment_reverse": 0.651275
+  },
+  {
+   "group": "g02-mobile-money",
+   "kind": "near_verbatim",
+   "word_overlap": 0.901961,
+   "cosine": 0.962875,
+   "confirmation": 0.999979,
+   "entailment": 0.989004,
+   "entailment_reverse": 0.990454
+  },
+  {
+   "group": "g02-mobile-money",
+   "kind": "paraphrase",
+   "word_overlap": 0.078431,
+   "cosine": 0.741748,
+   "confirmation": 0.952595,
+   "entailment": 0.985616,
+   "entailment_reverse": 0.987812
+  },
+  {
+   "group": "g02-mobile-money",
+   "kind": "translation",
+   "word_overlap": 0.163934,
+   "cosine": 0.890207,
+   "confirmation": 0.999977,
+   "entailment": 0.950397,
+   "entailment_reverse": 0.952274
+  },
+  {
+   "group": "g02-mobile-money",
+   "kind": "related",
+   "word_overlap": 0.083333,
+   "cosine": 0.470666,
+   "confirmation": 0.020295,
+   "entailment": 0.001487,
+   "entailment_reverse": 0.750036
+  },
+  {
+   "group": "g02-mobile-money",
+   "kind": "unrelated",
+   "word_overlap": 0.105263,
+   "cosine": 0.379788,
+   "confirmation": 2.3e-05,
+   "entailment": 0.001759,
+   "entailment_reverse": 0.076532
+  },
+  {
+   "group": "g03-cassava",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999978,
+   "entailment": 0.902372,
+   "entailment_reverse": 0.902372
+  },
+  {
+   "group": "g03-cassava",
+   "kind": "near_verbatim",
+   "word_overlap": 0.808511,
+   "cosine": 0.976927,
+   "confirmation": 0.999977,
+   "entailment": 0.966083,
+   "entailment_reverse": 0.962678
+  },
+  {
+   "group": "g03-cassava",
+   "kind": "paraphrase",
+   "word_overlap": 0.214286,
+   "cosine": 0.770473,
+   "confirmation": 0.96082,
+   "entailment": 0.730698,
+   "entailment_reverse": 0.033266
+  },
+  {
+   "group": "g03-cassava",
+   "kind": "translation",
+   "word_overlap": 0.101695,
+   "cosine": 0.75977,
+   "confirmation": 0.951572,
+   "entailment": 0.017809,
+   "entailment_reverse": 0.048478
+  },
+  {
+   "group": "g03-cassava",
+   "kind": "related",
+   "word_overlap": 0.177778,
+   "cosine": 0.499864,
+   "confirmation": 0.007077,
+   "entailment": 0.001438,
+   "entailment_reverse": 0.000495
+  },
+  {
+   "group": "g03-cassava",
+   "kind": "unrelated",
+   "word_overlap": 0.074074,
+   "cosine": 0.459048,
+   "confirmation": 1.6e-05,
+   "entailment": 0.001049,
+   "entailment_reverse": 0.00073
+  },
+  {
+   "group": "g04-water-lora",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999978,
+   "entailment": 0.582963,
+   "entailment_reverse": 0.582963
+  },
+  {
+   "group": "g04-water-lora",
+   "kind": "near_verbatim",
+   "word_overlap": 0.846154,
+   "cosine": 0.961913,
+   "confirmation": 0.999509,
+   "entailment": 0.990018,
+   "entailment_reverse": 0.991934
+  },
+  {
+   "group": "g04-water-lora",
+   "kind": "paraphrase",
+   "word_overlap": 0.181818,
+   "cosine": 0.679533,
+   "confirmation": 0.873541,
+   "entailment": 0.027503,
+   "entailment_reverse": 0.001494
+  },
+  {
+   "group": "g04-water-lora",
+   "kind": "translation",
+   "word_overlap": 0.137931,
+   "cosine": 0.82379,
+   "confirmation": 0.999924,
+   "entailment": 0.992316,
+   "entailment_reverse": 0.891429
+  },
+  {
+   "group": "g04-water-lora",
+   "kind": "related",
+   "word_overlap": 0.044444,
+   "cosine": 0.440579,
+   "confirmation": 0.005334,
+   "entailment": 9.6e-05,
+   "entailment_reverse": 0.00023
+  },
+  {
+   "group": "g04-water-lora",
+   "kind": "hard_negative",
+   "word_overlap": 0.166667,
+   "cosine": 0.763903,
+   "confirmation": 0.279084,
+   "entailment": 0.000169,
+   "entailment_reverse": 0.00076
+  },
+  {
+   "group": "g04-water-lora",
+   "kind": "unrelated",
+   "word_overlap": 0.103448,
+   "cosine": 0.349224,
+   "confirmation": 1.7e-05,
+   "entailment": 0.012941,
+   "entailment_reverse": 0.001551
+  },
+  {
+   "group": "g05-dropout",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999979,
+   "entailment": 0.876217,
+   "entailment_reverse": 0.876217
+  },
+  {
+   "group": "g05-dropout",
+   "kind": "near_verbatim",
+   "word_overlap": 0.638298,
+   "cosine": 0.85878,
+   "confirmation": 0.999965,
+   "entailment": 0.957166,
+   "entailment_reverse": 0.835459
+  },
+  {
+   "group": "g05-dropout",
+   "kind": "paraphrase",
+   "word_overlap": 0.068966,
+   "cosine": 0.697311,
+   "confirmation": 0.977241,
+   "entailment": 0.973169,
+   "entailment_reverse": 0.017233
+  },
+  {
+   "group": "g05-dropout",
+   "kind": "translation",
+   "word_overlap": 0.064516,
+   "cosine": 0.768961,
+   "confirmation": 0.998258,
+   "entailment": 0.980192,
+   "entailment_reverse": 0.990442
+  },
+  {
+   "group": "g05-dropout",
+   "kind": "related",
+   "word_overlap": 0.042553,
+   "cosine": 0.52958,
+   "confirmation": 0.000501,
+   "entailment": 0.000759,
+   "entailment_reverse": 0.04042
+  },
+  {
+   "group": "g05-dropout",
+   "kind": "unrelated",
+   "word_overlap": 0.037037,
+   "cosine": 0.500437,
+   "confirmation": 6.4e-05,
+   "entailment": 6.9e-05,
+   "entailment_reverse": 0.024218
+  },
+  {
+   "group": "g06-malaria",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999979,
+   "entailment": 0.429319,
+   "entailment_reverse": 0.429319
+  },
+  {
+   "group": "g06-malaria",
+   "kind": "near_verbatim",
+   "word_overlap": 0.897959,
+   "cosine": 0.981027,
+   "confirmation": 0.999979,
+   "entailment": 0.586124,
+   "entailment_reverse": 0.501543
+  },
+  {
+   "group": "g06-malaria",
+   "kind": "paraphrase",
+   "word_overlap": 0.192308,
+   "cosine": 0.829184,
+   "confirmation": 0.984366,
+   "entailment": 0.11991,
+   "entailment_reverse": 0.094362
+  },
+  {
+   "group": "g06-malaria",
+   "kind": "translation",
+   "word_overlap": 0.034483,
+   "cosine": 0.812419,
+   "confirmation": 0.99938,
+   "entailment": 0.000583,
+   "entailment_reverse": 0.00035
+  },
+  {
+   "group": "g06-malaria",
+   "kind": "related",
+   "word_overlap": 0.052632,
+   "cosine": 0.555845,
+   "confirmation": 0.208942,
+   "entailment": 0.000843,
+   "entailment_reverse": 0.004891
+  },
+  {
+   "group": "g06-malaria",
+   "kind": "unrelated",
+   "word_overlap": 0.068966,
+   "cosine": 0.438282,
+   "confirmation": 2.8e-05,
+   "entailment": 0.010986,
+   "entailment_reverse": 0.013602
+  },
+  {
+   "group": "g07-phishing",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999978,
+   "entailment": 0.936826,
+   "entailment_reverse": 0.936826
+  },
+  {
+   "group": "g07-phishing",
+   "kind": "near_verbatim",
+   "word_overlap": 0.901961,
+   "cosine": 0.979103,
+   "confirmation": 0.999979,
+   "entailment": 0.970532,
+   "entailment_reverse": 0.984991
+  },
+  {
+   "group": "g07-phishing",
+   "kind": "paraphrase",
+   "word_overlap": 0.1,
+   "cosine": 0.685271,
+   "confirmation": 0.451324,
+   "entailment": 0.054956,
+   "entailment_reverse": 0.494044
+  },
+  {
+   "group": "g07-phishing",
+   "kind": "translation",
+   "word_overlap": 0.098361,
+   "cosine": 0.820708,
+   "confirmation": 0.995211,
+   "entailment": 0.685332,
+   "entailment_reverse": 0.9154
+  },
+  {
+   "group": "g07-phishing",
+   "kind": "related",
+   "word_overlap": 0.046512,
+   "cosine": 0.456969,
+   "confirmation": 0.013442,
+   "entailment": 0.000101,
+   "entailment_reverse": 0.004334
+  },
+  {
+   "group": "g07-phishing",
+   "kind": "hard_negative",
+   "word_overlap": 0.431373,
+   "cosine": 0.905335,
+   "confirmation": 0.99894,
+   "entailment": 0.423488,
+   "entailment_reverse": 0.048583
+  },
+  {
+   "group": "g07-phishing",
+   "kind": "unrelated",
+   "word_overlap": 0.122449,
+   "cosine": 0.369987,
+   "confirmation": 1.7e-05,
+   "entailment": 0.001329,
+   "entailment_reverse": 0.007413
+  },
+  {
+   "group": "g08-microgrid",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999978,
+   "entailment": 0.881781,
+   "entailment_reverse": 0.881781
+  },
+  {
+   "group": "g08-microgrid",
+   "kind": "near_verbatim",
+   "word_overlap": 0.896552,
+   "cosine": 0.96814,
+   "confirmation": 0.999956,
+   "entailment": 0.454827,
+   "entailment_reverse": 0.328329
+  },
+  {
+   "group": "g08-microgrid",
+   "kind": "paraphrase",
+   "word_overlap": 0.153846,
+   "cosine": 0.699685,
+   "confirmation": 0.444462,
+   "entailment": 0.902571,
+   "entailment_reverse": 0.977262
+  },
+  {
+   "group": "g08-microgrid",
+   "kind": "translation",
+   "word_overlap": 0.063492,
+   "cosine": 0.828904,
+   "confirmation": 0.993915,
+   "entailment": 0.501289,
+   "entailment_reverse": 0.013678
+  },
+  {
+   "group": "g08-microgrid",
+   "kind": "related",
+   "word_overlap": 0.093023,
+   "cosine": 0.539712,
+   "confirmation": 0.001775,
+   "entailment": 0.001502,
+   "entailment_reverse": 0.001365
+  },
+  {
+   "group": "g08-microgrid",
+   "kind": "unrelated",
+   "word_overlap": 0.140351,
+   "cosine": 0.37468,
+   "confirmation": 1.6e-05,
+   "entailment": 0.001214,
+   "entailment_reverse": 0.037395
+  },
+  {
+   "group": "g09-traffic",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999978,
+   "entailment": 0.85174,
+   "entailment_reverse": 0.85174
+  },
+  {
+   "group": "g09-traffic",
+   "kind": "near_verbatim",
+   "word_overlap": 0.754717,
+   "cosine": 0.972679,
+   "confirmation": 0.999979,
+   "entailment": 0.869036,
+   "entailment_reverse": 0.895759
+  },
+  {
+   "group": "g09-traffic",
+   "kind": "paraphrase",
+   "word_overlap": 0.25,
+   "cosine": 0.661742,
+   "confirmation": 0.983606,
+   "entailment": 0.954046,
+   "entailment_reverse": 0.004858
+  },
+  {
+   "group": "g09-traffic",
+   "kind": "translation",
+   "word_overlap": 0.133333,
+   "cosine": 0.909839,
+   "confirmation": 0.999979,
+   "entailment": 0.996047,
+   "entailment_reverse": 0.994479
+  },
+  {
+   "group": "g09-traffic",
+   "kind": "related",
+   "word_overlap": 0.095238,
+   "cosine": 0.577286,
+   "confirmation": 0.004955,
+   "entailment": 0.003693,
+   "entailment_reverse": 0.000631
+  },
+  {
+   "group": "g09-traffic",
+   "kind": "unrelated",
+   "word_overlap": 0.078431,
+   "cosine": 0.370127,
+   "confirmation": 1.7e-05,
+   "entailment": 0.000996,
+   "entailment_reverse": 0.002099
+  },
+  {
+   "group": "g10-elearning",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999978,
+   "entailment": 0.857273,
+   "entailment_reverse": 0.857273
+  },
+  {
+   "group": "g10-elearning",
+   "kind": "near_verbatim",
+   "word_overlap": 0.884615,
+   "cosine": 0.977721,
+   "confirmation": 0.999978,
+   "entailment": 0.85619,
+   "entailment_reverse": 0.925403
+  },
+  {
+   "group": "g10-elearning",
+   "kind": "paraphrase",
+   "word_overlap": 0.122449,
+   "cosine": 0.708911,
+   "confirmation": 0.971885,
+   "entailment": 0.998,
+   "entailment_reverse": 0.00023
+  },
+  {
+   "group": "g10-elearning",
+   "kind": "translation",
+   "word_overlap": 0.034483,
+   "cosine": 0.89837,
+   "confirmation": 0.999963,
+   "entailment": 0.954744,
+   "entailment_reverse": 0.960284
+  },
+  {
+   "group": "g10-elearning",
+   "kind": "related",
+   "word_overlap": 0.095238,
+   "cosine": 0.550326,
+   "confirmation": 0.03496,
+   "entailment": 0.003805,
+   "entailment_reverse": 0.000268
+  },
+  {
+   "group": "g10-elearning",
+   "kind": "hard_negative",
+   "word_overlap": 0.4,
+   "cosine": 0.854879,
+   "confirmation": 0.996905,
+   "entailment": 0.001335,
+   "entailment_reverse": 0.073992
+  },
+  {
+   "group": "g10-elearning",
+   "kind": "unrelated",
+   "word_overlap": 0.072727,
+   "cosine": 0.3986,
+   "confirmation": 1.7e-05,
+   "entailment": 0.009961,
+   "entailment_reverse": 0.000364
+  },
+  {
+   "group": "g11-land-registry",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999976,
+   "entailment": 0.895349,
+   "entailment_reverse": 0.895349
+  },
+  {
+   "group": "g11-land-registry",
+   "kind": "near_verbatim",
+   "word_overlap": 0.84,
+   "cosine": 0.975623,
+   "confirmation": 0.999975,
+   "entailment": 0.995983,
+   "entailment_reverse": 0.994572
+  },
+  {
+   "group": "g11-land-registry",
+   "kind": "paraphrase",
+   "word_overlap": 0.145455,
+   "cosine": 0.696303,
+   "confirmation": 0.74758,
+   "entailment": 0.602131,
+   "entailment_reverse": 0.021035
+  },
+  {
+   "group": "g11-land-registry",
+   "kind": "translation",
+   "word_overlap": 0.070175,
+   "cosine": 0.907799,
+   "confirmation": 0.999957,
+   "entailment": 0.831048,
+   "entailment_reverse": 0.802532
+  },
+  {
+   "group": "g11-land-registry",
+   "kind": "related",
+   "word_overlap": 0.051282,
+   "cosine": 0.487787,
+   "confirmation": 0.014295,
+   "entailment": 0.000187,
+   "entailment_reverse": 0.0003
+  },
+  {
+   "group": "g11-land-registry",
+   "kind": "unrelated",
+   "word_overlap": 0.083333,
+   "cosine": 0.404198,
+   "confirmation": 1.6e-05,
+   "entailment": 0.006856,
+   "entailment_reverse": 0.000722
+  },
+  {
+   "group": "g12-fulfulde-asr",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999978,
+   "entailment": 0.910678,
+   "entailment_reverse": 0.910678
+  },
+  {
+   "group": "g12-fulfulde-asr",
+   "kind": "near_verbatim",
+   "word_overlap": 0.863636,
+   "cosine": 0.96734,
+   "confirmation": 0.999851,
+   "entailment": 0.891626,
+   "entailment_reverse": 0.558742
+  },
+  {
+   "group": "g12-fulfulde-asr",
+   "kind": "paraphrase",
+   "word_overlap": 0.133333,
+   "cosine": 0.767165,
+   "confirmation": 0.685364,
+   "entailment": 0.955097,
+   "entailment_reverse": 0.001924
+  },
+  {
+   "group": "g12-fulfulde-asr",
+   "kind": "translation",
+   "word_overlap": 0.113208,
+   "cosine": 0.905996,
+   "confirmation": 0.999832,
+   "entailment": 0.993543,
+   "entailment_reverse": 0.991464
+  },
+  {
+   "group": "g12-fulfulde-asr",
+   "kind": "related",
+   "word_overlap": 0.05,
+   "cosine": 0.512846,
+   "confirmation": 0.001111,
+   "entailment": 0.000199,
+   "entailment_reverse": 0.000891
+  },
+  {
+   "group": "g12-fulfulde-asr",
+   "kind": "unrelated",
+   "word_overlap": 0.125,
+   "cosine": 0.43804,
+   "confirmation": 1.6e-05,
+   "entailment": 0.102667,
+   "entailment_reverse": 0.005049
+  },
+  {
+   "group": "g13-appointments",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999979,
+   "entailment": 0.815753,
+   "entailment_reverse": 0.815753
+  },
+  {
+   "group": "g13-appointments",
+   "kind": "near_verbatim",
+   "word_overlap": 0.904762,
+   "cosine": 0.976023,
+   "confirmation": 0.999979,
+   "entailment": 0.763869,
+   "entailment_reverse": 0.781651
+  },
+  {
+   "group": "g13-appointments",
+   "kind": "paraphrase",
+   "word_overlap": 0.170213,
+   "cosine": 0.738762,
+   "confirmation": 0.998551,
+   "entailment": 0.995567,
+   "entailment_reverse": 0.002107
+  },
+  {
+   "group": "g13-appointments",
+   "kind": "translation",
+   "word_overlap": 0.196078,
+   "cosine": 0.935898,
+   "confirmation": 0.999979,
+   "entailment": 0.963539,
+   "entailment_reverse": 0.98907
+  },
+  {
+   "group": "g13-appointments",
+   "kind": "related",
+   "word_overlap": 0.054054,
+   "cosine": 0.587987,
+   "confirmation": 0.056907,
+   "entailment": 0.000188,
+   "entailment_reverse": 0.000126
+  },
+  {
+   "group": "g13-appointments",
+   "kind": "hard_negative",
+   "word_overlap": 0.444444,
+   "cosine": 0.839927,
+   "confirmation": 0.997209,
+   "entailment": 0.997436,
+   "entailment_reverse": 0.02202
+  },
+  {
+   "group": "g13-appointments",
+   "kind": "unrelated",
+   "word_overlap": 0.078431,
+   "cosine": 0.416073,
+   "confirmation": 1.6e-05,
+   "entailment": 0.005415,
+   "entailment_reverse": 0.000206
+  },
+  {
+   "group": "g14-intrusion",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999979,
+   "entailment": 0.916357,
+   "entailment_reverse": 0.916357
+  },
+  {
+   "group": "g14-intrusion",
+   "kind": "near_verbatim",
+   "word_overlap": 0.923077,
+   "cosine": 0.973173,
+   "confirmation": 0.999979,
+   "entailment": 0.947399,
+   "entailment_reverse": 0.929977
+  },
+  {
+   "group": "g14-intrusion",
+   "kind": "paraphrase",
+   "word_overlap": 0.254545,
+   "cosine": 0.652404,
+   "confirmation": 0.8207,
+   "entailment": 0.993363,
+   "entailment_reverse": 0.000961
+  },
+  {
+   "group": "g14-intrusion",
+   "kind": "translation",
+   "word_overlap": 0.169492,
+   "cosine": 0.872531,
+   "confirmation": 0.999977,
+   "entailment": 0.847493,
+   "entailment_reverse": 0.806373
+  },
+  {
+   "group": "g14-intrusion",
+   "kind": "related",
+   "word_overlap": 0.05,
+   "cosine": 0.517635,
+   "confirmation": 0.001386,
+   "entailment": 0.001878,
+   "entailment_reverse": 0.00068
+  },
+  {
+   "group": "g14-intrusion",
+   "kind": "unrelated",
+   "word_overlap": 0.0,
+   "cosine": 0.305969,
+   "confirmation": 1.6e-05,
+   "entailment": 0.000975,
+   "entailment_reverse": 0.006315
+  },
+  {
+   "group": "g15-dechets",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999977,
+   "entailment": 0.922803,
+   "entailment_reverse": 0.922803
+  },
+  {
+   "group": "g15-dechets",
+   "kind": "near_verbatim",
+   "word_overlap": 0.807018,
+   "cosine": 0.959696,
+   "confirmation": 0.999121,
+   "entailment": 0.960752,
+   "entailment_reverse": 0.990145
+  },
+  {
+   "group": "g15-dechets",
+   "kind": "paraphrase",
+   "word_overlap": 0.175439,
+   "cosine": 0.638006,
+   "confirmation": 0.098204,
+   "entailment": 0.128936,
+   "entailment_reverse": 0.000918
+  },
+  {
+   "group": "g15-dechets",
+   "kind": "translation",
+   "word_overlap": 0.113208,
+   "cosine": 0.883691,
+   "confirmation": 0.999961,
+   "entailment": 0.924493,
+   "entailment_reverse": 0.982369
+  },
+  {
+   "group": "g15-dechets",
+   "kind": "related",
+   "word_overlap": 0.122449,
+   "cosine": 0.56878,
+   "confirmation": 0.040108,
+   "entailment": 0.000484,
+   "entailment_reverse": 0.000223
+  },
+  {
+   "group": "g15-dechets",
+   "kind": "unrelated",
+   "word_overlap": 0.129032,
+   "cosine": 0.495031,
+   "confirmation": 7.7e-05,
+   "entailment": 0.000321,
+   "entailment_reverse": 0.000293
+  },
+  {
+   "group": "g16-qualite-air",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999978,
+   "entailment": 0.946722,
+   "entailment_reverse": 0.946722
+  },
+  {
+   "group": "g16-qualite-air",
+   "kind": "near_verbatim",
+   "word_overlap": 0.896552,
+   "cosine": 0.958293,
+   "confirmation": 0.999443,
+   "entailment": 0.938675,
+   "entailment_reverse": 0.990581
+  },
+  {
+   "group": "g16-qualite-air",
+   "kind": "paraphrase",
+   "word_overlap": 0.258065,
+   "cosine": 0.740338,
+   "confirmation": 0.851149,
+   "entailment": 0.988448,
+   "entailment_reverse": 0.589196
+  },
+  {
+   "group": "g16-qualite-air",
+   "kind": "translation",
+   "word_overlap": 0.036364,
+   "cosine": 0.909365,
+   "confirmation": 0.999952,
+   "entailment": 0.98723,
+   "entailment_reverse": 0.988248
+  },
+  {
+   "group": "g16-qualite-air",
+   "kind": "related",
+   "word_overlap": 0.156863,
+   "cosine": 0.52377,
+   "confirmation": 0.001265,
+   "entailment": 0.000545,
+   "entailment_reverse": 0.00066
+  },
+  {
+   "group": "g16-qualite-air",
+   "kind": "hard_negative",
+   "word_overlap": 0.4,
+   "cosine": 0.870915,
+   "confirmation": 0.987438,
+   "entailment": 0.247005,
+   "entailment_reverse": 0.034371
+  },
+  {
+   "group": "g16-qualite-air",
+   "kind": "unrelated",
+   "word_overlap": 0.103448,
+   "cosine": 0.553405,
+   "confirmation": 0.000131,
+   "entailment": 0.215028,
+   "entailment_reverse": 0.143133
+  },
+  {
+   "group": "g17-fraude-electricite",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999978,
+   "entailment": 0.931935,
+   "entailment_reverse": 0.931935
+  },
+  {
+   "group": "g17-fraude-electricite",
+   "kind": "near_verbatim",
+   "word_overlap": 0.923077,
+   "cosine": 0.978668,
+   "confirmation": 0.999978,
+   "entailment": 0.952471,
+   "entailment_reverse": 0.946279
+  },
+  {
+   "group": "g17-fraude-electricite",
+   "kind": "paraphrase",
+   "word_overlap": 0.148148,
+   "cosine": 0.634659,
+   "confirmation": 0.928935,
+   "entailment": 0.091491,
+   "entailment_reverse": 0.001574
+  },
+  {
+   "group": "g17-fraude-electricite",
+   "kind": "translation",
+   "word_overlap": 0.122449,
+   "cosine": 0.865609,
+   "confirmation": 0.999339,
+   "entailment": 0.994986,
+   "entailment_reverse": 0.985492
+  },
+  {
+   "group": "g17-fraude-electricite",
+   "kind": "related",
+   "word_overlap": 0.095238,
+   "cosine": 0.48453,
+   "confirmation": 0.000106,
+   "entailment": 0.002501,
+   "entailment_reverse": 0.000195
+  },
+  {
+   "group": "g17-fraude-electricite",
+   "kind": "unrelated",
+   "word_overlap": 0.111111,
+   "cosine": 0.426754,
+   "confirmation": 1.6e-05,
+   "entailment": 0.000377,
+   "entailment_reverse": 0.000822
+  },
+  {
+   "group": "g18-recommandation-cours",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999978,
+   "entailment": 0.937547,
+   "entailment_reverse": 0.937547
+  },
+  {
+   "group": "g18-recommandation-cours",
+   "kind": "near_verbatim",
+   "word_overlap": 0.807692,
+   "cosine": 0.940883,
+   "confirmation": 0.999311,
+   "entailment": 0.723796,
+   "entailment_reverse": 0.568834
+  },
+  {
+   "group": "g18-recommandation-cours",
+   "kind": "paraphrase",
+   "word_overlap": 0.178571,
+   "cosine": 0.736475,
+   "confirmation": 0.999147,
+   "entailment": 0.994684,
+   "entailment_reverse": 0.323863
+  },
+  {
+   "group": "g18-recommandation-cours",
+   "kind": "translation",
+   "word_overlap": 0.041667,
+   "cosine": 0.871781,
+   "confirmation": 0.999746,
+   "entailment": 0.971792,
+   "entailment_reverse": 0.984028
+  },
+  {
+   "group": "g18-recommandation-cours",
+   "kind": "related",
+   "word_overlap": 0.255319,
+   "cosine": 0.646873,
+   "confirmation": 0.154017,
+   "entailment": 6.7e-05,
+   "entailment_reverse": 8.3e-05
+  },
+  {
+   "group": "g18-recommandation-cours",
+   "kind": "hard_negative",
+   "word_overlap": 0.392157,
+   "cosine": 0.863057,
+   "confirmation": 0.919608,
+   "entailment": 0.137583,
+   "entailment_reverse": 0.994433
+  },
+  {
+   "group": "g18-recommandation-cours",
+   "kind": "unrelated",
+   "word_overlap": 0.115385,
+   "cosine": 0.460598,
+   "confirmation": 1.6e-05,
+   "entailment": 0.000334,
+   "entailment_reverse": 0.001333
+  },
+  {
+   "group": "g19-chatbot-banque",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999977,
+   "entailment": 0.967419,
+   "entailment_reverse": 0.967419
+  },
+  {
+   "group": "g19-chatbot-banque",
+   "kind": "near_verbatim",
+   "word_overlap": 0.7,
+   "cosine": 0.973083,
+   "confirmation": 0.999839,
+   "entailment": 0.936753,
+   "entailment_reverse": 0.971757
+  },
+  {
+   "group": "g19-chatbot-banque",
+   "kind": "paraphrase",
+   "word_overlap": 0.142857,
+   "cosine": 0.687907,
+   "confirmation": 0.986259,
+   "entailment": 0.996346,
+   "entailment_reverse": 0.000233
+  },
+  {
+   "group": "g19-chatbot-banque",
+   "kind": "translation",
+   "word_overlap": 0.103448,
+   "cosine": 0.926386,
+   "confirmation": 0.999956,
+   "entailment": 0.879812,
+   "entailment_reverse": 0.978956
+  },
+  {
+   "group": "g19-chatbot-banque",
+   "kind": "related",
+   "word_overlap": 0.085106,
+   "cosine": 0.490312,
+   "confirmation": 0.003028,
+   "entailment": 0.000506,
+   "entailment_reverse": 0.000113
+  },
+  {
+   "group": "g19-chatbot-banque",
+   "kind": "unrelated",
+   "word_overlap": 0.065574,
+   "cosine": 0.369096,
+   "confirmation": 1.7e-05,
+   "entailment": 0.00249,
+   "entailment_reverse": 0.000107
+  },
+  {
+   "group": "g20-mais",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999977,
+   "entailment": 0.957279,
+   "entailment_reverse": 0.957279
+  },
+  {
+   "group": "g20-mais",
+   "kind": "near_verbatim",
+   "word_overlap": 0.862069,
+   "cosine": 0.964291,
+   "confirmation": 0.99997,
+   "entailment": 0.963088,
+   "entailment_reverse": 0.9606
+  },
+  {
+   "group": "g20-mais",
+   "kind": "paraphrase",
+   "word_overlap": 0.133333,
+   "cosine": 0.718002,
+   "confirmation": 0.815056,
+   "entailment": 0.766763,
+   "entailment_reverse": 0.000143
+  },
+  {
+   "group": "g20-mais",
+   "kind": "translation",
+   "word_overlap": 0.076923,
+   "cosine": 0.851988,
+   "confirmation": 0.99994,
+   "entailment": 0.961711,
+   "entailment_reverse": 0.99199
+  },
+  {
+   "group": "g20-mais",
+   "kind": "related",
+   "word_overlap": 0.078431,
+   "cosine": 0.488952,
+   "confirmation": 0.002502,
+   "entailment": 0.000428,
+   "entailment_reverse": 0.000403
+  },
+  {
+   "group": "g20-mais",
+   "kind": "unrelated",
+   "word_overlap": 0.071429,
+   "cosine": 0.402637,
+   "confirmation": 1.6e-05,
+   "entailment": 0.001746,
+   "entailment_reverse": 0.000533
+  },
+  {
+   "group": "g21-api-mobiles",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999977,
+   "entailment": 0.93798,
+   "entailment_reverse": 0.93798
+  },
+  {
+   "group": "g21-api-mobiles",
+   "kind": "near_verbatim",
+   "word_overlap": 0.809524,
+   "cosine": 0.947141,
+   "confirmation": 0.998813,
+   "entailment": 0.900055,
+   "entailment_reverse": 0.958395
+  },
+  {
+   "group": "g21-api-mobiles",
+   "kind": "paraphrase",
+   "word_overlap": 0.043478,
+   "cosine": 0.676049,
+   "confirmation": 0.549982,
+   "entailment": 0.51762,
+   "entailment_reverse": 0.015967
+  },
+  {
+   "group": "g21-api-mobiles",
+   "kind": "translation",
+   "word_overlap": 0.1,
+   "cosine": 0.889743,
+   "confirmation": 0.998716,
+   "entailment": 0.683026,
+   "entailment_reverse": 0.785566
+  },
+  {
+   "group": "g21-api-mobiles",
+   "kind": "related",
+   "word_overlap": 0.105263,
+   "cosine": 0.568608,
+   "confirmation": 0.132327,
+   "entailment": 0.00063,
+   "entailment_reverse": 0.000124
+  },
+  {
+   "group": "g21-api-mobiles",
+   "kind": "hard_negative",
+   "word_overlap": 0.5,
+   "cosine": 0.873679,
+   "confirmation": 0.442024,
+   "entailment": 0.33058,
+   "entailment_reverse": 0.886814
+  },
+  {
+   "group": "g21-api-mobiles",
+   "kind": "unrelated",
+   "word_overlap": 0.043478,
+   "cosine": 0.366852,
+   "confirmation": 1.7e-05,
+   "entailment": 0.00498,
+   "entailment_reverse": 0.000568
+  },
+  {
+   "group": "g22-telemedecine",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999979,
+   "entailment": 0.973515,
+   "entailment_reverse": 0.973515
+  },
+  {
+   "group": "g22-telemedecine",
+   "kind": "near_verbatim",
+   "word_overlap": 0.90566,
+   "cosine": 0.9615,
+   "confirmation": 0.999978,
+   "entailment": 0.975739,
+   "entailment_reverse": 0.975042
+  },
+  {
+   "group": "g22-telemedecine",
+   "kind": "paraphrase",
+   "word_overlap": 0.076923,
+   "cosine": 0.776455,
+   "confirmation": 0.995421,
+   "entailment": 0.979808,
+   "entailment_reverse": 0.000242
+  },
+  {
+   "group": "g22-telemedecine",
+   "kind": "translation",
+   "word_overlap": 0.0,
+   "cosine": 0.879768,
+   "confirmation": 0.999915,
+   "entailment": 0.981173,
+   "entailment_reverse": 0.995242
+  },
+  {
+   "group": "g22-telemedecine",
+   "kind": "related",
+   "word_overlap": 0.177778,
+   "cosine": 0.601555,
+   "confirmation": 0.017478,
+   "entailment": 0.000119,
+   "entailment_reverse": 0.000148
+  },
+  {
+   "group": "g22-telemedecine",
+   "kind": "unrelated",
+   "word_overlap": 0.04,
+   "cosine": 0.41831,
+   "confirmation": 1.6e-05,
+   "entailment": 0.000911,
+   "entailment_reverse": 0.000459
+  },
+  {
+   "group": "g23-livraison",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999978,
+   "entailment": 0.95514,
+   "entailment_reverse": 0.95514
+  },
+  {
+   "group": "g23-livraison",
+   "kind": "near_verbatim",
+   "word_overlap": 0.846154,
+   "cosine": 0.967882,
+   "confirmation": 0.999631,
+   "entailment": 0.95239,
+   "entailment_reverse": 0.890717
+  },
+  {
+   "group": "g23-livraison",
+   "kind": "paraphrase",
+   "word_overlap": 0.122449,
+   "cosine": 0.643048,
+   "confirmation": 0.667493,
+   "entailment": 0.993651,
+   "entailment_reverse": 0.000162
+  },
+  {
+   "group": "g23-livraison",
+   "kind": "translation",
+   "word_overlap": 0.101695,
+   "cosine": 0.880902,
+   "confirmation": 0.999667,
+   "entailment": 0.993548,
+   "entailment_reverse": 0.99457
+  },
+  {
+   "group": "g23-livraison",
+   "kind": "related",
+   "word_overlap": 0.051282,
+   "cosine": 0.436272,
+   "confirmation": 0.001679,
+   "entailment": 0.019103,
+   "entailment_reverse": 0.000215
+  },
+  {
+   "group": "g23-livraison",
+   "kind": "hard_negative",
+   "word_overlap": 0.478261,
+   "cosine": 0.845487,
+   "confirmation": 0.412842,
+   "entailment": 0.047204,
+   "entailment_reverse": 0.018151
+  },
+  {
+   "group": "g23-livraison",
+   "kind": "unrelated",
+   "word_overlap": 0.041667,
+   "cosine": 0.413718,
+   "confirmation": 2.3e-05,
+   "entailment": 0.046065,
+   "entailment_reverse": 0.000449
+  },
+  {
+   "group": "g24-sentiments",
+   "kind": "verbatim",
+   "word_overlap": 1.0,
+   "cosine": 1.0,
+   "confirmation": 0.999978,
+   "entailment": 0.791901,
+   "entailment_reverse": 0.791901
+  },
+  {
+   "group": "g24-sentiments",
+   "kind": "near_verbatim",
+   "word_overlap": 0.872727,
+   "cosine": 0.978818,
+   "confirmation": 0.999979,
+   "entailment": 0.826374,
+   "entailment_reverse": 0.928234
+  },
+  {
+   "group": "g24-sentiments",
+   "kind": "paraphrase",
+   "word_overlap": 0.285714,
+   "cosine": 0.708574,
+   "confirmation": 0.97935,
+   "entailment": 0.997265,
+   "entailment_reverse": 0.020853
+  },
+  {
+   "group": "g24-sentiments",
+   "kind": "translation",
+   "word_overlap": 0.135593,
+   "cosine": 0.896538,
+   "confirmation": 0.999811,
+   "entailment": 0.981706,
+   "entailment_reverse": 0.985644
+  },
+  {
+   "group": "g24-sentiments",
+   "kind": "related",
+   "word_overlap": 0.051282,
+   "cosine": 0.474061,
+   "confirmation": 0.081299,
+   "entailment": 0.007597,
+   "entailment_reverse": 0.094165
+  },
+  {
+   "group": "g24-sentiments",
+   "kind": "unrelated",
+   "word_overlap": 0.071429,
+   "cosine": 0.382245,
+   "confirmation": 1.7e-05,
+   "entailment": 0.055583,
+   "entailment_reverse": 0.226833
+  }
+ ],
+ "document": {
+  "cosine": [
+   [
+    0.767648,
+    0.479938,
+    0.468417,
+    0.462036,
+    0.401943,
+    0.392139,
+    0.467257
+   ],
+   [
+    0.470825,
+    0.699685,
+    0.535083,
+    0.407855,
+    0.387219,
+    0.391855,
+    0.45786
+   ],
+   [
+    0.430757,
+    0.519935,
+    0.9615,
+    0.550023,
+    0.427289,
+    0.453493,
+    0.457558
+   ],
+   [
+    0.488749,
+    0.472096,
+    0.586044,
+    0.935898,
+    0.528707,
+    0.408101,
+    0.480652
+   ],
+   [
+    0.302891,
+    0.384915,
+    0.374272,
+    0.349117,
+    0.313589,
+    0.577286,
+    0.305025
+   ],
+   [
+    0.437382,
+    0.408718,
+    0.492214,
+    0.45468,
+    0.441623,
+    0.448846,
+    0.395598
+   ],
+   [
+    0.376026,
+    0.403647,
+    0.466242,
+    0.46646,
+    0.42179,
+    0.420077,
+    0.339468
+   ],
+   [
+    0.394714,
+    0.38986,
+    0.39984,
+    0.357277,
+    0.407955,
+    0.405078,
+    0.407674
+   ]
+  ],
+  "confirmation": [
+   [
+    0.8456,
+    1.7e-05,
+    1.6e-05,
+    1.6e-05,
+    1.8e-05,
+    1.7e-05,
+    1.7e-05
+   ],
+   [
+    4.4e-05,
+    0.334455,
+    0.000354,
+    1.6e-05,
+    2.4e-05,
+    1.7e-05,
+    1.6e-05
+   ],
+   [
+    1.6e-05,
+    1.7e-05,
+    0.999979,
+    0.000225,
+    3.1e-05,
+    1.6e-05,
+    1.6e-05
+   ],
+   [
+    1.7e-05,
+    1.6e-05,
+    6.9e-05,
+    0.999979,
+    2.1e-05,
+    1.6e-05,
+    1.6e-05
+   ],
+   [
+    1.6e-05,
+    1.6e-05,
+    1.6e-05,
+    1.6e-05,
+    1.6e-05,
+    0.005663,
+    1.6e-05
+   ],
+   [
+    1.7e-05,
+    1.6e-05,
+    1.7e-05,
+    1.6e-05,
+    1.6e-05,
+    1.7e-05,
+    1.6e-05
+   ],
+   [
+    1.9e-05,
+    1.8e-05,
+    1.7e-05,
+    2.6e-05,
+    0.000323,
+    1.7e-05,
+    1.6e-05
+   ],
+   [
+    4.3e-05,
+    6.6e-05,
+    9.2e-05,
+    1.7e-05,
+    0.000385,
+    3e-05,
+    0.000414
+   ]
+  ],
+  "word_overlap": [
+   [
+    0.039216,
+    0.103448,
+    0.071429,
+    0.078431,
+    0.037736,
+    0.175439,
+    0.072727
+   ],
+   [
+    0.044444,
+    0.153846,
+    0.12,
+    0.044444,
+    0.085106,
+    0.117647,
+    0.040816
+   ],
+   [
+    0.041667,
+    0.072727,
+    0.90566,
+    0.041667,
+    0.08,
+    0.037037,
+    0.115385
+   ],
+   [
+    0.0,
+    0.034483,
+    0.035714,
+    0.196078,
+    0.075472,
+    0.0,
+    0.036364
+   ],
+   [
+    0.055556,
+    0.046512,
+    0.04878,
+    0.0,
+    0.052632,
+    0.047619,
+    0.05
+   ],
+   [
+    0.04878,
+    0.0,
+    0.043478,
+    0.0,
+    0.046512,
+    0.042553,
+    0.044444
+   ],
+   [
+    0.052632,
+    0.088889,
+    0.093023,
+    0.052632,
+    0.05,
+    0.090909,
+    0.047619
+   ],
+   [
+    0.057143,
+    0.047619,
+    0.05,
+    0.0,
+    0.108108,
+    0.04878,
+    0.051282
+   ]
+  ],
+  "entailment": [
+   [
+    0.947458,
+    0.01294,
+    0.042706,
+    0.156271,
+    0.289452,
+    0.009106,
+    0.02881
+   ],
+   [
+    0.000514,
+    0.902571,
+    0.002921,
+    0.001127,
+    0.006688,
+    0.006484,
+    0.001146
+   ],
+   [
+    0.000852,
+    0.00086,
+    0.975739,
+    0.000251,
+    0.000575,
+    0.000667,
+    0.001086
+   ],
+   [
+    0.001235,
+    0.000291,
+    0.000356,
+    0.963539,
+    0.000584,
+    0.000311,
+    0.000704
+   ],
+   [
+    0.009502,
+    0.046138,
+    0.006845,
+    0.004973,
+    0.003798,
+    0.003693,
+    0.002512
+   ],
+   [
+    0.000472,
+    0.000542,
+    0.000344,
+    0.000436,
+    0.001071,
+    0.000605,
+    0.000293
+   ],
+   [
+    0.000676,
+    0.013472,
+    0.01115,
+    0.011656,
+    0.095535,
+    0.002493,
+    0.005536
+   ],
+   [
+    0.002002,
+    0.00242,
+    0.002432,
+    0.00279,
+    0.002106,
+    0.005719,
+    0.004583
+   ]
+  ]
+ }
+}

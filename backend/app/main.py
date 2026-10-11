@@ -38,7 +38,7 @@ from app.integrations.public import (
 from app.intelligence.embeddings import (
     EmbedderProvider,
     ModelUnavailableError,
-    SentenceTransformerEmbedder,
+    OnnxEmbedder,
 )
 from app.intelligence.model import BASELINE_MODEL, ModelSpec
 from app.notifications.routes import router as notifications_router
@@ -167,7 +167,7 @@ def create_app(
     )
     app.state.processing_settings = processing_settings or ProcessingSettings.from_environment()
     app.state.search_embedders = search_embedders or EmbedderProvider(
-        lambda: SentenceTransformerEmbedder(Path(runtime.overlap_model_dir)),
+        lambda: OnnxEmbedder(Path(runtime.overlap_model_dir), threads=runtime.model_threads),
         spec=BASELINE_MODEL,
     )
     # Optional and advisory (RM-080): disabled unless configured, and its provider is only

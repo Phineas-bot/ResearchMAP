@@ -31,6 +31,31 @@ How to reproduce it and how the method works are in [proposal-overlap.md](propos
 
 **Limitations.** The fixture is small, synthetic, English and labelled by one person, and its groups are clearly separated, so a perfect score only means the method has no gross errors. It says nothing about accuracy on real proposals, and it does not justify any threshold, count or label. An institutional, anonymized set comes with RM-090.
 
+### Proposal overlap with BGE-M3 (RM-106, 11 October 2026)
+
+Re-measured with `BAAI/bge-m3` int8 (ADR-018) on the same fixture and ranking: recall@5 = 1.0 and MRR = 1.0, so the baseline above still holds and `python -m app.research_knowledge.evaluate` keeps it.
+
+### Paraphrase similarity, `submission-paraphrase-v2` (RM-106, 11 October 2026)
+
+| Item | Value |
+| --- | --- |
+| Models | BGE-M3 int8, BGE reranker v2-m3 int8, mDeBERTa-v3 XNLI fp32 (pinned in `app/intelligence/model.py`) |
+| Dataset | `similarity-paraphrase-v1`: 24 hand-authored topics (14 English, 10 French), 153 labelled pairs, tune and held-out test splits, plus a document case |
+| Thresholds | Verbatim overlap ≥ 0.70; Paraphrase confirmation ≥ 0.50 and entailment (source ⇒ submission) ≥ 0.50; Related topic cosine ≥ 0.50; shortlist ≥ 0.45 |
+| Test split | Verbatim 1.00/1.00, Paraphrase 1.00/0.94, Related topic 0.86/0.55 (precision/recall); macro-F1 0.85 |
+| Hard negatives labelled Paraphrase | 1 of 8 (6 of 8 without the entailment check) |
+| Document case | 7 of 8 passages with the right source and label |
+| Floors | Test macro-F1 ≥ 0.84 and Paraphrase recall ≥ 0.93, for this fixture only |
+
+Reproduce with `python tools/evaluate_paraphrase.py` (recorded scores, no models) or re-score with `--record` and the built models. The recorded scores are in `evaluations/intelligence/recordings/`.
+
+**Error analysis.**
+- **Related topic** is cautious. Same-subject passages with a different focus often fall below the cosine threshold, and a few unrelated passages that share vocabulary rise above it. Neither counts towards coverage.
+- **Paraphrases that drop most specifics** can fall below the confirmation or entailment threshold and show as Related topic.
+- **One hard negative** (an SMS reminder sentence rearranged into a different claim) is still entailed and labelled Paraphrase.
+- **One near-verbatim copy** with several edits falls below 0.70 overlap and is labelled Paraphrase.
+- **Two-way entailment** would reject condensed paraphrases (test Paraphrase recall 0.50), so only source ⇒ submission is required.
+
 ## Cross-capability synthetic baseline, `rm090-synthetic-baseline` (RM-090, 3 October 2026)
 
 The portable RM-090 suite evaluates extraction, retrieval, proposal overlap, submission

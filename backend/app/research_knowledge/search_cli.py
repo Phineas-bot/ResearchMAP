@@ -20,7 +20,7 @@ from app.identity.public import utc_now
 from app.intelligence.embeddings import (
     EmbedderProvider,
     ModelUnavailableError,
-    SentenceTransformerEmbedder,
+    OnnxEmbedder,
 )
 from app.intelligence.model import BASELINE_MODEL
 from app.research_knowledge.graph_cli import rebuild_authorized
@@ -128,7 +128,8 @@ def main(
                 settings,
                 embedders
                 or EmbedderProvider(
-                    lambda: SentenceTransformerEmbedder(model_dir), spec=BASELINE_MODEL
+                    lambda: OnnxEmbedder(model_dir, threads=settings.model_threads),
+                    spec=BASELINE_MODEL,
                 ),
                 resume=args.resume,
             )

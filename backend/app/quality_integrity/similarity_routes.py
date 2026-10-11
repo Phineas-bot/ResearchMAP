@@ -13,6 +13,8 @@ from sqlalchemy import Connection, Engine
 from app.documents_submissions.public import submission_version_access
 from app.governance_audit.public import record_audit
 from app.identity.public import Principal, database_engine, require_principal, utc_now
+from app.quality_integrity import similarity_v2
+from app.quality_integrity.paraphrase import coverage, group_by_source
 from app.quality_integrity.similarity import (
     SAFE_FAILURES,
     SimilarityMatch,
@@ -61,6 +63,59 @@ class MatchView(BaseModel):
     source_file_url: str
 
 
+class LocationView(BaseModel):
+    page_number: int | None
+    start_offset: int
+    end_offset: int
+
+
+class ExplanationView(BaseModel):
+    """An AI explanation of one pair: advisory, cited, with where it came from."""
+
+    status: Literal["COMPLETE", "UNAVAILABLE"]
+    text: str | None
+    citations: list[str]
+    unavailable_reason: str | None
+    provider: str | None
+    model: str | None
+    policy_version: str | None
+    egress: str | None
+    created_at: datetime
+    advisory: Literal["AI_EXPLANATION_ADVISORY_ONLY"] = "AI_EXPLANATION_ADVISORY_ONLY"
+
+
+class PairView(BaseModel):
+    ordinal: int
+    label: Literal["verbatim", "paraphrase", "related_topic"]
+    word_overlap: float
+    cosine: float
+    confirmation_score: float | None
+    entailment_score: float | None
+    target_language: str
+    source_language: str
+    target_text: str
+    source_text: str
+    target_location: LocationView
+    source_location: LocationView
+    source_submission_version_id: UUID
+    target_file_url: str
+    source_file_url: str
+    explanation: ExplanationView | None
+
+
+class SourceGroupView(BaseModel):
+    """One source project: its strongest label, coverage, and the pairs shown."""
+
+    research_work_id: UUID
+    title: str
+    research_type: str
+    same_research_work: bool
+    strongest_label: Literal["verbatim", "paraphrase", "related_topic"]
+    coverage: float
+    pair_count: int
+    pairs: list[PairView]
+
+
 class CorpusView(BaseModel):
     id: UUID
     definition: str
@@ -86,7 +141,15 @@ class SimilarityReportView(BaseModel):
     started_at: datetime | None
     completed_at: datetime | None
     runtime_ms: int | None
+    # v1 (submission-chunk-cosine-v1): chunk matches. Empty for v2 reports.
     matches: list[MatchView]
+    # v2 (submission-paraphrase-v2, RM-106): computed from the pairs this viewer may see.
+    coverage: float | None = None
+    # Of that coverage, the share inside Verbatim pairs and the rest inside Paraphrase.
+    coverage_by_label: dict[str, float] | None = None
+    compared_characters: int | None = None
+    sources: list[SourceGroupView] = []
+    stage_timings: dict[str, Any] | None = None
     can_rerun: bool
 
 
@@ -114,6 +177,98 @@ def _authorized_matches(
     ]
 
 
+def _explanation(item: similarity_v2.Explanation | None) -> ExplanationView | None:
+    if item is None:
+        return None
+    return ExplanationView(
+        status=cast(Any, item.status),
+        text=item.explanation,
+        citations=item.citations,
+        unavailable_reason=item.unavailable_reason,
+        provider=item.provenance.get("provider"),
+        model=item.provenance.get("model"),
+        policy_version=item.provenance.get("policy_version"),
+        egress=item.provenance.get("egress"),
+        created_at=item.created_at,
+    )
+
+
+def _location(values: dict[str, int | None]) -> LocationView:
+    return LocationView(
+        page_number=values["page_number"],
+        start_offset=int(values["start_offset"] or 0),
+        end_offset=int(values["end_offset"] or 0),
+    )
+
+
+def _sources(
+    connection: Connection,
+    principal: Principal,
+    report: SimilarityReport,
+    target_work_id: UUID,
+    *,
+    now: datetime,
+) -> tuple[list[SourceGroupView], float, dict[str, float]]:
+    """Groups and coverage from visible pairs only: hidden sources change no number."""
+    works: dict[UUID, tuple[str, str] | None] = {}
+    visible: list[similarity_v2.PieceMatch] = []
+    for item in similarity_v2.piece_matches_for_report(connection, report.id):
+        version_id = item.source_submission_version_id
+        if version_id not in works:
+            access = submission_version_access(connection, principal, version_id, now=now)
+            works[version_id] = None if access is None else (access.title, access.research_type)
+        if works[version_id] is not None:
+            visible.append(item)
+    compared = report.compared_characters or 0
+    explanations = similarity_v2.explanations_for_report(connection, report.id)
+    by_ordinal = {item.ordinal: item for item in visible}
+    groups: list[SourceGroupView] = []
+    for group in group_by_source([item.labelled() for item in visible], compared):
+        shown = [by_ordinal[ordinal] for ordinal in group.shown]
+        title, research_type = works[shown[0].source_submission_version_id] or ("", "")
+        groups.append(
+            SourceGroupView(
+                research_work_id=UUID(group.source_research_work_id),
+                title=title,
+                research_type=research_type,
+                same_research_work=UUID(group.source_research_work_id) == target_work_id,
+                strongest_label=group.strongest,
+                coverage=group.coverage,
+                pair_count=group.pair_count,
+                pairs=[
+                    PairView(
+                        ordinal=item.ordinal,
+                        label=item.label,
+                        word_overlap=item.word_overlap,
+                        cosine=item.cosine,
+                        confirmation_score=item.confirmation_score,
+                        entailment_score=item.entailment_score,
+                        target_language=item.target_language,
+                        source_language=item.source_language,
+                        target_text=item.target_text,
+                        source_text=item.source_text,
+                        target_location=_location(item.target_location),
+                        source_location=_location(item.source_location),
+                        source_submission_version_id=item.source_submission_version_id,
+                        target_file_url=(
+                            f"/api/v1/submission-versions/{report.submission_version_id}/file"
+                        ),
+                        source_file_url=(
+                            f"/api/v1/submission-versions/{item.source_submission_version_id}/file"
+                        ),
+                        explanation=_explanation(explanations.get(item.ordinal)),
+                    )
+                    for item in shown
+                ],
+            )
+        )
+    labelled = [item.labelled() for item in visible]
+    overall = coverage(labelled, compared)
+    verbatim = coverage([item for item in labelled if item.label == "verbatim"], compared)
+    by_label = {"verbatim": verbatim, "paraphrase": round(max(0.0, overall - verbatim), 4)}
+    return groups, overall, by_label
+
+
 def _view(
     connection: Connection,
     principal: Principal,
@@ -123,7 +278,19 @@ def _view(
     now: datetime,
 ) -> SimilarityReportView:
     corpus = corpus_provenance(connection, report.corpus_version_id)
-    matches = _authorized_matches(connection, principal, report, now=now)
+    v2 = report.algorithm_version == similarity_v2.ALGORITHM_VERSION
+    matches = [] if v2 else _authorized_matches(connection, principal, report, now=now)
+    sources: list[SourceGroupView] = []
+    covered: float | None = None
+    by_label: dict[str, float] | None = None
+    if v2 and report.status == "COMPLETE":
+        target = submission_version_access(
+            connection, principal, report.submission_version_id, now=now
+        )
+        assert target is not None
+        sources, covered, by_label = _sources(
+            connection, principal, report, target.research_work_id, now=now
+        )
     failure = SAFE_FAILURES.get(report.failure_code or "")
     return SimilarityReportView(
         id=report.id,
@@ -180,6 +347,11 @@ def _view(
             )
             for item in matches
         ],
+        coverage=covered,
+        coverage_by_label=by_label,
+        compared_characters=report.compared_characters,
+        sources=sources,
+        stage_timings=report.stage_timings,
         can_rerun=can_rerun,
     )
 

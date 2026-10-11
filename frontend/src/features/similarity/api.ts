@@ -24,6 +24,61 @@ export interface SimilarityMatch {
   source_file_url: string;
 }
 
+/** RM-106: how a pair is similar, from evaluated thresholds (ADR-018). */
+export type SimilarityLabel = "verbatim" | "paraphrase" | "related_topic";
+
+export interface PieceLocation {
+  page_number: number | null;
+  start_offset: number;
+  end_offset: number;
+}
+
+export interface SimilarityExplanation {
+  status: "COMPLETE" | "UNAVAILABLE";
+  text: string | null;
+  citations: string[];
+  unavailable_reason: string | null;
+  provider: string | null;
+  model: string | null;
+  policy_version: string | null;
+  egress: string | null;
+  created_at: string;
+  advisory: "AI_EXPLANATION_ADVISORY_ONLY";
+}
+
+export interface SimilarityPair {
+  ordinal: number;
+  label: SimilarityLabel;
+  word_overlap: number;
+  cosine: number;
+  confirmation_score: number | null;
+  entailment_score: number | null;
+  target_language: string;
+  source_language: string;
+  target_text: string;
+  source_text: string;
+  target_location: PieceLocation;
+  source_location: PieceLocation;
+  source_submission_version_id: string;
+  target_file_url: string;
+  source_file_url: string;
+  explanation: SimilarityExplanation | null;
+}
+
+export interface SimilaritySource {
+  research_work_id: string;
+  title: string;
+  research_type: string;
+  same_research_work: boolean;
+  strongest_label: SimilarityLabel;
+  coverage: number;
+  pair_count: number;
+  pairs: SimilarityPair[];
+}
+
+/** Paraphrase similarity v2; earlier reports used chunk similarity. */
+export const PARAPHRASE_ALGORITHM = "submission-paraphrase-v2";
+
 export interface SimilarityReport {
   id: string;
   submission_version_id: string;
@@ -47,7 +102,14 @@ export interface SimilarityReport {
   started_at: string | null;
   completed_at: string | null;
   runtime_ms: number | null;
+  /** v1 chunk matches; empty for v2 reports. */
   matches: SimilarityMatch[];
+  /** v2: computed from the sources this viewer may see. */
+  coverage?: number | null;
+  coverage_by_label?: { verbatim: number; paraphrase: number } | null;
+  compared_characters?: number | null;
+  sources?: SimilaritySource[];
+  stage_timings?: Record<string, number> | null;
   can_rerun: boolean;
 }
 
