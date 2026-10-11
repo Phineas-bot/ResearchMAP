@@ -28,7 +28,7 @@ A count or workflow cue needs an evaluated, institutional threshold first (RM-09
 2. **Text, `proposal-text-v1`.** Each text is NFC-normalized and its whitespace collapsed. Empty texts are not embedded, and a missing text is shown as missing rather than scored.
    - Topic: title and abstract, joined as `Title. Abstract`.
    - Method: the methodology summary.
-3. **Embedding.** Each text is embedded once per index version and kept in pgvector (`proposal_text_embeddings`, `vector(384)`). Revisions never change, so later checks reuse the vectors.
+3. **Embedding.** Each text is embedded once per index version and kept in pgvector (`proposal_text_embeddings`, `vector(1024)` since RM-106). Revisions never change, so later checks reuse the vectors.
 4. **Similarity.** PostgreSQL computes cosine distance (`<=>`) only between the checked revision and the corpus revisions. Similarity is `max(0, 1 − distance)`, from 0 to 1. The search is exact, with no approximate index: corpora are department-sized. An HNSW index can be measured and added when they grow.
 5. **Ranking, `overlap-ranking-v1`.**
    - The score is 0.6 × topic + 0.3 × method + 0.1 × keyword overlap (Jaccard over normalized keywords).
@@ -47,18 +47,20 @@ Every run stores:
 
 ## Model
 
+Since RM-106 the model is BGE-M3, as everywhere (ADR-018); all-MiniLM-L6-v2 was the first baseline.
+
 | Property | Value |
 | --- | --- |
-| Model | `sentence-transformers/all-MiniLM-L6-v2` |
-| Revision | `1110a243fdf4706b3f48f1d95db1a4f5529b4d41` |
-| Weights | `model.safetensors`, 90,868,376 bytes, SHA-256 `53aa51172d142c89d9012cce15ae4d6cc0ca6895895114379cacb4fab128d9db` |
-| Output | 384 dimensions, normalized |
-| Input limit | 256 word pieces; longer text is truncated |
-| Language | English |
-| License | Apache-2.0 |
-| Runtime | SentenceTransformers 6.1 on CPU-only PyTorch 2.14, in the worker image only |
+| Model | `BAAI/bge-m3` |
+| Revision | `5617a9f61b028005a4858fdac845db406aefb181` |
+| Weights | The official ONNX export quantized to int8 at build; output SHA-256 `830e6134ead4638c9ead5131e8d857790f535830ff04bcde10266a3023ba6748` |
+| Output | 1024 dimensions, normalized |
+| Input limit | 512 tokens; longer text is truncated |
+| Language | Multilingual, including English and French |
+| License | MIT |
+| Runtime | ONNX Runtime and tokenizers on CPU, in the api and worker images |
 
-The worker image downloads only the files the model needs, at the pinned revision, when it is built (`app.intelligence.fetch_model`). The build fails if the weights do not match the checksum. At run time the worker loads the files offline, on the first check rather than at startup, and verifies the checksum again. If the model cannot load, checks fail visibly and can be retried, while proposal workflows carry on. The API image does not include the model.
+The images download the pinned sources and build the runtime file when they are built (`app.intelligence.fetch_model`, then `app.intelligence.build_models`). The build fails if a source or the result doesn't match its checksum. At run time the model loads offline on first use and verifies the checksum again. If it can't load, checks fail visibly and can be retried, while proposal workflows carry on.
 
 ## Dependency review
 

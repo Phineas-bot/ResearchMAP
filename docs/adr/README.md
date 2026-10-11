@@ -21,5 +21,6 @@ ADRs capture durable architecture decisions. Historical decisions already approv
 | [015](015-university-email-sign-in.md) | Accepted | University-email sign-in with an emailed personal code, upgradeable to SSO |
 | [016](016-user-directed-agent-access.md) | Accepted | User-directed AI agents work through MCP, and people confirm every decision |
 | [017](017-temporary-cloud-ai-for-demonstrations.md) | Accepted | A temporary cloud AI provider (Gemini) for demonstrations |
+| [018](018-multilingual-paraphrase-similarity.md) | Accepted | BGE-M3 everywhere, and paraphrase similarity confirmed by a reranker and entailment |
 
 Use [the template](template.md) for future decisions. Never renumber an existing ADR; supersede it with a new one.

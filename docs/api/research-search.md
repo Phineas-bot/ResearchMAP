@@ -55,7 +55,7 @@ degrade another caller's response.
 ### The query model in the API (RM-096)
 
 The API image (`runtime` stage) carries the same pinned, checksum-verified
-`all-MiniLM-L6-v2` model as the worker, offline and read-only, so it can embed queries.
+BGE-M3 model as the worker (ADR-018), offline and read-only, so it can embed queries.
 
 **Loading:**
 
