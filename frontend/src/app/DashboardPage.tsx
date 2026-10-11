@@ -11,6 +11,7 @@ import {
   RESEARCH_TYPE_LABELS,
 } from "../features/proposals/api";
 import { visibilityOf } from "../features/proposals/visibility";
+import { ResearchTypeSummary } from "../features/research_works/ResearchTypeSummary";
 import { ResearchWorksPanel } from "../features/research_works/ResearchWorksPanel";
 import { StatusBadge } from "../ui/Badge";
 import { Button } from "../ui/Button";
@@ -201,7 +202,10 @@ export function DashboardPage({ me }: { me: Me }) {
           {me.capabilities.includes("workspace.research") ? (
             <ProposalOverview />
           ) : (
-            <WorkspaceAreas me={me} />
+            <>
+              <ResearchTypeSummary />
+              <WorkspaceAreas me={me} />
+            </>
           )}
         </div>
         <div className="split__aside">

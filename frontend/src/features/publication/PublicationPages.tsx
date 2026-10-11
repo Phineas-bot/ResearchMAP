@@ -5,6 +5,11 @@ import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { PageHeader } from "../../ui/PageHeader";
 import { SegmentedControl } from "../../ui/SegmentedControl";
+import { isFiltered, NO_FILTER, useResearchFilter } from "../semesters/filters";
+import {
+  ResearchChips,
+  ResearchFilterBar,
+} from "../semesters/ResearchFilterBar";
 import { EmptyState, Notice, ProblemNotice, Skeleton } from "../../ui/States";
 import { ExactTime, Rev } from "../../ui/When";
 import type { Me } from "../identity/api";
@@ -122,7 +127,8 @@ export function PublicationRequestPage({ me }: { me: Me }) {
 
 export function PublicationQueuePage() {
   const [filter, setFilter] = useState<"PENDING" | "DECIDED">("PENDING");
-  const requests = usePublicationQueue(filter);
+  const [research, setResearch] = useResearchFilter();
+  const requests = usePublicationQueue(filter, research);
   const items = requests.data?.items ?? [];
 
   return (
@@ -140,6 +146,7 @@ export function PublicationQueuePage() {
         ]}
         onValueChange={setFilter}
       />
+      <ResearchFilterBar filter={research} onChange={setResearch} />
       {requests.isPending ? (
         <Skeleton label="Loading publication requests..." rows={3} />
       ) : null}
@@ -152,7 +159,20 @@ export function PublicationQueuePage() {
           onRetry={() => void requests.refetch()}
         />
       ) : null}
-      {requests.isSuccess && items.length === 0 ? (
+      {requests.isSuccess && items.length === 0 && isFiltered(research) ? (
+        <EmptyState
+          icon="search"
+          title="No publication requests match these filters"
+          actions={
+            <Button onClick={() => setResearch(NO_FILTER)}>
+              Show every research type and semester
+            </Button>
+          }
+        >
+          <p>Choose another research type or semester.</p>
+        </EmptyState>
+      ) : null}
+      {requests.isSuccess && items.length === 0 && !isFiltered(research) ? (
         <EmptyState
           icon="doc"
           title={
@@ -181,7 +201,12 @@ export function PublicationQueuePage() {
               <li className="rows__row publication-row" key={item.id}>
                 <div className="publication-row__output">
                   <strong>{item.output.title}</strong>
-                  <span className="muted">{item.research_work.department}</span>
+                  <span className="publication-row__meta">
+                    <span>{item.research_work.department}</span>
+                    <ResearchChips
+                      researchType={item.research_work.research_type}
+                    />
+                  </span>
                 </div>
                 <div className="publication-row__requester">
                   <span>{item.requested_by.display_name}</span>

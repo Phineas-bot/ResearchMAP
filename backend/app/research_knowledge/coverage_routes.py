@@ -25,6 +25,7 @@ from app.research_knowledge.coverage import (
     coverage,
     drill_down,
 )
+from app.research_lifecycle.public import parse_semester
 from app.system.problems import ApplicationProblem
 
 router = APIRouter()
@@ -60,6 +61,7 @@ class FilterView(BaseModel):
     recorded_year: int | None
     department_id: UUID | None
     research_type: str | None
+    semester: str | None = None
     workflow_status: str | None
     research_area: str | None
     technology: str | None
@@ -140,6 +142,7 @@ def _filters(value: CoverageFilters) -> FilterView:
         recorded_year=value.recorded_year,
         department_id=value.department_id,
         research_type=value.research_type,
+        semester=value.semester,
         workflow_status=value.workflow_status,
         research_area=value.research_area,
         technology=value.technology,
@@ -210,6 +213,7 @@ def _requested_filters(
     recorded_year: int | None,
     department_id: UUID | None,
     research_type: str | None,
+    semester: str | None,
     workflow_status: str | None,
     research_area: str | None,
     technology: str | None,
@@ -221,6 +225,8 @@ def _requested_filters(
         "FACULTY_RESEARCH",
     }:
         raise ApplicationProblem(422, "invalid_research_type", "The research type is invalid.")
+    chosen = parse_semester(semester)
+    semester_key = None if chosen is None else str(chosen)
     if workflow_status is not None and workflow_status not in {"active", "completed", "archived"}:
         raise ApplicationProblem(422, "invalid_workflow_status", "The workflow status is invalid.")
     if publication_status is not None and publication_status != INTERNAL_ONLY:
@@ -233,6 +239,7 @@ def _requested_filters(
         recorded_year=recorded_year,
         department_id=department_id,
         research_type=research_type,
+        semester=semester_key,
         workflow_status=workflow_status,
         research_area=research_area,
         technology=technology,
@@ -248,6 +255,7 @@ def coverage_route(
     recorded_year: Annotated[int | None, Query(ge=1900, le=2200)] = None,
     department_id: UUID | None = None,
     research_type: str | None = None,
+    semester: Annotated[str | None, Query(max_length=36)] = None,
     workflow_status: str | None = None,
     research_area: str | None = None,
     technology: str | None = None,
@@ -257,6 +265,7 @@ def coverage_route(
         recorded_year=recorded_year,
         department_id=department_id,
         research_type=research_type,
+        semester=semester,
         workflow_status=workflow_status,
         research_area=research_area,
         technology=technology,
@@ -283,6 +292,7 @@ def coverage_drill_down_route(
     recorded_year: Annotated[int | None, Query(ge=1900, le=2200)] = None,
     department_id: UUID | None = None,
     research_type: str | None = None,
+    semester: Annotated[str | None, Query(max_length=36)] = None,
     workflow_status: str | None = None,
     research_area: str | None = None,
     technology: str | None = None,
@@ -294,6 +304,7 @@ def coverage_drill_down_route(
         recorded_year=recorded_year,
         department_id=department_id,
         research_type=research_type,
+        semester=semester,
         workflow_status=workflow_status,
         research_area=research_area,
         technology=technology,

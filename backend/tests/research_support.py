@@ -3,7 +3,7 @@
 from typing import Any
 from uuid import UUID, uuid4
 
-from api_support import API, PASSWORD, body, csrf, sign_in
+from api_support import API, PASSWORD, body, csrf, current_semester, sign_in
 from conftest import AppFactory
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
@@ -151,6 +151,7 @@ def approved_work(
     research_type: str = "BSC_PROJECT",
     owner: str = "researcher",
     department: str = "CS",
+    semester_id: str | None = None,
 ) -> str:
     """A proposal of this type, submitted by the owner and approved by the coordinator."""
     author = Actor(app_factory(), owner)
@@ -158,6 +159,7 @@ def approved_work(
         f"{API}/proposals",
         json={
             "research_type": research_type,
+            "semester_id": semester_id or current_semester(author.client),
             "title": f"Campus energy study ({research_type})",
             "abstract": "Campus buildings use most of the university's energy.",
             "keywords": ["energy demand"],

@@ -27,6 +27,7 @@ const summary: ProposalSummary = {
   submitted_at: null,
   submitted_version_number: null,
   decided_at: null,
+  semester: null,
 };
 
 const detail: ProposalDetail = {
@@ -83,6 +84,7 @@ const submittedDetail: ProposalDetail = {
   submitted_at: "2026-09-25T09:40:00Z",
   submitted_version_number: 2,
   decided_at: null,
+  semester: null,
   owner: { id: "u9", display_name: "Tomás Reyes" },
 };
 

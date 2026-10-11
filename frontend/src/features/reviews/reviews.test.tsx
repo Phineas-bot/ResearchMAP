@@ -36,6 +36,7 @@ const queued: ProposalSummary = {
   submitted_at: "2026-09-25T10:40:00Z",
   submitted_version_number: 1,
   decided_at: null,
+  semester: null,
 };
 
 const second: ProposalSummary = {
@@ -91,7 +92,8 @@ describe("review queue", () => {
     const link = await screen.findByRole("link", { name: queued.title });
     expect(link).toHaveAttribute("href", "/review-queue/p1");
     const row = link.closest("li") as HTMLElement;
-    expect(row).toHaveTextContent("Tomás Reyes · Master's thesis");
+    expect(row).toHaveTextContent("Tomás Reyes");
+    expect(within(row).getByText("Master's thesis")).toHaveClass("chip");
     expect(within(row).getByText("revision 1")).toHaveClass("visually-hidden");
     expect(row).toHaveTextContent(/Submitted r1/);
     expect(row.querySelector("time")).toHaveAttribute(

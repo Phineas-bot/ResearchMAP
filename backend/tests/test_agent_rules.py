@@ -152,7 +152,11 @@ def test_tool_arguments_become_the_exact_api_request(tools: dict[str, ToolDefini
     assert prepared.idempotency_key is None
     assert "idempotency-key" not in prepared.headers
 
-    draft = {"title": "x", "research_type": "BSC_PROJECT"}
+    draft = {
+        "title": "x",
+        "research_type": "BSC_PROJECT",
+        "semester_id": "00000000-0000-0000-0000-000000000003",
+    }
     created = prepare_request(
         tools["create_proposal"],
         {"body": draft, "idempotency_key": "agent-retry-1"},

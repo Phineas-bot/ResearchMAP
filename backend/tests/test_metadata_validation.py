@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
-from api_support import API, body, csrf, error_without_request_id
+from api_support import API, PASSWORD, body, csrf, error_without_request_id
 from conftest import BACKEND_ROOT, AppFactory
 from research_support import Actor, approved_work, grant, moved, person, reviewed, science
 from sqlalchemy import Engine, select, text
@@ -25,6 +25,7 @@ from app.documents_submissions.processing_jobs import processing_job_handlers
 from app.documents_submissions.storage import SubmissionFileStore
 from app.documents_submissions.tables import metadata_candidates
 from app.governance_audit.public import audit_trail
+from app.identity.cli import seed_demo
 from app.identity.public import utc_now
 from app.integrations.documents import ExtractedDocument, ExtractedPage
 from app.organization.public import find_department_id
@@ -705,6 +706,9 @@ def test_the_downgrade_refuses_to_discard_decisions(
     config.set_main_option("sqlalchemy.url", os.environ["TEST_DATABASE_URL"].replace("%", "%%"))
     command.downgrade(config, "20261004_0013")
     command.upgrade(config, "head")
+    # The round trip drops the semesters (RM-105); the demo seed adds them back.
+    with database.begin() as connection:
+        seed_demo(connection, password=PASSWORD, now=utc_now())
     work_id, owner, _, _ = submitted_work(app_factory, database, submission_store)
     assert (
         decide(owner, candidates(owner, work_id)[(1, "TITLE")]["id"], "ACCEPT").status_code == 201

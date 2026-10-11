@@ -1,4 +1,11 @@
 import { requestJson } from "../../api/client";
+import type { SemesterSummary } from "../semesters/api";
+import {
+  filterKey,
+  filterParams,
+  NO_FILTER,
+  type ResearchFilter,
+} from "../semesters/filters";
 
 export type ResearchType =
   "BSC_PROJECT" | "MASTERS_THESIS" | "FACULTY_RESEARCH";
@@ -45,6 +52,8 @@ export interface ProposalSummary {
   submitted_version_number: number | null;
   /** When an approval or rejection ended the proposal. */
   decided_at: string | null;
+  /** When the work is carried out (RM-105); null for proposals from before semesters. */
+  semester: SemesterSummary | null;
 }
 
 /** The ResearchWork an approval created, from the approved revision. */
@@ -78,8 +87,11 @@ const API = "/api/v1";
 
 export const proposalKeys = {
   all: ["proposals"] as const,
-  list: (statuses: readonly ProposalStatus[] = []) =>
-    [...proposalKeys.all, "list", ...statuses] as const,
+  list: (
+    statuses: readonly ProposalStatus[] = [],
+    filter: ResearchFilter = NO_FILTER,
+  ) =>
+    [...proposalKeys.all, "list", ...statuses, ...filterKey(filter)] as const,
   detail: (id: string) => [...proposalKeys.all, "detail", id] as const,
   revision: (id: string) => [...proposalKeys.all, "revision", id] as const,
 };
@@ -88,8 +100,12 @@ export const proposalKeys = {
 export function listProposals(
   signal?: AbortSignal,
   statuses: readonly ProposalStatus[] = [],
+  filter: ResearchFilter = NO_FILTER,
 ): Promise<ProposalPage> {
-  const query = new URLSearchParams([["page_size", "100"]]);
+  const query = new URLSearchParams([
+    ["page_size", "100"],
+    ...filterParams(filter),
+  ]);
   for (const status of statuses) query.append("status", status);
   return requestJson<ProposalPage>(`${API}/proposals?${query}`, { signal });
 }
@@ -110,13 +126,29 @@ export function getRevision(
 
 export function createProposal(
   csrfToken: string,
-  input: RevisionContent & { research_type: ResearchType },
+  input: RevisionContent & { research_type: ResearchType; semester_id: string },
 ): Promise<ProposalDetail> {
   return requestJson<ProposalDetail>(`${API}/proposals`, {
     method: "POST",
     headers: { "X-CSRF-Token": csrfToken },
     body: input,
   });
+}
+
+/** Move an editable proposal to another current or upcoming semester (RM-105). */
+export function changeSemester(
+  csrfToken: string,
+  proposalId: string,
+  semesterId: string,
+): Promise<ProposalDetail> {
+  return requestJson<ProposalDetail>(
+    `${API}/proposals/${proposalId}/semester`,
+    {
+      method: "PUT",
+      headers: { "X-CSRF-Token": csrfToken },
+      body: { semester_id: semesterId },
+    },
+  );
 }
 
 export function saveRevision(

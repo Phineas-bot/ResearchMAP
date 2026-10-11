@@ -15,6 +15,9 @@ Nothing is ever deleted. Deactivating an entry stops new use but leaves it on th
 | `PATCH /api/v1/admin/faculties/{id}` | Rename or (de)activate: `{name?, status?}` |
 | `PATCH /api/v1/admin/departments/{id}` | Rename or (de)activate |
 | `PATCH /api/v1/admin/academic-periods/{id}` | Rename or (de)activate |
+| `GET /api/v1/semesters?academic_period_id=&selectable=` | Semesters, newest first (any signed-in user). Each has its `name` ("Fall 2026"), academic year code, dates, status, `selectable` and `default`. `selectable=true` keeps only those a new proposal may use. |
+| `POST /api/v1/admin/semesters` | Create `{academic_period_id, term, starts_on, ends_on}`; `term` is `FALL`, `SPRING` or `SUMMER` (`409 semester_exists` for a second one of a term) |
+| `PATCH /api/v1/admin/semesters/{id}` | Change the dates or (de)activate: `{starts_on?, ends_on?, status?}`. The term and academic year never change. |
 
 **Codes:** a code identifies a unit and never changes; only the name and status can.
 
@@ -29,7 +32,22 @@ Nothing is ever deleted. Deactivating an entry stops new use but leaves it on th
 
 Its existing works, people and history are unchanged.
 
-**Audit actions:** `organization.{faculty|department|academic_period}_{created|updated}`.
+**Semesters** (RM-105) divide an academic year:
+- a semester starts and ends inside its academic year (`422 semester_outside_period`) and after it starts (`422 invalid_dates`);
+- semesters of one academic year never overlap, active or not (`422 semester_overlap`);
+- semesters are deactivated, never deleted. A deactivated semester stays on the proposals and works that have it.
+- A semester is **selectable** for a new proposal while it is active, its academic year is active, and it hasn't ended. The proposal form pre-selects the **default**: the semester containing today, otherwise the next one.
+
+**Audit actions:** `organization.{faculty|department|academic_period|semester}_{created|updated}`. A semester's creation records `{code: "2026-27/FALL"}`.
+
+**Assigning existing records.** After defining semesters, run once:
+
+```text
+python -m app.research_lifecycle.semester_cli assign            # report only
+python -m app.research_lifecycle.semester_cli assign --confirm  # assign
+```
+
+A proposal without a semester gets the one containing its submission date, or its creation date if it was never submitted. A work gets its proposal's semester; imported works keep none. A date in no semester leaves the record as "No semester". Records that already have a semester never change, so running it again is safe. One audit record, `research.semesters_assigned`, holds the counts.
 
 ## Research areas and technologies
 
@@ -58,7 +76,7 @@ It stays on the works already verified with it, in coverage, the graph projectio
 ## Workspace screen
 
 **Reference data** (`/research-administration`) has three tabs:
-- **Organization:** faculties with their departments, and academic periods;
+- **Organization:** faculties with their departments, and academic periods with their semesters (dates, status, Edit, and "Add a semester");
 - **Research areas;**
 - **Technologies.**
 

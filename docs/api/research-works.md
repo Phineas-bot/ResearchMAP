@@ -182,8 +182,10 @@ Each view is one query with authorization in its `WHERE` clause. A view's list a
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/v1/research-works/summary` | The caller's views with their labels and counts. Roles without research works get none. |
-| `GET /api/v1/research-works?view=&page=&page_size=` | One view, most recently moved first, in the standard list envelope. Each item gives the work, its owner, the current stage, who it is waiting on, and the supervisor and examiner. Coordinators and Deans also see each assignee's eligibility. A view the role doesn't have returns `422 view_unavailable`. |
+| `GET /api/v1/research-works/summary?research_type=&semester=` | The caller's views with their labels and counts, narrowed like the lists. Each view also gives `by_research_type`, its count for each research type in the chosen semester, for the staff dashboard. Roles without research works get none. |
+| `GET /api/v1/research-works?view=&page=&page_size=&research_type=&semester=` | One view, most recently moved first, in the standard list envelope. Each item gives the work, its owner, the current stage, who it is waiting on, the supervisor and examiner, and its `semester` (or `null`). Coordinators and Deans also see each assignee's eligibility. A view the role doesn't have returns `422 view_unavailable`. |
+
+**Filters (RM-105).** `research_type` is `BSC_PROJECT`, `MASTERS_THESIS` or `FACULTY_RESEARCH`. `semester` is a semester id, or `none` for works without one (imported works and works approved before semesters); anything else is `422 validation_failed`. The same two filters narrow the proposal review queue (`GET /proposals`), research reviews (`GET /submission-reviews`) and publication requests (`GET /publication-requests`). Coverage takes `semester` and has a `semester` dimension. A filter applies after visibility, so it never reveals a hidden record. A work's detail and its review cases carry its semester.
 
 Hidden records are never counted, and an empty view reads the same whether nothing exists or nothing is visible.
 
@@ -194,4 +196,5 @@ Hidden records are never counted, and an empty view reads the same whether nothi
   - Researchers reach it as "Research".
   - Coordinators, Deans and Research Administrators reach it as "Research portfolio".
   - Supervisors and examiners reach it through their Supervision and Reviews items.
-- **Dashboard:** a "Research works" panel shows each count as a summary pill that opens its list.
+- **Dashboard:** a "Research works" panel shows each count as a summary pill that opens its list. Staff roles also get "By research type": one card per type for the chosen semester (the current one by default), each count opening the filtered portfolio (RM-105).
+- **Filters:** staff lists have a Research type and Semester filter bar. The choice is in the URL (`type`, `semester`), so links and reloads keep it.

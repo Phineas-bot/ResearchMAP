@@ -44,8 +44,9 @@ The product owner approved this policy on 2026-09-26. Submission is the boundary
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/v1/proposals` | For the owner: their proposals in the active scope, newest first. For a coordinator: the review queue of submitted proposals in their department, oldest submission first. A repeatable `status` parameter lists other states instead, latest change first; coordinators never get drafts. Both use the standard list envelope. |
-| `POST /api/v1/proposals` | Create a draft and its revision 1 (`201`) |
+| `GET /api/v1/proposals` | For the owner: their proposals in the active scope, newest first. For a coordinator: the review queue of submitted proposals in their department, oldest submission first. A repeatable `status` parameter lists other states instead, latest change first; coordinators never get drafts. Both use the standard list envelope. `research_type` and `semester` (a semester id, or `none`) narrow the list (RM-105). |
+| `POST /api/v1/proposals` | Create a draft and its revision 1 (`201`). `semester_id` is required and must be selectable (`422 validation_failed` on `body.semester_id`: "Choose a current or upcoming semester.") |
+| `PUT /api/v1/proposals/{id}/semester` | The owner moves a draft or a proposal returned for revision to another selectable semester: `{semester_id}`. Otherwise `409 proposal_not_editable`. Audited as `proposal.semester_changed` with `from` and `to`. |
 | `GET /api/v1/proposals/{id}` | Proposal, its current revision and the history the caller may read |
 | `POST /api/v1/proposals/{id}/versions` | Save the next immutable revision (`201`) |
 | `POST /api/v1/proposals/{id}/submit` | Submit the current revision for review (`200`) |
@@ -108,3 +109,7 @@ Creating a proposal, saving a revision and submitting each write an audit record
 `frontend/src/features/reviews` gives Department Coordinators the review queue (`/review-queue`), with To review, Awaiting resubmission and Decided tabs, and each submitted proposal (`/review-queue/{id}`) with its Decision panel.
 
 Each view has loading, empty, not-found and failure states. Client-side validation mirrors the server rules for fast feedback, and the server's field errors are shown as returned.
+
+## Semester (RM-105)
+
+Every proposal says which semester the work is carried out in. The semester belongs to the proposal, not to a revision, so changing it saves no revision. Summaries and details carry `semester: {id, name, academic_period_code}`, or `null` for proposals from before semesters. When a proposal is approved, its ResearchWork inherits the semester.

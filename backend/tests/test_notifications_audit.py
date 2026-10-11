@@ -3,7 +3,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from api_support import API, body, csrf, sign_in
+from api_support import API, body, csrf, current_semester, sign_in
 from conftest import AppFactory
 from fastapi.testclient import TestClient
 from research_support import Actor, approved_work, department_of, person, science
@@ -23,6 +23,7 @@ def _submit_proposal(client: TestClient) -> dict[str, object]:
         f"{API}/proposals",
         json={
             "research_type": "BSC_PROJECT",
+            "semester_id": current_semester(client),
             "title": "Safe campus transport notifications",
             "abstract": "A study of accessible transport alerts on campus.",
             "keywords": ["accessibility", "transport"],

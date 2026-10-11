@@ -56,6 +56,8 @@ research_proposals = Table(
     Column("current_version_number", Integer(), nullable=False),
     Column("created_at", _TIMESTAMP, nullable=False),
     Column("updated_at", _TIMESTAMP, nullable=False),
+    # RM-105: when the work is carried out. Null only for proposals made before semesters.
+    Column("semester_id", Uuid(), ForeignKey("semesters.id"), index=True),
     Column("submitted_at", _TIMESTAMP),
     # The exact revision under review and who submitted it.
     Column(
@@ -118,6 +120,8 @@ research_works = Table(
     Column("created_at", _TIMESTAMP, nullable=False),
     # Counts changes to the team; a team command names the revision it was based on.
     Column("team_revision", Integer(), nullable=False, server_default=text("0")),
+    # RM-105: inherited from the proposal at approval; null for imported and older works.
+    Column("semester_id", Uuid(), ForeignKey("semesters.id"), index=True),
     UniqueConstraint("proposal_id"),
     UniqueConstraint("decision_id"),
     CheckConstraint(RESEARCH_TYPE_CHECK, name="research_type"),

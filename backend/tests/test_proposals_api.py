@@ -2,7 +2,15 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from api_support import API, body, csrf, error_without_request_id, role_assignment, sign_in
+from api_support import (
+    API,
+    body,
+    csrf,
+    current_semester,
+    error_without_request_id,
+    role_assignment,
+    sign_in,
+)
 from conftest import AppFactory
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
@@ -22,7 +30,11 @@ DRAFT: dict[str, Any] = {
 
 
 def create(client: TestClient, me: dict[str, Any], **overrides: Any) -> dict[str, Any]:
-    response = client.post(f"{API}/proposals", json=DRAFT | overrides, headers=csrf(me))
+    response = client.post(
+        f"{API}/proposals",
+        json=DRAFT | {"semester_id": current_semester(client)} | overrides,
+        headers=csrf(me),
+    )
     assert response.status_code == 201, response.text
     return body(response)
 
@@ -128,7 +140,11 @@ def test_invalid_drafts_are_rejected_with_field_errors(
 ) -> None:
     me = sign_in(client, "researcher")
 
-    response = client.post(f"{API}/proposals", json=DRAFT | overrides, headers=csrf(me))
+    response = client.post(
+        f"{API}/proposals",
+        json=DRAFT | {"semester_id": current_semester(client)} | overrides,
+        headers=csrf(me),
+    )
 
     assert response.status_code == 422
     errors: list[dict[str, str]] = body(response)["error"]["details"]["field_errors"]

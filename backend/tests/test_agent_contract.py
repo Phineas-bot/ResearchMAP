@@ -29,6 +29,8 @@ from pydantic import AnyUrl
 from sqlalchemy import Engine, text
 
 from app.agents.settings import AgentAccessSettings
+from app.identity.public import utc_now
+from app.organization.public import semester_containing
 
 pytestmark = pytest.mark.postgres
 
@@ -84,6 +86,10 @@ def test_an_sdk_client_connects_with_oauth_and_uses_tools(
     base = f"http://127.0.0.1:{port}"
     app = app_factory(agent_access=AgentAccessSettings(enabled=True, base_url=base)).app
     consents: list[str] = []
+    with database.connect() as connection:
+        current = semester_containing(connection, utc_now().date())
+    assert current is not None
+    semester_id = str(current.id)
 
     async def run() -> tuple[Any, Any, Any]:
         async with httpx.AsyncClient(base_url=base) as browser:
@@ -143,6 +149,7 @@ def test_an_sdk_client_connects_with_oauth_and_uses_tools(
                     {
                         "body": {
                             "research_type": "BSC_PROJECT",
+                            "semester_id": semester_id,
                             "title": "Drafted by an SDK client",
                             "abstract": "Occupancy-aware heating for teaching buildings.",
                         }

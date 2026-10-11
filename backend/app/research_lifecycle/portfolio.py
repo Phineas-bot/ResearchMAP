@@ -16,6 +16,7 @@ from sqlalchemy import ColumnElement, Connection, Select, and_, exists, false, f
 
 from app.identity.public import Capability, Principal, display_names, role_holders
 from app.organization.public import faculty_departments
+from app.research_lifecycle.filters import SemesterFilter, filter_conditions
 from app.research_lifecycle.tables import (
     research_participants,
     research_works,
@@ -110,6 +111,7 @@ class PortfolioItem:
     supervisor: Member | None
     examiner: Member | None
     updated_at: datetime
+    semester_id: UUID | None = None
 
 
 _works = research_works
@@ -225,7 +227,17 @@ def condition(principal: Principal, key: ViewKey, *, now: datetime) -> ColumnEle
     return false()
 
 
-def _base(principal: Principal, key: ViewKey, now: datetime) -> Select[Any]:
+def _base(
+    principal: Principal,
+    key: ViewKey,
+    now: datetime,
+    *,
+    research_type: str | None = None,
+    semester: SemesterFilter = None,
+) -> Select[Any]:
+    filters = filter_conditions(
+        _works.c.research_type, _works.c.semester_id, research_type=research_type, semester=semester
+    )
     return (
         select(
             _works,
@@ -239,13 +251,39 @@ def _base(principal: Principal, key: ViewKey, now: datetime) -> Select[Any]:
                 _stage, _stage.c.id == _instances.c.current_stage_id
             )
         )
-        .where(condition(principal, key, now=now))
+        .where(condition(principal, key, now=now), *filters)
     )
 
 
-def count_view(connection: Connection, principal: Principal, key: ViewKey, *, now: datetime) -> int:
-    listed = _base(principal, key, now).subquery()
+def count_view(
+    connection: Connection,
+    principal: Principal,
+    key: ViewKey,
+    *,
+    now: datetime,
+    research_type: str | None = None,
+    semester: SemesterFilter = None,
+) -> int:
+    listed = _base(principal, key, now, research_type=research_type, semester=semester).subquery()
     return connection.execute(select(func.count()).select_from(listed)).scalar_one()
+
+
+def count_by_research_type(
+    connection: Connection,
+    principal: Principal,
+    key: ViewKey,
+    *,
+    now: datetime,
+    semester: SemesterFilter = None,
+) -> dict[str, int]:
+    """RM-105: a view's count for each research type, with the same query as its list."""
+    listed = _base(principal, key, now, semester=semester).subquery()
+    rows = connection.execute(
+        select(listed.c.research_type, func.count()).group_by(listed.c.research_type)
+    )
+    counts: dict[str, int] = dict.fromkeys(("BSC_PROJECT", "MASTERS_THESIS", "FACULTY_RESEARCH"), 0)
+    counts.update({row[0]: row[1] for row in rows})
+    return counts
 
 
 def list_view(
@@ -256,12 +294,16 @@ def list_view(
     page: int,
     page_size: int,
     now: datetime,
+    research_type: str | None = None,
+    semester: SemesterFilter = None,
 ) -> tuple[list[PortfolioItem], int]:
     """One page of a view, most recently moved first, and the view's total."""
-    total = count_view(connection, principal, key, now=now)
+    total = count_view(
+        connection, principal, key, now=now, research_type=research_type, semester=semester
+    )
     rows = (
         connection.execute(
-            _base(principal, key, now)
+            _base(principal, key, now, research_type=research_type, semester=semester)
             .order_by(_instances.c.updated_at.desc(), _works.c.id)
             .limit(page_size)
             .offset((page - 1) * page_size)
@@ -319,6 +361,7 @@ def list_view(
                 supervisor=members.get((row["id"], "supervisor")),
                 examiner=members.get((row["id"], "examiner")),
                 updated_at=row["workflow_updated_at"],
+                semester_id=row["semester_id"],
             )
         )
     return items, total

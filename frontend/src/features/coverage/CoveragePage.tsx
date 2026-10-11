@@ -20,6 +20,7 @@ import {
 
 const DIMENSIONS: Array<{ value: CoverageDimension; label: string }> = [
   { value: "recorded_year", label: "Recorded year" },
+  { value: "semester", label: "Semester" },
   { value: "department", label: "Department" },
   { value: "research_type", label: "Research type" },
   { value: "workflow_status", label: "Workflow status" },
@@ -34,6 +35,7 @@ const FILTERS: Array<{
   label: string;
 }> = [
   { key: "recorded_year", dimension: "recorded_year", label: "Year" },
+  { key: "semester", dimension: "semester", label: "Semester" },
   { key: "department_id", dimension: "department", label: "Department" },
   { key: "research_type", dimension: "research_type", label: "Research type" },
   {
@@ -146,7 +148,7 @@ export function CoveragePage({ me }: { me: Me }) {
                     onChange={(event) => change(filter.key, event.target.value)}
                   >
                     <option value="">All visible</option>
-                    {summary.data.filter_options[filter.dimension].map(
+                    {(summary.data.filter_options[filter.dimension] ?? []).map(
                       (option) => (
                         <option key={option.key} value={option.key}>
                           {option.label}

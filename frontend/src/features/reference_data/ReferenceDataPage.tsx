@@ -24,7 +24,9 @@ import {
   type UnitPath,
   type UnitStatus,
 } from "./api";
+import { useSemesters } from "../semesters/filters";
 import { InlineForm } from "./ReferenceForms";
+import { PeriodSemesters } from "./Semesters";
 import { nameSchema, periodSchema, unitSchema } from "./schemas";
 
 type TabValue = "organization" | TermKind;
@@ -108,6 +110,7 @@ function OrganizationTab({ me }: { me: Me }) {
     queryKey: referenceKeys.periods,
     queryFn: ({ signal }) => listPeriods(signal),
   });
+  const semesters = useSemesters();
 
   if (faculties.isPending || departments.isPending || periods.isPending) {
     return <Skeleton label="Loading the organization…" rows={4} />;
@@ -246,20 +249,29 @@ function OrganizationTab({ me }: { me: Me }) {
             aria-label="Academic periods"
           >
             {periods.data.map((period) => (
-              <li key={period.id} className="rows__row reference-row">
-                <div className="reference-row__who">
-                  <span>{period.name}</span>
-                  <span className="mono muted">
-                    {period.code} · {period.starts_on} to {period.ends_on}
-                  </span>
+              <li key={period.id} className="rows__row reference-period">
+                <div className="reference-row">
+                  <div className="reference-row__who">
+                    <span>{period.name}</span>
+                    <span className="mono muted">
+                      {period.code} · {period.starts_on} to {period.ends_on}
+                    </span>
+                  </div>
+                  <StatusBadge active={period.status === "active"} />
+                  <UnitActions
+                    me={me}
+                    path="academic-periods"
+                    id={period.id}
+                    name={period.name}
+                    status={period.status}
+                  />
                 </div>
-                <StatusBadge active={period.status === "active"} />
-                <UnitActions
+                <PeriodSemesters
                   me={me}
-                  path="academic-periods"
-                  id={period.id}
-                  name={period.name}
-                  status={period.status}
+                  period={period}
+                  semesters={(semesters.data?.items ?? []).filter(
+                    (semester) => semester.academic_period_id === period.id,
+                  )}
                 />
               </li>
             ))}

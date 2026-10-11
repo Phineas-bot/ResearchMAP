@@ -23,6 +23,7 @@ const older: ProposalSummary = {
   submitted_at: null,
   submitted_version_number: null,
   decided_at: null,
+  semester: null,
   current_version_number: 4,
   created_at: "2026-05-01T10:00:00Z",
   updated_at: "2026-05-12T10:00:00Z",

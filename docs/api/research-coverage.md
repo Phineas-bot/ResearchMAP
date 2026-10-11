@@ -11,10 +11,14 @@ receive `403 coverage_role_required`. All observables are derived after the shar
 GET /api/v1/analytics/coverage?dimension=recorded_year
 ```
 
-`dimension` is one of `recorded_year`, `department`, `research_type`,
+`dimension` is one of `recorded_year`, `semester`, `department`, `research_type`,
 `workflow_status`, `research_area`, `technology` or `publication_status`. Optional
-single-value filters are `recorded_year`, `department_id`, `research_type`,
+single-value filters are `recorded_year`, `semester`, `department_id`, `research_type`,
 `workflow_status`, `research_area`, `technology` and `publication_status`.
+
+The `semester` dimension (RM-105) groups works by the semester they inherited from
+their proposal, keyed by semester id and labelled like "Fall 2026"; works without one
+form the `none` bucket, labelled "No semester". The `semester` filter takes either.
 
 The response contains:
 

@@ -10,7 +10,7 @@ from uuid import UUID
 from sqlalchemy import Connection, select
 
 from app.identity.public import Capability, Principal
-from app.organization.public import get_department
+from app.organization.public import get_department, semesters_by_id
 from app.research_knowledge.tables import (
     research_areas,
     research_work_areas,
@@ -21,6 +21,7 @@ from app.research_lifecycle.public import visible_work_coverage_query
 
 Dimension = Literal[
     "recorded_year",
+    "semester",
     "department",
     "research_type",
     "workflow_status",
@@ -32,6 +33,7 @@ Suppression = Literal["VISIBLE", "PRIMARY", "SECONDARY"]
 
 DIMENSIONS: tuple[Dimension, ...] = (
     "recorded_year",
+    "semester",
     "department",
     "research_type",
     "workflow_status",
@@ -43,6 +45,8 @@ MINIMUM_GROUP_SIZE = 5
 SUPPRESSION_POLICY = "coverage-suppression-v1"
 METRIC_ID = "research_work_count_v1"
 UNCLASSIFIED = "UNCLASSIFIED"
+# RM-105: works approved before semesters existed, and imported works.
+NO_SEMESTER = "none"
 INTERNAL_ONLY = "INTERNAL_ONLY"
 RESEARCH_TYPE_LABELS = {
     "BSC_PROJECT": "BSc project",
@@ -83,15 +87,23 @@ class WorkRecord:
     department_id: UUID
     department_name: str
     created_at: datetime
+    semester_id: UUID | None = None
+    semester_name: str = "No semester"
 
     @property
     def recorded_year(self) -> int:
         return self.created_at.year
 
+    @property
+    def semester_key(self) -> str:
+        return NO_SEMESTER if self.semester_id is None else str(self.semester_id)
+
 
 @dataclass(frozen=True, slots=True)
 class CoverageFilters:
     recorded_year: int | None = None
+    # A semester id, or "none" (RM-105).
+    semester: str | None = None
     department_id: UUID | None = None
     research_type: str | None = None
     workflow_status: str | None = None
@@ -171,6 +183,8 @@ def _authorized_records(connection: Connection, principal: Principal) -> tuple[W
     rows = connection.execute(
         visible_work_coverage_query(principal).order_by("created_at", "research_work_id")
     ).mappings()
+    rows = list(rows)
+    semesters = semesters_by_id(connection, [row["semester_id"] for row in rows])
     records: list[WorkRecord] = []
     departments: dict[UUID, str] = {}
     for row in rows:
@@ -189,6 +203,12 @@ def _authorized_records(connection: Connection, principal: Principal) -> tuple[W
                 department_id=department_id,
                 department_name=departments[department_id],
                 created_at=row["created_at"],
+                semester_id=row["semester_id"],
+                semester_name=(
+                    semesters[row["semester_id"]].name
+                    if row["semester_id"] in semesters
+                    else "No semester"
+                ),
             )
         )
     return tuple(records)
@@ -249,6 +269,7 @@ def _apply_filters(
         record
         for record in records
         if (filters.recorded_year is None or record.recorded_year == filters.recorded_year)
+        and (filters.semester is None or record.semester_key == filters.semester)
         and (filters.department_id is None or record.department_id == filters.department_id)
         and (filters.research_type is None or record.research_type == filters.research_type)
         and (filters.workflow_status is None or record.status == filters.workflow_status)
@@ -269,6 +290,8 @@ def _values(
     if dimension == "recorded_year":
         value = str(record.recorded_year)
         return ((value, value),)
+    if dimension == "semester":
+        return ((record.semester_key, record.semester_name),)
     if dimension == "department":
         return ((str(record.department_id), record.department_name),)
     if dimension == "research_type":

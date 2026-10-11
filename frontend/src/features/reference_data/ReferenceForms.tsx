@@ -6,7 +6,7 @@ import type { z } from "zod";
 
 import { Button } from "../../ui/Button";
 import { ErrorSummary } from "../../ui/ErrorSummary";
-import { Field } from "../../ui/Field";
+import { Field, SelectInput } from "../../ui/Field";
 import {
   applyServerErrors,
   type FormField,
@@ -39,6 +39,8 @@ export function InlineForm<T extends FieldValues>({
     label: string;
     hint?: string;
     type?: "text" | "date";
+    /** A choice from a short list instead of typed text. */
+    options?: readonly { value: string; label: string }[];
   }[];
   submit: (values: T) => Promise<unknown>;
   onDone?: () => void;
@@ -103,12 +105,22 @@ export function InlineForm<T extends FieldValues>({
             hint={item.hint}
             error={typeof message === "string" ? message : undefined}
           >
-            <input
-              className="input"
-              type={item.type ?? "text"}
-              autoComplete="off"
-              {...form.register(item.name)}
-            />
+            {item.options ? (
+              <SelectInput {...form.register(item.name)}>
+                {item.options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </SelectInput>
+            ) : (
+              <input
+                className="input"
+                type={item.type ?? "text"}
+                autoComplete="off"
+                {...form.register(item.name)}
+              />
+            )}
           </Field>
         );
       })}

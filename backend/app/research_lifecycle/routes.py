@@ -17,7 +17,8 @@ from app.identity.public import (
     require_capability,
     utc_now,
 )
-from app.organization.public import get_department
+from app.organization.public import get_department, get_semester
+from app.research_lifecycle.filters import parse_semester
 from app.research_lifecycle.proposals import (
     Proposal,
     ProposalRuleError,
@@ -25,6 +26,7 @@ from app.research_lifecycle.proposals import (
     ResearchType,
     RevisionContent,
     audience,
+    change_semester,
     create_proposal,
     get_proposal,
     get_version_by_id,
@@ -80,6 +82,20 @@ class RevisionFields(BaseModel):
 
 class CreateProposalRequest(RevisionFields):
     research_type: ResearchType
+    # RM-105: when the work is carried out; a current or upcoming active semester.
+    semester_id: UUID
+
+
+class ChangeSemesterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    semester_id: UUID
+
+
+class SemesterSummary(BaseModel):
+    id: UUID
+    name: str
+    academic_period_code: str
 
 
 class SaveRevisionRequest(RevisionFields):
@@ -136,6 +152,8 @@ class ProposalSummary(BaseModel):
     submitted_version_number: int | None
     # When an approval or rejection ended the proposal.
     decided_at: datetime | None
+    # RM-105: None for proposals made before semesters existed.
+    semester: SemesterSummary | None = None
 
 
 class ResearchWorkSummary(BaseModel):
@@ -222,6 +240,7 @@ def _summary(
         updated_at=updated_at,
         submitted_at=proposal.submitted_at,
         submitted_version_number=None if submitted is None else submitted.version_number,
+        semester=semester_summary(connection, proposal.semester_id),
         decided_at=proposal.decided_at,
     )
 
@@ -272,6 +291,8 @@ def list_route(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
     status: Annotated[list[ProposalStatus] | None, Query()] = None,
+    research_type: ResearchType | None = None,
+    semester: Annotated[str | None, Query(max_length=36)] = None,
 ) -> ProposalPage:
     with _transaction(engine, write=False) as connection:
         items, total = list_proposals(
@@ -280,6 +301,8 @@ def list_route(
             offset=(page - 1) * page_size,
             limit=page_size,
             statuses=status,
+            research_type=research_type,
+            semester=parse_semester(semester),
         )
         submitted = versions_by_id(
             connection,
@@ -312,13 +335,62 @@ def create_route(
     body: CreateProposalRequest, principal: Researcher, engine: EngineDependency
 ) -> ProposalDetail:
     with _transaction(engine, write=True) as connection:
+        now = utc_now()
+        _require_selectable_semester(connection, body.semester_id, now=now)
         proposal_id = create_proposal(
             connection,
             principal,
             research_type=body.research_type,
             content=body.content(),
-            now=utc_now(),
+            now=now,
+            semester_id=body.semester_id,
         )
+        return _detail(connection, principal, get_proposal(connection, principal, proposal_id))
+
+
+def _require_selectable_semester(
+    connection: Connection, semester_id: UUID, *, now: datetime
+) -> None:
+    semester = get_semester(connection, semester_id)
+    if semester is None or not semester.selectable(now.date()):
+        raise ApplicationProblem(
+            422,
+            "validation_failed",
+            "Choose a current or upcoming semester.",
+            {
+                "field_errors": [
+                    {
+                        "field": "body.semester_id",
+                        "message": "Choose a current or upcoming semester.",
+                    }
+                ]
+            },
+        )
+
+
+def semester_summary(connection: Connection, semester_id: UUID | None) -> SemesterSummary | None:
+    if semester_id is None:
+        return None
+    semester = get_semester(connection, semester_id)
+    if semester is None:
+        return None
+    return SemesterSummary(
+        id=semester.id, name=semester.name, academic_period_code=semester.academic_period_code
+    )
+
+
+@router.put("/proposals/{proposal_id}/semester", response_model=ProposalDetail)
+def change_semester_route(
+    proposal_id: UUID,
+    body: ChangeSemesterRequest,
+    principal: Researcher,
+    engine: EngineDependency,
+) -> ProposalDetail:
+    """RM-105: move a draft, or a proposal returned for revision, to another semester."""
+    with _transaction(engine, write=True) as connection:
+        now = utc_now()
+        _require_selectable_semester(connection, body.semester_id, now=now)
+        change_semester(connection, principal, proposal_id, semester_id=body.semester_id, now=now)
         return _detail(connection, principal, get_proposal(connection, principal, proposal_id))
 
 

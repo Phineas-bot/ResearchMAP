@@ -16,16 +16,20 @@ from app.identity.public import (
     require_principal,
     utc_now,
 )
+from app.organization.public import SemesterRef, semesters_by_id
 from app.research_lifecycle.access import Audience
+from app.research_lifecycle.filters import parse_semester
 from app.research_lifecycle.portfolio import (
     Member,
     PortfolioItem,
     ViewKey,
+    count_by_research_type,
     count_view,
     list_view,
     views_for,
 )
-from app.research_lifecycle.proposals import versions_by_id
+from app.research_lifecycle.proposals import ResearchType, versions_by_id
+from app.research_lifecycle.routes import SemesterSummary, semester_summary
 from app.research_lifecycle.workflow_service import (
     Workflow,
     WorkflowRuleError,
@@ -83,6 +87,8 @@ class ResearchWorkDetail(BaseModel):
     proposal_version_number: int | None
     created_at: datetime
     audience: Audience
+    # RM-105: inherited from the proposal; None for imported and older works.
+    semester: SemesterSummary | None = None
 
 
 class TemplateView(BaseModel):
@@ -274,6 +280,8 @@ class PortfolioItemView(BaseModel):
     supervisor: MemberView | None
     examiner: MemberView | None
     updated_at: datetime
+    # RM-105: None for imported works and works approved before semesters existed.
+    semester: SemesterSummary | None = None
 
 
 class PortfolioPage(BaseModel):
@@ -288,6 +296,8 @@ class ViewCount(BaseModel):
     key: ViewKey
     label: str
     count: int
+    # RM-105: the same count for each research type, for the staff dashboard.
+    by_research_type: dict[str, int] = {}
 
 
 class PortfolioSummary(BaseModel):
@@ -304,8 +314,16 @@ def _member(member: Member | None, governing: bool) -> MemberView | None:
     )
 
 
-def _item(item: PortfolioItem, governing: bool) -> PortfolioItemView:
+def _item(
+    item: PortfolioItem, governing: bool, semesters: dict[UUID, SemesterRef] | None = None
+) -> PortfolioItemView:
+    semester = None if item.semester_id is None else (semesters or {}).get(item.semester_id)
     return PortfolioItemView(
+        semester=None
+        if semester is None
+        else SemesterSummary(
+            id=semester.id, name=semester.name, academic_period_code=semester.academic_period_code
+        ),
         id=item.id,
         title=item.title,
         research_type=item.research_type,
@@ -328,6 +346,8 @@ def portfolio_route(
     view: ViewKey | None = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 25,
+    research_type: ResearchType | None = None,
+    semester: Annotated[str | None, Query(max_length=36)] = None,
 ) -> PortfolioPage:
     """One of the caller's views of ResearchWorks, with the total its count reports."""
     views = views_for(principal)
@@ -344,11 +364,19 @@ def portfolio_route(
     )
     with _transaction(engine, write=False) as connection:
         items, total = list_view(
-            connection, principal, chosen, page=page, page_size=page_size, now=utc_now()
+            connection,
+            principal,
+            chosen,
+            page=page,
+            page_size=page_size,
+            now=utc_now(),
+            research_type=research_type,
+            semester=parse_semester(semester),
         )
+        semesters = semesters_by_id(connection, [item.semester_id for item in items])
     return PortfolioPage(
         view=chosen,
-        items=[_item(item, governing) for item in items],
+        items=[_item(item, governing, semesters) for item in items],
         page=page,
         page_size=page_size,
         total=total,
@@ -356,16 +384,36 @@ def portfolio_route(
 
 
 @router.get("/research-works/summary", response_model=PortfolioSummary)
-def summary_route(principal: Viewer, engine: EngineDependency) -> PortfolioSummary:
-    """The caller's views with their counts, computed by the same queries as the lists."""
+def summary_route(
+    principal: Viewer,
+    engine: EngineDependency,
+    research_type: ResearchType | None = None,
+    semester: Annotated[str | None, Query(max_length=36)] = None,
+) -> PortfolioSummary:
+    """The caller's views with their counts, computed by the same queries as the lists.
+
+    RM-105: optionally for one research type or semester, and each view also counted by
+    research type for the staff dashboard.
+    """
     now = utc_now()
+    chosen = parse_semester(semester)
     with _transaction(engine, write=False) as connection:
         return PortfolioSummary(
             views=[
                 ViewCount(
                     key=view.key,
                     label=view.label,
-                    count=count_view(connection, principal, view.key, now=now),
+                    count=count_view(
+                        connection,
+                        principal,
+                        view.key,
+                        now=now,
+                        research_type=research_type,
+                        semester=chosen,
+                    ),
+                    by_research_type=count_by_research_type(
+                        connection, principal, view.key, now=now, semester=chosen
+                    ),
                 )
                 for view in views_for(principal)
             ]
@@ -405,6 +453,7 @@ def research_work_route(
             proposal_version_number=version_number,
             created_at=work.created_at,
             audience=workflow.audience,
+            semester=semester_summary(connection, work.semester_id),
         )
 
 

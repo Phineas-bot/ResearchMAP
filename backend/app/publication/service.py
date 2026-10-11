@@ -40,7 +40,11 @@ from app.publication.tables import (
     publication_withdrawals,
 )
 from app.research_knowledge.public import verified_research_areas
-from app.research_lifecycle.public import publication_author_candidates
+from app.research_lifecycle.public import (
+    SemesterFilter,
+    publication_author_candidates,
+    works_in_semester,
+)
 from app.system.observability import current_correlation_id
 from app.system.work import append_outbox_event
 
@@ -781,6 +785,8 @@ def review_queue(
     principal: Principal,
     *,
     state: str,
+    research_type: str | None = None,
+    semester: SemesterFilter = None,
 ) -> list[PublicationRequest]:
     role = principal.active_role
     if role is None or role.role_code != "faculty_administrator" or role.scope.faculty_id is None:
@@ -801,6 +807,13 @@ def review_queue(
         statement = statement.where(~decision_exists)
     elif state == "DECIDED":
         statement = statement.where(decision_exists)
+    # RM-105: the dean's queue by research type and the work's semester.
+    if research_type is not None:
+        statement = statement.where(publication_requests.c.research_type == research_type)
+    if semester is not None:
+        statement = statement.where(
+            publication_requests.c.research_work_id.in_(works_in_semester(semester))
+        )
     rows = connection.execute(
         statement.order_by(publication_requests.c.requested_at, publication_requests.c.id)
     ).mappings()

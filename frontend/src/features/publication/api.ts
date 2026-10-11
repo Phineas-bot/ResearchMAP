@@ -1,4 +1,10 @@
 import { requestJson } from "../../api/client";
+import type { ResearchType } from "../proposals/api";
+import {
+  filterKey,
+  filterParams,
+  type ResearchFilter,
+} from "../semesters/filters";
 import type { ResearchOutput, SubmissionList } from "../submissions/api";
 
 export type MetadataField =
@@ -51,7 +57,7 @@ export interface PublicationRequest {
   output: { id: string; title: string; output_type: string };
   research_work: {
     id: string;
-    research_type: string;
+    research_type: ResearchType;
     faculty: string;
     department: string;
   };
@@ -100,8 +106,8 @@ const API = "/api/v1";
 
 export const publicationKeys = {
   all: ["publication-requests"] as const,
-  queue: (state: "PENDING" | "DECIDED") =>
-    ["publication-requests", state] as const,
+  queue: (state: "PENDING" | "DECIDED", filter: ResearchFilter) =>
+    ["publication-requests", state, ...filterKey(filter)] as const,
   detail: (id: string) => ["publication-requests", id] as const,
   output: (id: string) => ["research-outputs", id] as const,
   options: (id: string) => ["publication-options", id] as const,
@@ -152,10 +158,15 @@ export function createPublicationRequest(
 
 export function getPublicationQueue(
   state: "PENDING" | "DECIDED",
+  filter: ResearchFilter,
   signal?: AbortSignal,
 ) {
+  const query = new URLSearchParams([
+    ["state", state],
+    ...filterParams(filter),
+  ]);
   return requestJson<{ items: PublicationRequest[] }>(
-    API + "/publication-requests?state=" + state,
+    API + "/publication-requests?" + query.toString(),
     { signal },
   );
 }

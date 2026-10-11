@@ -8,6 +8,7 @@ import {
   getSourceVersions,
   publicationKeys,
 } from "./api";
+import { NO_FILTER, type ResearchFilter } from "../semesters/filters";
 
 export function usePublicationOutput(outputId: string) {
   return useQuery({
@@ -25,10 +26,13 @@ export function usePublicationSources(workId: string | undefined) {
   });
 }
 
-export function usePublicationQueue(state: "PENDING" | "DECIDED") {
+export function usePublicationQueue(
+  state: "PENDING" | "DECIDED",
+  filter: ResearchFilter = NO_FILTER,
+) {
   return useQuery({
-    queryKey: publicationKeys.queue(state),
-    queryFn: ({ signal }) => getPublicationQueue(state, signal),
+    queryKey: publicationKeys.queue(state, filter),
+    queryFn: ({ signal }) => getPublicationQueue(state, filter, signal),
   });
 }
 

@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
-from api_support import API, body, csrf, error_without_request_id
+from api_support import API, PASSWORD, body, csrf, error_without_request_id
 from conftest import BACKEND_ROOT, AppFactory
 from research_support import Actor, approved_work, grant, moved, person, reviewed, science
 from sqlalchemy import Engine, select, text, update
@@ -37,6 +37,7 @@ from app.documents_submissions.reconcile import reconcile
 from app.documents_submissions.storage import SubmissionFileStore
 from app.documents_submissions.tables import submission_bindings, submission_versions
 from app.governance_audit.public import audit_trail
+from app.identity.cli import seed_demo
 from app.identity.public import utc_now
 from app.integrations.public import EICAR, FakeScanner
 from app.organization.public import find_department_id
@@ -1054,6 +1055,9 @@ def test_the_downgrade_refuses_to_discard_versions(
     config.set_main_option("sqlalchemy.url", os.environ["TEST_DATABASE_URL"].replace("%", "%%"))
     command.downgrade(config, "20261002_0011")
     command.upgrade(config, "head")
+    # The round trip drops the semesters (RM-105); the demo seed adds them back.
+    with database.begin() as connection:
+        seed_demo(connection, password=PASSWORD, now=utc_now())
     work_id, owner, draft = opened_draft(app_factory, database)
     # The round trip seeded the submission transitions' evidence rule again.
     assert body(owner.workflow(work_id))["actions"][0]["requires_submission"] is True

@@ -1,4 +1,10 @@
 import { requestJson } from "../../api/client";
+import type { ResearchType } from "../proposals/api";
+import {
+  filterKey,
+  filterParams,
+  type ResearchFilter,
+} from "../semesters/filters";
 
 export type ReviewOutcome = "APPROVE" | "REQUEST_CORRECTIONS" | "ESCALATE";
 export type ReviewStatus = "OPEN" | "ESCALATED" | "DECIDED";
@@ -7,7 +13,13 @@ export type EvidenceStatus = "PENDING" | "AVAILABLE" | "UNAVAILABLE";
 export interface ReviewSummary {
   id: string;
   status: ReviewStatus;
-  research_work: { id: string; title: string; research_type: string };
+  research_work: {
+    id: string;
+    title: string;
+    research_type: ResearchType;
+    /** RM-105: null for imported works and works from before semesters. */
+    semester_id: string | null;
+  };
   workflow: {
     instance_id: string;
     revision: number;
@@ -103,13 +115,17 @@ const API = "/api/v1";
 
 export const reviewKeys = {
   all: ["submission-reviews"] as const,
+  list: (filter: ResearchFilter) =>
+    ["submission-reviews", "list", ...filterKey(filter)] as const,
   detail: (id: string) => ["submission-reviews", id] as const,
 };
 
-export function getReviews(signal?: AbortSignal) {
-  return requestJson<{ items: ReviewSummary[] }>(`${API}/submission-reviews`, {
-    signal,
-  });
+export function getReviews(filter: ResearchFilter, signal?: AbortSignal) {
+  const query = new URLSearchParams(filterParams(filter));
+  return requestJson<{ items: ReviewSummary[] }>(
+    `${API}/submission-reviews${query.size ? `?${query}` : ""}`,
+    { signal },
+  );
 }
 
 export function getReview(id: string, signal?: AbortSignal) {

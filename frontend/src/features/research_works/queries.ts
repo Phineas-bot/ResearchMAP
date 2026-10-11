@@ -11,6 +11,7 @@ import {
   researchWorkKeys,
   type ViewKey,
 } from "./api";
+import { NO_FILTER, type ResearchFilter } from "../semesters/filters";
 
 export function useResearchWork(id: string) {
   return useQuery({
@@ -50,19 +51,23 @@ export function useCandidates(
   });
 }
 
-export function useSummary(enabled = true) {
+/** The active role's views with counts, narrowed by a filter (RM-105). */
+export function useSummary(filter: ResearchFilter = NO_FILTER, enabled = true) {
   return useQuery({
-    queryKey: researchWorkKeys.summary,
-    queryFn: ({ signal }) => getSummary(signal),
+    queryKey: researchWorkKeys.filteredSummary(filter),
+    queryFn: ({ signal }) => getSummary(filter, signal),
     enabled,
     retry: false,
   });
 }
 
-export function usePortfolio(view: ViewKey | null) {
+export function usePortfolio(
+  view: ViewKey | null,
+  filter: ResearchFilter = NO_FILTER,
+) {
   return useQuery({
-    queryKey: researchWorkKeys.view(view ?? "mine"),
-    queryFn: ({ signal }) => listResearchWorks(view ?? "mine", signal),
+    queryKey: researchWorkKeys.view(view ?? "mine", filter),
+    queryFn: ({ signal }) => listResearchWorks(view ?? "mine", filter, signal),
     enabled: view !== null,
     retry: false,
   });

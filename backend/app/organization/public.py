@@ -1,5 +1,6 @@
 """Public interface of the organization module for other modules."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
 from uuid import UUID, uuid4
@@ -7,7 +8,10 @@ from uuid import UUID, uuid4
 from sqlalchemy import Connection, Executable, RowMapping, Select, func, select, update
 from sqlalchemy.exc import IntegrityError
 
-from app.organization.tables import academic_periods, departments, faculties
+from app.organization.tables import academic_periods, departments, faculties, semesters
+
+TERMS = ("FALL", "SPRING", "SUMMER")
+TERM_NAMES = {"FALL": "Fall", "SPRING": "Spring", "SUMMER": "Summer"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +39,28 @@ class AcademicPeriodRef:
     starts_on: date
     ends_on: date
     status: str
+
+
+@dataclass(frozen=True, slots=True)
+class SemesterRef:
+    """A semester of an academic year (RM-105), such as Fall 2026 in 2026-27."""
+
+    id: UUID
+    academic_period_id: UUID
+    academic_period_code: str
+    term: str
+    starts_on: date
+    ends_on: date
+    status: str
+    period_status: str
+
+    @property
+    def name(self) -> str:
+        return f"{TERM_NAMES[self.term]} {self.starts_on.year}"
+
+    def selectable(self, today: date) -> bool:
+        """Researchers may choose it: active, in an active year, and not yet ended."""
+        return self.status == "active" and self.period_status == "active" and self.ends_on >= today
 
 
 class DuplicateOrganizationCode(ValueError):
@@ -298,6 +324,188 @@ def update_academic_period(
         .one()
     )
     return _period(row), before, changes
+
+
+def _semester_query() -> Select[tuple[object, ...]]:
+    return select(
+        semesters,
+        academic_periods.c.code.label("period_code"),
+        academic_periods.c.status.label("period_status"),
+    ).join(academic_periods, academic_periods.c.id == semesters.c.academic_period_id)
+
+
+def _semester(values: RowMapping) -> SemesterRef:
+    return SemesterRef(
+        id=values["id"],
+        academic_period_id=values["academic_period_id"],
+        academic_period_code=values["period_code"],
+        term=values["term"],
+        starts_on=values["starts_on"],
+        ends_on=values["ends_on"],
+        status=values["status"],
+        period_status=values["period_status"],
+    )
+
+
+def list_semesters(
+    connection: Connection, *, academic_period_id: UUID | None = None
+) -> list[SemesterRef]:
+    """Semesters newest first, optionally of one academic year."""
+    statement = _semester_query().order_by(semesters.c.starts_on.desc(), semesters.c.id)
+    if academic_period_id is not None:
+        statement = statement.where(semesters.c.academic_period_id == academic_period_id)
+    return [_semester(row) for row in connection.execute(statement).mappings()]
+
+
+def get_semester(connection: Connection, semester_id: UUID) -> SemesterRef | None:
+    row = (
+        connection.execute(_semester_query().where(semesters.c.id == semester_id))
+        .mappings()
+        .first()
+    )
+    return None if row is None else _semester(row)
+
+
+def semesters_by_id(connection: Connection, ids: Iterable[UUID | None]) -> dict[UUID, SemesterRef]:
+    wanted = {item for item in ids if item is not None}
+    if not wanted:
+        return {}
+    rows = connection.execute(_semester_query().where(semesters.c.id.in_(wanted))).mappings()
+    return {row["id"]: _semester(row) for row in rows}
+
+
+def semester_containing(connection: Connection, day: date) -> SemesterRef | None:
+    """The semester whose dates include ``day``, if any (semesters never overlap)."""
+    row = (
+        connection.execute(
+            _semester_query().where(semesters.c.starts_on <= day, semesters.c.ends_on >= day)
+        )
+        .mappings()
+        .first()
+    )
+    return None if row is None else _semester(row)
+
+
+def default_semester(choices: list[SemesterRef], today: date) -> SemesterRef | None:
+    """The selectable semester containing today, otherwise the next one to start."""
+    selectable = sorted(
+        (item for item in choices if item.selectable(today)), key=lambda item: item.starts_on
+    )
+    current = [item for item in selectable if item.starts_on <= today]
+    return current[0] if current else (selectable[0] if selectable else None)
+
+
+def _check_semester(
+    connection: Connection,
+    period_id: UUID,
+    *,
+    starts_on: date,
+    ends_on: date,
+    exclude: UUID | None = None,
+) -> None:
+    period = (
+        connection.execute(select(academic_periods).where(academic_periods.c.id == period_id))
+        .mappings()
+        .first()
+    )
+    if period is None:
+        raise OrganizationRuleError(
+            "invalid_academic_period", "The academic period does not exist."
+        )
+    if ends_on <= starts_on:
+        raise OrganizationRuleError("invalid_dates", "A semester must end after it starts.")
+    if starts_on < period["starts_on"] or ends_on > period["ends_on"]:
+        raise OrganizationRuleError(
+            "semester_outside_period",
+            "A semester must start and end within its academic year.",
+        )
+    overlapping = connection.execute(
+        select(semesters.c.id).where(
+            semesters.c.academic_period_id == period_id,
+            semesters.c.starts_on <= ends_on,
+            semesters.c.ends_on >= starts_on,
+            *([] if exclude is None else [semesters.c.id != exclude]),
+        )
+    ).first()
+    if overlapping is not None:
+        raise OrganizationRuleError(
+            "semester_overlap", "Semesters of an academic year can't overlap."
+        )
+
+
+def create_semester(
+    connection: Connection,
+    *,
+    academic_period_id: UUID,
+    term: str,
+    starts_on: date,
+    ends_on: date,
+    now: datetime,
+) -> SemesterRef:
+    # Serialize changes to one year's semesters, so the overlap check holds.
+    connection.execute(
+        select(academic_periods.c.id)
+        .where(academic_periods.c.id == academic_period_id)
+        .with_for_update()
+    )
+    _check_semester(connection, academic_period_id, starts_on=starts_on, ends_on=ends_on)
+    semester_id = uuid4()
+    _insert(
+        connection,
+        semesters.insert().values(
+            id=semester_id,
+            academic_period_id=academic_period_id,
+            term=term,
+            starts_on=starts_on,
+            ends_on=ends_on,
+            status="active",
+            created_at=now,
+        ),
+    )
+    found = get_semester(connection, semester_id)
+    assert found is not None
+    return found
+
+
+def update_semester(
+    connection: Connection,
+    semester_id: UUID,
+    *,
+    starts_on: date | None,
+    ends_on: date | None,
+    status: str | None,
+) -> tuple[SemesterRef, dict[str, str], dict[str, str]] | None:
+    current = (
+        connection.execute(select(semesters).where(semesters.c.id == semester_id).with_for_update())
+        .mappings()
+        .first()
+    )
+    if current is None:
+        return None
+    connection.execute(
+        select(academic_periods.c.id)
+        .where(academic_periods.c.id == current["academic_period_id"])
+        .with_for_update()
+    )
+    changes: dict[str, object] = {}
+    for key, value in (("starts_on", starts_on), ("ends_on", ends_on), ("status", status)):
+        if value is not None and value != current[key]:
+            changes[key] = value
+    if "starts_on" in changes or "ends_on" in changes:
+        _check_semester(
+            connection,
+            current["academic_period_id"],
+            starts_on=starts_on or current["starts_on"],
+            ends_on=ends_on or current["ends_on"],
+            exclude=semester_id,
+        )
+    if changes:
+        connection.execute(update(semesters).where(semesters.c.id == semester_id).values(**changes))
+    before = {key: str(current[key]) for key in changes}
+    after = {key: str(value) for key, value in changes.items()}
+    found = get_semester(connection, semester_id)
+    assert found is not None
+    return found, before, after
 
 
 def _insert(connection: Connection, statement: Executable) -> None:

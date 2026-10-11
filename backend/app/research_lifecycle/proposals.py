@@ -26,6 +26,7 @@ from app.governance_audit.public import record_audit
 from app.identity.public import Capability, Principal
 from app.organization.public import get_department
 from app.research_lifecycle.events import proposal_submitted
+from app.research_lifecycle.filters import SemesterFilter, filter_conditions
 from app.research_lifecycle.tables import proposal_versions, research_proposals
 from app.system.observability import current_correlation_id
 from app.system.work import append_outbox_event
@@ -92,6 +93,7 @@ class Proposal:
     submitted_version_id: UUID | None
     submitted_by: UUID | None
     decided_at: datetime | None
+    semester_id: UUID | None = None
 
 
 def _proposal(row: RowMapping) -> Proposal:
@@ -110,6 +112,7 @@ def _proposal(row: RowMapping) -> Proposal:
         submitted_version_id=row["submitted_version_id"],
         submitted_by=row["submitted_by"],
         decided_at=row["decided_at"],
+        semester_id=row["semester_id"],
     )
 
 
@@ -211,6 +214,7 @@ def create_proposal(
     research_type: ResearchType,
     content: RevisionContent,
     now: datetime,
+    semester_id: UUID | None = None,
 ) -> UUID:
     department_id = drafting_department(principal)
     assert department_id is not None, "callers must require workspace.research first"
@@ -227,6 +231,7 @@ def create_proposal(
             current_version_number=1,
             created_at=now,
             updated_at=now,
+            semester_id=semester_id,
         )
     )
     version_id = _insert_version(
@@ -248,9 +253,50 @@ def create_proposal(
         action="proposal.created",
         proposal_id=proposal_id,
         now=now,
-        details={"version_number": 1},
+        details={
+            "version_number": 1,
+            "semester_id": None if semester_id is None else str(semester_id),
+        },
     )
     return proposal_id
+
+
+def change_semester(
+    connection: Connection,
+    principal: Principal,
+    proposal_id: UUID,
+    *,
+    semester_id: UUID,
+    now: datetime,
+) -> None:
+    """RM-105: the owner moves an editable proposal to another semester (audited)."""
+    proposal = get_proposal(connection, principal, proposal_id, for_update=True)
+    if audience(principal, proposal) != "owner":
+        raise _not_found()
+    if proposal.status not in EDITABLE_STATUSES:
+        raise ProposalRuleError(
+            "conflict",
+            "proposal_not_editable",
+            "The semester can change only while the proposal is a draft or returned for revision.",
+        )
+    if proposal.semester_id == semester_id:
+        return
+    connection.execute(
+        update(research_proposals)
+        .where(research_proposals.c.id == proposal_id)
+        .values(semester_id=semester_id, updated_at=now)
+    )
+    _audit(
+        connection,
+        principal,
+        action="proposal.semester_changed",
+        proposal_id=proposal_id,
+        now=now,
+        details={
+            "from": None if proposal.semester_id is None else str(proposal.semester_id),
+            "to": str(semester_id),
+        },
+    )
 
 
 def get_proposal(
@@ -476,6 +522,8 @@ def list_proposals(
     offset: int,
     limit: int,
     statuses: Sequence[str] | None = None,
+    research_type: str | None = None,
+    semester: SemesterFilter = None,
 ) -> tuple[list[Proposal], int]:
     """The owner's proposals, or a coordinator's department proposals by status.
 
@@ -506,6 +554,12 @@ def list_proposals(
         )
     else:
         return [], 0
+    conditions += filter_conditions(
+        research_proposals.c.research_type,
+        research_proposals.c.semester_id,
+        research_type=research_type,
+        semester=semester,
+    )
     rows = connection.execute(
         select(research_proposals).where(*conditions).order_by(*order).offset(offset).limit(limit)
     ).mappings()

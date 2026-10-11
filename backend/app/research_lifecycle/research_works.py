@@ -49,6 +49,7 @@ class ResearchWork:
     team_revision: int = 0
     origin: str = "PROPOSAL"
     import_reference: str | None = None
+    semester_id: UUID | None = None
 
 
 def _research_work(row: RowMapping) -> ResearchWork:
@@ -67,6 +68,7 @@ def _research_work(row: RowMapping) -> ResearchWork:
         team_revision=row["team_revision"],
         origin=row["origin"],
         import_reference=row["import_reference"],
+        semester_id=row["semester_id"],
     )
 
 
@@ -158,6 +160,7 @@ def apply_decision(
         status="active",
         created_by=actor.user_id,
         created_at=now,
+        semester_id=proposal.semester_id,
     )
     connection.execute(
         research_works.insert().values(
@@ -172,6 +175,7 @@ def apply_decision(
             status=work.status,
             created_by=work.created_by,
             created_at=work.created_at,
+            semester_id=work.semester_id,
         )
     )
     actor_role = None if actor.active_role is None else actor.active_role.role_code

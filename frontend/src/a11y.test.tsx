@@ -62,6 +62,7 @@ const summary: ProposalSummary = {
   submitted_at: null,
   submitted_version_number: null,
   decided_at: null,
+  semester: null,
   current_version_number: 2,
   created_at: revision.created_at,
   updated_at: "2026-09-21T10:00:00Z",
@@ -584,6 +585,7 @@ describe("accessibility of the restyled screens", () => {
       next_status: "revision_requested",
       policy_version: "v1-implementation-policies@2026-09-21",
       decided_at: "2026-09-23T09:30:00Z",
+      semester: null,
       research_work: null,
     };
     mockApi({
@@ -878,13 +880,29 @@ describe("accessibility of the restyled screens", () => {
           capabilities: ["workspace.department", "users.read_scoped"],
         }),
       );
+    const byType = (bsc: number) => ({
+      BSC_PROJECT: bsc,
+      MASTERS_THESIS: 0,
+      FACULTY_RESEARCH: 0,
+    });
     const views = [
-      { key: "department", label: "Department research works", count: 1 },
-      { key: "waiting", label: "Waiting for you", count: 0 },
+      {
+        key: "department",
+        label: "Department research works",
+        count: 1,
+        by_research_type: byType(1),
+      },
+      {
+        key: "waiting",
+        label: "Waiting for you",
+        count: 0,
+        by_research_type: byType(0),
+      },
       {
         key: "unassigned",
         label: "Missing a supervisor or examiner",
         count: 1,
+        by_research_type: byType(1),
       },
     ];
     mockApi({
@@ -1875,6 +1893,7 @@ describe("accessibility of the restyled screens", () => {
       proposed_at: "2026-10-01T09:00:00Z",
       decided_by: null,
       decided_at: null,
+      semester: null,
       note: null,
       ...overrides,
     });
@@ -1899,6 +1918,7 @@ describe("accessibility of the restyled screens", () => {
               state: "REJECTED",
               decided_by: { id: "u2", display_name: "Cora Coordinator" },
               decided_at: "2026-10-02T09:00:00Z",
+              semester: null,
               note: "Not what the study covers.",
             }),
           ],

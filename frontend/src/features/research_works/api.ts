@@ -1,5 +1,11 @@
 import { requestJson } from "../../api/client";
 import type { ResearchType } from "../proposals/api";
+import type { SemesterSummary } from "../semesters/api";
+import {
+  filterKey,
+  filterParams,
+  type ResearchFilter,
+} from "../semesters/filters";
 
 /** Who completes a workflow stage. Supervisors and examiners need an assignment (RM-025). */
 export type WorkflowRole =
@@ -36,6 +42,8 @@ export interface ResearchWork {
   proposal_version_number: number | null;
   created_at: string;
   audience: WorkAudience;
+  /** Inherited from the proposal (RM-105); null for imported and older works. */
+  semester: SemesterSummary | null;
 }
 
 export interface StageRef {
@@ -108,8 +116,11 @@ export const researchWorkKeys = {
   candidates: (id: string, position: CandidateFor, search: string) =>
     [...researchWorkKeys.all, id, "candidates", position, search] as const,
   portfolio: ["research-works", "portfolio"] as const,
-  view: (view: ViewKey) => [...researchWorkKeys.portfolio, view] as const,
+  view: (view: ViewKey, filter: ResearchFilter) =>
+    [...researchWorkKeys.portfolio, view, ...filterKey(filter)] as const,
   summary: ["research-works", "portfolio", "summary"] as const,
+  filteredSummary: (filter: ResearchFilter) =>
+    [...researchWorkKeys.summary, ...filterKey(filter)] as const,
 };
 
 export function getResearchWork(
@@ -313,6 +324,8 @@ export interface ViewCount {
   key: ViewKey;
   label: string;
   count: number;
+  /** The same count for each research type, for the staff dashboard (RM-105). */
+  by_research_type: Record<ResearchType, number>;
 }
 
 export interface PortfolioMember {
@@ -332,6 +345,8 @@ export interface PortfolioItem {
   supervisor: PortfolioMember | null;
   examiner: PortfolioMember | null;
   updated_at: string;
+  /** Null for imported works and works approved before semesters existed. */
+  semester: SemesterSummary | null;
 }
 
 export interface PortfolioPage {
@@ -343,9 +358,13 @@ export interface PortfolioPage {
 }
 
 /** The active role's views with counts; each count is its list's total. */
-export async function getSummary(signal?: AbortSignal): Promise<ViewCount[]> {
+export async function getSummary(
+  filter: ResearchFilter,
+  signal?: AbortSignal,
+): Promise<ViewCount[]> {
+  const query = new URLSearchParams(filterParams(filter));
   const summary = await requestJson<{ views: ViewCount[] }>(
-    `${API}/research-works/summary`,
+    `${API}/research-works/summary${query.size ? `?${query}` : ""}`,
     { signal },
   );
   return summary.views;
@@ -353,10 +372,15 @@ export async function getSummary(signal?: AbortSignal): Promise<ViewCount[]> {
 
 export function listResearchWorks(
   view: ViewKey,
+  filter: ResearchFilter,
   signal?: AbortSignal,
 ): Promise<PortfolioPage> {
-  return requestJson<PortfolioPage>(
-    `${API}/research-works?view=${view}&page_size=100`,
-    { signal },
-  );
+  const query = new URLSearchParams([
+    ["view", view],
+    ["page_size", "100"],
+    ...filterParams(filter),
+  ]);
+  return requestJson<PortfolioPage>(`${API}/research-works?${query}`, {
+    signal,
+  });
 }

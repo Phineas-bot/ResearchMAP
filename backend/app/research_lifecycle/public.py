@@ -25,6 +25,7 @@ from app.organization.public import faculty_departments, get_department
 from app.research_lifecycle.access import ASSIGNED_CAPABILITY, assigned_positions, work_audience
 from app.research_lifecycle.access import Audience as WorkAudience
 from app.research_lifecycle.contracts import SubmissionEvidence
+from app.research_lifecycle.filters import SemesterFilter as SemesterFilter
 from app.research_lifecycle.proposals import (
     Audience,
     Proposal,
@@ -452,6 +453,8 @@ class ReviewContext:
     current_stage: str
     assignment_id: UUID | None
     assigned_user_id: UUID | None
+    # RM-105: the work's semester, for the review queue's filter.
+    semester_id: UUID | None = None
 
 
 def review_context_at_revision(
@@ -488,6 +491,7 @@ def review_context_at_revision(
         research_work_id=work.id,
         title=work.title,
         research_type=work.research_type,
+        semester_id=work.semester_id,
         owner_user_id=work.owner_user_id,
         department_id=work.department_id,
         faculty_id=department.faculty_id,
@@ -653,7 +657,7 @@ def visible_work_search_query(
 
 def visible_work_coverage_query(
     principal: Principal,
-) -> Select[UUID, str, str, UUID, str, datetime]:
+) -> Select[UUID, str, str, UUID, str, datetime, UUID | None]:
     """Authorized authoritative fields used by coverage aggregation.
 
     The visibility predicate stays owned by Research Lifecycle. Analytics receives
@@ -666,7 +670,18 @@ def visible_work_coverage_query(
         research_works.c.department_id,
         research_works.c.title,
         research_works.c.created_at,
+        research_works.c.semester_id,
     ).where(visible_work_condition(principal))
+
+
+def works_in_semester(semester: SemesterFilter) -> Select[tuple[UUID]]:
+    """RM-105: ids of works in a semester, or with none, for other modules' filters."""
+    condition = (
+        research_works.c.semester_id.is_(None)
+        if semester == "none"
+        else research_works.c.semester_id == semester
+    )
+    return select(research_works.c.id).where(condition)
 
 
 # RM-061 (approved decision D1): a researcher may send a collaboration or continuation
@@ -898,7 +913,19 @@ def perform_submission_review_step(
     return workflow.instance.revision
 
 
+from app.research_lifecycle.filters import (  # noqa: E402
+    SemesterFilter,
+    filter_conditions,
+    parse_research_type,
+    parse_semester,
+)
+
 __all__ = [
+    "works_in_semester",
+    "SemesterFilter",
+    "filter_conditions",
+    "parse_research_type",
+    "parse_semester",
     "NEXT_STATUS",
     "ImportedWork",
     "WorkTitle",

@@ -31,6 +31,7 @@ from app.publication.service import (
     visible_request,
     withdraw_record,
 )
+from app.research_lifecycle.public import parse_semester
 from app.system.problems import ApplicationProblem
 
 router = APIRouter()
@@ -448,14 +449,18 @@ def queue_route(
     principal: Viewer,
     engine: EngineDependency,
     state: Annotated[Literal["PENDING", "DECIDED", "ALL"], Query()] = "PENDING",
+    research_type: Literal["BSC_PROJECT", "MASTERS_THESIS", "FACULTY_RESEARCH"] | None = None,
+    semester: Annotated[str | None, Query(max_length=36)] = None,
 ) -> PublicationRequestList:
     with _transaction(engine, write=False) as connection:
-        return PublicationRequestList(
-            items=[
-                _request_view(connection, item)
-                for item in review_queue(connection, principal, state=state)
-            ]
+        queue = review_queue(
+            connection,
+            principal,
+            state=state,
+            research_type=research_type,
+            semester=parse_semester(semester),
         )
+        return PublicationRequestList(items=[_request_view(connection, item) for item in queue])
 
 
 @router.get("/publication-requests/{request_id}", response_model=PublicationRequestView)

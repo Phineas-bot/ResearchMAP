@@ -13,12 +13,13 @@ import type { CheckSummary } from "../evidence/api";
 import { useLatestChecks } from "../evidence/queries";
 import { RelatedWorkPill } from "../evidence/RelatedWorkPanel";
 import type { Me } from "../identity/api";
-import {
-  type ProposalStatus,
-  type ProposalSummary,
-  RESEARCH_TYPE_LABELS,
-} from "../proposals/api";
+import { type ProposalStatus, type ProposalSummary } from "../proposals/api";
 import { useProposals } from "../proposals/queries";
+import { isFiltered, NO_FILTER, useResearchFilter } from "../semesters/filters";
+import {
+  ResearchChips,
+  ResearchFilterBar,
+} from "../semesters/ResearchFilterBar";
 
 /** undefined while loading, null when no check has run, or the latest check. */
 type RowCheck = CheckSummary | null | undefined | "unavailable";
@@ -72,8 +73,11 @@ function Title({ proposal }: { proposal: ProposalSummary }) {
         {proposal.title}
       </Link>
       <span className="queue-row__meta">
-        {proposal.owner.display_name} ·{" "}
-        {RESEARCH_TYPE_LABELS[proposal.research_type]}
+        <span>{proposal.owner.display_name}</span>
+        <ResearchChips
+          researchType={proposal.research_type}
+          semester={proposal.semester}
+        />
       </span>
     </div>
   );
@@ -136,9 +140,10 @@ function OutcomeRow({ proposal }: { proposal: ProposalSummary }) {
 export function ReviewQueuePage({ me }: { me: Me }) {
   const searchId = useId();
   const [tab, setTab] = useState<Tab>("to_review");
-  const toReview = useProposals();
-  const awaiting = useProposals(AWAITING);
-  const decided = useProposals(DECIDED);
+  const [filter, setFilter] = useResearchFilter();
+  const toReview = useProposals([], filter);
+  const awaiting = useProposals(AWAITING, filter);
+  const decided = useProposals(DECIDED, filter);
   const [search, setSearch] = useState("");
   const department =
     me.active_role?.scope.department?.name ?? "Your department";
@@ -190,6 +195,8 @@ export function ReviewQueuePage({ me }: { me: Me }) {
         ]}
       />
 
+      <ResearchFilterBar filter={filter} onChange={setFilter} />
+
       {proposals.isPending ? (
         <Skeleton label="Loading the review queue…" rows={3} />
       ) : null}
@@ -204,7 +211,21 @@ export function ReviewQueuePage({ me }: { me: Me }) {
         />
       ) : null}
 
-      {proposals.isSuccess && items.length === 0 ? (
+      {proposals.isSuccess && items.length === 0 && isFiltered(filter) ? (
+        <EmptyState
+          icon="search"
+          title="No proposals match these filters"
+          actions={
+            <Button onClick={() => setFilter(NO_FILTER)}>
+              Show every research type and semester
+            </Button>
+          }
+        >
+          <p>Choose another research type or semester.</p>
+        </EmptyState>
+      ) : null}
+
+      {proposals.isSuccess && items.length === 0 && !isFiltered(filter) ? (
         <EmptyState icon="doc" title={empty.title}>
           <p>{empty.text(department)}</p>
         </EmptyState>
