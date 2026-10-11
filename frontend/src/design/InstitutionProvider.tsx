@@ -21,9 +21,10 @@ export function InstitutionProvider({
       return;
     }
     const root = document.documentElement;
-    root.style.setProperty("--color-accent", value.accent);
+    // Both themes derive their accent tokens from the base (RM-109).
+    root.style.setProperty("--color-accent-base", value.accent);
     return () => {
-      root.style.removeProperty("--color-accent");
+      root.style.removeProperty("--color-accent-base");
     };
   }, [value.accent]);
 

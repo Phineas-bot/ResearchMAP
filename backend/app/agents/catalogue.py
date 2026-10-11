@@ -95,6 +95,7 @@ OPERATIONS: tuple[Operation, ...] = (
     _op("list_faculties", "GET", "/faculties", R, "Faculties."),
     _op("list_departments", "GET", "/departments", R, "Departments."),
     _op("list_academic_periods", "GET", "/academic-periods", R, "Academic periods."),
+    _op("list_semesters", "GET", "/semesters", R, "Semesters of the academic years."),
     _op("create_faculty", "POST", "/admin/faculties", W, "Create a faculty."),
     _op(
         "update_faculty",
@@ -120,6 +121,14 @@ OPERATIONS: tuple[Operation, ...] = (
         "/admin/academic-periods/{period_id}",
         W,
         "Rename, deactivate or reactivate an academic period.",
+    ),
+    _op("create_semester", "POST", "/admin/semesters", W, "Add a semester to an academic year."),
+    _op(
+        "update_semester",
+        "PATCH",
+        "/admin/semesters/{semester_id}",
+        W,
+        "Change a semester's dates, or deactivate or reactivate it.",
     ),
     _op(
         "list_taxonomy_terms",
@@ -204,6 +213,13 @@ OPERATIONS: tuple[Operation, ...] = (
         "A proposal with its current revision.",
     ),
     _op("create_proposal", "POST", "/proposals", W, "Create a draft proposal."),
+    _op(
+        "change_proposal_semester",
+        "PUT",
+        "/proposals/{proposal_id}/semester",
+        W,
+        "Move a draft or returned proposal to another semester.",
+    ),
     _op(
         "revise_proposal",
         "POST",

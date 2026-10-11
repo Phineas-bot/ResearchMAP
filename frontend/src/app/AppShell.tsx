@@ -13,6 +13,11 @@ import {
   navigationFor,
 } from "../features/identity/navigation";
 import { RoleSwitcher } from "../features/identity/RoleSwitcher";
+import {
+  type Appearance,
+  APPEARANCES,
+  useAppearance,
+} from "../design/appearance";
 import { Brand } from "../ui/Brand";
 import { Icon } from "../ui/Icon";
 import { ProblemNotice } from "../ui/States";
@@ -31,6 +36,7 @@ function AccountMenu({
 }) {
   // RM-098: shown only where a deployment accepts agents.
   const agents = useAgentAccess();
+  const [appearance, setAppearance] = useAppearance();
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
@@ -50,6 +56,25 @@ function AccountMenu({
             <span className="menu__name">{me.user.display_name}</span>
             <span className="menu__email">{me.user.email}</span>
           </DropdownMenu.Label>
+          <DropdownMenu.Separator className="menu__separator" />
+          <DropdownMenu.Label className="menu__group-label">
+            Appearance
+          </DropdownMenu.Label>
+          <DropdownMenu.RadioGroup
+            value={appearance}
+            onValueChange={(next) => setAppearance(next as Appearance)}
+          >
+            {APPEARANCES.map((option) => (
+              <DropdownMenu.RadioItem
+                key={option.value}
+                value={option.value}
+                className="menu__item menu__radio"
+              >
+                <span className="menu__radio-mark" aria-hidden="true" />
+                {option.label}
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
           <DropdownMenu.Separator className="menu__separator" />
           {agents.isSuccess ? (
             <DropdownMenu.Item className="menu__item" asChild>

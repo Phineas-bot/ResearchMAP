@@ -12,6 +12,7 @@ import { Timeline, type TimelineEntry } from "../../ui/Timeline";
 import { ExactTime, Rev, When } from "../../ui/When";
 import type { Me } from "../identity/api";
 import { RESEARCH_TYPE_LABELS } from "../proposals/api";
+import { semesterLabel } from "../semesters/api";
 import { roleLabel } from "../proposals/roles";
 import type { ResearchWork, Workflow } from "./api";
 import { ClassificationSection } from "./ClassificationSection";
@@ -75,6 +76,14 @@ function About({ work, workflow }: { work: ResearchWork; workflow: Workflow }) {
           <dd>{work.owner.display_name}</dd>
           <dt>Department</dt>
           <dd>{work.department.name}</dd>
+          <dt>Semester</dt>
+          <dd>
+            {work.semester ? (
+              semesterLabel(work.semester)
+            ) : (
+              <span className="muted">No semester</span>
+            )}
+          </dd>
           {work.proposal_version_number === null ? (
             <>
               <dt>Origin</dt>

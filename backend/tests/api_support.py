@@ -23,6 +23,14 @@ def body(response: Any) -> dict[str, Any]:
     return cast(dict[str, Any], response.json())
 
 
+def current_semester(client: TestClient) -> str:
+    """The semester a new proposal form pre-selects (RM-105); the demo seed has one."""
+    listed = client.get("/api/v1/semesters", params={"selectable": "true"})
+    assert listed.status_code == 200, listed.text
+    [chosen] = [item for item in listed.json()["items"] if item["default"]]
+    return str(chosen["id"])
+
+
 def csrf(me: dict[str, Any]) -> dict[str, str]:
     return {CSRF_HEADER: me["csrf_token"]}
 

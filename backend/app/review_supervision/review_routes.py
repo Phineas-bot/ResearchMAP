@@ -6,12 +6,12 @@ from datetime import datetime
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection, Engine
 
 from app.identity.public import Principal, database_engine, require_principal, utc_now
-from app.research_lifecycle.public import WorkflowRuleError
+from app.research_lifecycle.public import WorkflowRuleError, parse_semester
 from app.review_supervision.submission_reviews import (
     ReviewCase,
     ReviewDecision,
@@ -23,6 +23,7 @@ from app.review_supervision.submission_reviews import (
 from app.system.problems import ApplicationProblem
 
 router = APIRouter()
+ResearchTypeFilter = Literal["BSC_PROJECT", "MASTERS_THESIS", "FACULTY_RESEARCH"]
 EngineDependency = Annotated[Engine, Depends(database_engine)]
 Viewer = Annotated[Principal, Depends(require_principal)]
 IdempotencyKey = Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=100)]
@@ -46,6 +47,8 @@ class WorkView(BaseModel):
     id: UUID
     title: str
     research_type: str
+    # RM-105: the work's semester id; None for imported and older works.
+    semester_id: UUID | None = None
 
 
 class WorkflowView(BaseModel):
@@ -173,6 +176,7 @@ def _summary(case: ReviewCase) -> CaseSummaryView:
             id=case.context.research_work_id,
             title=case.context.title,
             research_type=case.context.research_type,
+            semester_id=case.context.semester_id,
         ),
         workflow=WorkflowView(
             instance_id=case.context.workflow_instance_id,
@@ -248,11 +252,21 @@ def _detail(case: ReviewCase) -> CaseDetailView:
 
 
 @router.get("/submission-reviews", response_model=CaseListView)
-def review_queue_route(principal: Viewer, engine: EngineDependency) -> CaseListView:
+def review_queue_route(
+    principal: Viewer,
+    engine: EngineDependency,
+    research_type: ResearchTypeFilter | None = None,
+    semester: Annotated[str | None, Query(max_length=36)] = None,
+) -> CaseListView:
     with _transaction(engine, write=False) as connection:
-        return CaseListView(
-            items=[_summary(item) for item in list_cases(connection, principal, now=utc_now())]
+        cases = list_cases(
+            connection,
+            principal,
+            now=utc_now(),
+            research_type=research_type,
+            semester=parse_semester(semester),
         )
+        return CaseListView(items=[_summary(item) for item in cases])
 
 
 @router.get("/submission-reviews/{case_id}", response_model=CaseDetailView)

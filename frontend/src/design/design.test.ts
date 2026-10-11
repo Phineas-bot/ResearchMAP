@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { AA_NON_TEXT, AA_TEXT, contrastRatio, mixHex } from "./contrast";
-import { accentProblems, parseTokens, resolveColor, TOKENS } from "./tokens";
+import {
+  accentProblems,
+  DARK_TOKENS,
+  parseTokens,
+  resolveColor,
+  THEMES,
+  TOKENS,
+} from "./tokens";
 import tokensCss from "./tokens.css?raw";
 
 const stylesheets = import.meta.glob<string>("/src/**/*.css", {
@@ -64,6 +71,8 @@ const NON_TEXT_PAIRS: [string, string][] = [
   ["--color-inverse-fill", "--color-surface"],
 ];
 
+const THEME_NAMES = Object.keys(THEMES) as (keyof typeof THEMES)[];
+
 describe("Ledger tokens", () => {
   it("reads the token file", () => {
     expect(tokensCss.length).toBeGreaterThan(0);
@@ -71,23 +80,63 @@ describe("Ledger tokens", () => {
     expect(resolveColor("--color-inverse-fill")).toBe("#10223c");
   });
 
-  it.each(TEXT_PAIRS)(
-    "%s on %s meets AA for text",
-    (foreground, background) => {
-      expect(
-        contrastRatio(resolveColor(foreground), resolveColor(background)),
-      ).toBeGreaterThanOrEqual(AA_TEXT);
-    },
-  );
+  it("reads the dark theme over the light one", () => {
+    expect(DARK_TOKENS["--color-page"]).toBe("#111821");
+    expect(resolveColor("--color-inverse-fill", DARK_TOKENS)).toBe("#e8edf3");
+    expect(resolveColor("--color-error-fill", DARK_TOKENS)).toBe("#321819");
+    // Type, space and shape are shared.
+    expect(DARK_TOKENS["--text-sm"]).toBe(TOKENS["--text-sm"]);
+  });
 
-  it.each(NON_TEXT_PAIRS)(
-    "%s against %s meets AA for controls",
-    (foreground, background) => {
-      expect(
-        contrastRatio(resolveColor(foreground), resolveColor(background)),
-      ).toBeGreaterThanOrEqual(AA_NON_TEXT);
-    },
-  );
+  describe.each(THEME_NAMES)("%s theme", (theme) => {
+    const tokens = THEMES[theme];
+
+    it.each(TEXT_PAIRS)(
+      "%s on %s meets AA for text",
+      (foreground, background) => {
+        expect(
+          contrastRatio(
+            resolveColor(foreground, tokens),
+            resolveColor(background, tokens),
+          ),
+        ).toBeGreaterThanOrEqual(AA_TEXT);
+      },
+    );
+
+    it.each(NON_TEXT_PAIRS)(
+      "%s against %s meets AA for controls",
+      (foreground, background) => {
+        expect(
+          contrastRatio(
+            resolveColor(foreground, tokens),
+            resolveColor(background, tokens),
+          ),
+        ).toBeGreaterThanOrEqual(AA_NON_TEXT);
+      },
+    );
+  });
+
+  it("gives every literal light colour a dark value", () => {
+    const dark = parseTokens(tokensCss, ':root[data-theme="dark"]');
+    const literal = Object.entries(TOKENS)
+      .filter(([name]) => /^--(color|status)-/.test(name))
+      .filter(([, value]) => !/^(var|color-mix)\(/.test(value))
+      .map(([name]) => name)
+      // The institution's accent is the one input both themes derive from.
+      .filter((name) => name !== "--color-accent-base");
+    expect(literal.filter((name) => !(name in dark))).toEqual([]);
+  });
+
+  it("derives the dark accent halfway to white", () => {
+    expect(resolveColor("--color-accent", DARK_TOKENS)).toBe(
+      mixHex("#0c6785", "#ffffff", 0.5),
+    );
+    expect(
+      resolveColor("--color-accent", DARK_TOKENS, {
+        "--color-accent-base": "#8b333f",
+      }),
+    ).toBe(mixHex("#8b333f", "#ffffff", 0.5));
+  });
 
   it("derives accent tones the way CSS color-mix does", () => {
     expect(mixHex("#000000", "#ffffff", 0.5)).toBe("#808080");
@@ -114,6 +163,14 @@ describe("institution accent", () => {
 
   it("rejects an accent that would make links or buttons unreadable", () => {
     expect(accentProblems("#f5c518").length).toBeGreaterThan(0);
+    // Black reads on light surfaces, but mixed for dark it is too close to its own
+    // soft fill, so it is refused for both themes.
+    expect(accentProblems("#000000", { light: TOKENS })).toEqual([]);
+    const problems = accentProblems("#000000");
+    expect(problems.length).toBeGreaterThan(0);
+    expect(problems.every((line) => line.startsWith("In the dark theme"))).toBe(
+      true,
+    );
     expect(accentProblems("teal")).toEqual([
       "Use a hex colour such as #0c6785.",
     ]);

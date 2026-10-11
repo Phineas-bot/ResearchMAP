@@ -62,6 +62,7 @@ const summary: ProposalSummary = {
   submitted_at: null,
   submitted_version_number: null,
   decided_at: null,
+  semester: null,
   current_version_number: 2,
   created_at: revision.created_at,
   updated_at: "2026-09-21T10:00:00Z",
@@ -475,6 +476,37 @@ describe("accessibility of the restyled screens", () => {
     await screen.findByRole("menu");
     expect(await seriousViolations()).toEqual([]);
   });
+  it("the dark theme: account menu with Appearance, and the public header", async () => {
+    document.documentElement.dataset.theme = "dark";
+    try {
+      mockApi({
+        "GET /api/v1/me": researcher,
+        "GET /api/v1/proposals": () => page([summary]),
+        "GET /api/v1/system/readiness": readiness,
+      });
+      renderAt("/workspace");
+      fireEvent.keyDown(
+        await screen.findByRole("button", { name: "Account: Rui" }),
+        { key: "Enter" },
+      );
+      await screen.findByRole("menuitemradio", { name: "Dark" });
+      expect(await seriousViolations()).toEqual([]);
+      cleanup();
+
+      mockApi({
+        "GET /api/v1/me": signedOut,
+        "GET /api/v1/public/research": () =>
+          json(200, { items: [], total: 0, page: 1, page_size: 20 }),
+        "GET /api/v1/public/research-areas": () => json(200, { items: [] }),
+      });
+      renderAt("/public/research");
+      expect(await screen.findByLabelText("Appearance")).toBeInTheDocument();
+      expect(await seriousViolations()).toEqual([]);
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
+  });
+
   it("review-and-submit page, before and after a failed submit", async () => {
     const incomplete: ProposalDetail = {
       ...detail,
@@ -584,6 +616,7 @@ describe("accessibility of the restyled screens", () => {
       next_status: "revision_requested",
       policy_version: "v1-implementation-policies@2026-09-21",
       decided_at: "2026-09-23T09:30:00Z",
+      semester: null,
       research_work: null,
     };
     mockApi({
@@ -878,13 +911,29 @@ describe("accessibility of the restyled screens", () => {
           capabilities: ["workspace.department", "users.read_scoped"],
         }),
       );
+    const byType = (bsc: number) => ({
+      BSC_PROJECT: bsc,
+      MASTERS_THESIS: 0,
+      FACULTY_RESEARCH: 0,
+    });
     const views = [
-      { key: "department", label: "Department research works", count: 1 },
-      { key: "waiting", label: "Waiting for you", count: 0 },
+      {
+        key: "department",
+        label: "Department research works",
+        count: 1,
+        by_research_type: byType(1),
+      },
+      {
+        key: "waiting",
+        label: "Waiting for you",
+        count: 0,
+        by_research_type: byType(0),
+      },
       {
         key: "unassigned",
         label: "Missing a supervisor or examiner",
         count: 1,
+        by_research_type: byType(1),
       },
     ];
     mockApi({
@@ -1875,6 +1924,7 @@ describe("accessibility of the restyled screens", () => {
       proposed_at: "2026-10-01T09:00:00Z",
       decided_by: null,
       decided_at: null,
+      semester: null,
       note: null,
       ...overrides,
     });
@@ -1899,6 +1949,7 @@ describe("accessibility of the restyled screens", () => {
               state: "REJECTED",
               decided_by: { id: "u2", display_name: "Cora Coordinator" },
               decided_at: "2026-10-02T09:00:00Z",
+              semester: null,
               note: "Not what the study covers.",
             }),
           ],

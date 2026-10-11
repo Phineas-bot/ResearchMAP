@@ -28,6 +28,7 @@ function keywordProblem(keywords: string[]): string | null {
 
 export const proposalSchema = z.object({
   research_type: z.enum(["BSC_PROJECT", "MASTERS_THESIS", "FACULTY_RESEARCH"]),
+  semester_id: z.string().min(1, "Choose a semester."),
   title: z
     .string()
     .trim()

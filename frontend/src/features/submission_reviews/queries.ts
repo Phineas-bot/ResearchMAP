@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { NO_FILTER, type ResearchFilter } from "../semesters/filters";
 import { getReview, getReviews, reviewKeys } from "./api";
 
-export function useReviews() {
+export function useReviews(filter: ResearchFilter = NO_FILTER) {
   return useQuery({
-    queryKey: reviewKeys.all,
-    queryFn: ({ signal }) => getReviews(signal),
+    queryKey: reviewKeys.list(filter),
+    queryFn: ({ signal }) => getReviews(filter, signal),
   });
 }
 

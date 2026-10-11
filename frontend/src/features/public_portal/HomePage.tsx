@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { useInstitution } from "../../design/institution";
 import { Badge } from "../../ui/Badge";
+import { AppearanceSelect } from "../../ui/AppearanceSelect";
 import { Brand } from "../../ui/Brand";
 import { Button } from "../../ui/Button";
 import { ErrorSummary } from "../../ui/ErrorSummary";
@@ -132,6 +133,7 @@ function HomeHeader() {
             Browse research
           </Link>
           <EntryAction />
+          <AppearanceSelect />
         </nav>
       </div>
     </header>

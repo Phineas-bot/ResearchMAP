@@ -3,9 +3,16 @@ import tokensCss from "./tokens.css?raw";
 
 export type Tokens = Readonly<Record<string, string>>;
 
-/** Reads the custom properties declared in the first `:root` block of tokens.css. */
-export function parseTokens(css: string): Tokens {
-  const root = /:root\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
+const DARK_SELECTOR = ':root[data-theme="dark"]';
+
+/**
+ * Reads the custom properties declared in the first block for `selector` in
+ * tokens.css: the light `:root` block by default.
+ */
+export function parseTokens(css: string, selector = ":root"): Tokens {
+  const escaped = selector.replace(/[[\]"]/g, "\\$&");
+  const block = new RegExp(`${escaped}\\s*\\{([\\s\\S]*?)\\n\\}`);
+  const root = block.exec(css)?.[1] ?? "";
   const declarations = root.replace(/\/\*[\s\S]*?\*\//g, "");
   const tokens: Record<string, string> = {};
   for (const [, name, value] of declarations.matchAll(
@@ -17,6 +24,14 @@ export function parseTokens(css: string): Tokens {
 }
 
 export const TOKENS: Tokens = parseTokens(tokensCss);
+
+/** The light tokens with the dark theme's redefinitions on top (RM-109). */
+export const DARK_TOKENS: Tokens = {
+  ...TOKENS,
+  ...parseTokens(tokensCss, DARK_SELECTOR),
+};
+
+export const THEMES = { light: TOKENS, dark: DARK_TOKENS } as const;
 
 /**
  * Resolves a colour token to hex, following `var()` references and the
@@ -60,24 +75,29 @@ export const ACCENT_PAIRS: readonly (readonly [string, string, string])[] = [
   ["--color-accent", "--color-accent-soft", "selected and highlighted items"],
 ];
 
-/** Explains why an institution accent cannot be used; empty when it can. */
+/**
+ * Explains why an institution accent cannot be used; empty when it can. The accent
+ * must work in both themes, because the dark accent derives from it.
+ */
 export function accentProblems(
   accent: string,
-  tokens: Tokens = TOKENS,
+  themes: Readonly<Record<string, Tokens>> = THEMES,
 ): string[] {
   if (!parseHex(accent)) {
     return ["Use a hex colour such as #0c6785."];
   }
-  const overrides = { "--color-accent": accent };
-  return ACCENT_PAIRS.flatMap(([foreground, background, use]) => {
-    const ratio = contrastRatio(
-      resolveColor(foreground, tokens, overrides),
-      resolveColor(background, tokens, overrides),
-    );
-    return ratio >= AA_TEXT
-      ? []
-      : [
-          `Contrast for ${use} is ${ratio.toFixed(2)}:1; it must be at least ${AA_TEXT}:1.`,
-        ];
-  });
+  const overrides = { "--color-accent-base": accent };
+  return Object.entries(themes).flatMap(([theme, tokens]) =>
+    ACCENT_PAIRS.flatMap(([foreground, background, use]) => {
+      const ratio = contrastRatio(
+        resolveColor(foreground, tokens, overrides),
+        resolveColor(background, tokens, overrides),
+      );
+      return ratio >= AA_TEXT
+        ? []
+        : [
+            `In the ${theme} theme, contrast for ${use} is ${ratio.toFixed(2)}:1; it must be at least ${AA_TEXT}:1.`,
+          ];
+    }),
+  );
 }

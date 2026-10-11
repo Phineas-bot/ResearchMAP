@@ -27,6 +27,7 @@ from app.quality_integrity.public import (
 from app.research_lifecycle.events import WORKFLOW_TRANSITIONED
 from app.research_lifecycle.public import (
     ReviewContext,
+    SemesterFilter,
     review_context_at_revision,
 )
 from app.review_supervision.events import submission_review_decided
@@ -221,13 +222,34 @@ def get_case(
     return found
 
 
-def list_cases(connection: Connection, principal: Principal, *, now: datetime) -> list[ReviewCase]:
+def list_cases(
+    connection: Connection,
+    principal: Principal,
+    *,
+    now: datetime,
+    research_type: str | None = None,
+    semester: SemesterFilter = None,
+) -> list[ReviewCase]:
+    """Visible cases, newest first; RM-105 narrows them by research type and semester."""
     rows = connection.execute(
         select(submission_review_cases).order_by(
             submission_review_cases.c.created_at.desc(), submission_review_cases.c.id.desc()
         )
     ).mappings()
-    return [case for row in rows if (case := _read_case(connection, principal, row, now=now))]
+    cases = [case for row in rows if (case := _read_case(connection, principal, row, now=now))]
+    return [
+        case
+        for case in cases
+        if (research_type is None or case.context.research_type == research_type)
+        and (
+            semester is None
+            or (
+                case.context.semester_id is None
+                if semester == "none"
+                else case.context.semester_id == semester
+            )
+        )
+    ]
 
 
 def create_case_from_event(connection: Connection, event: OutboxEvent) -> None:

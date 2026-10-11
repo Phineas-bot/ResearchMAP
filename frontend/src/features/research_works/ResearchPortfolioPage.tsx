@@ -1,13 +1,18 @@
 import { Link, useSearchParams } from "react-router-dom";
 
 import { StatusBadge } from "../../ui/Badge";
+import { Button } from "../../ui/Button";
 import { PageHeader } from "../../ui/PageHeader";
 import { SegmentedControl } from "../../ui/SegmentedControl";
 import { EmptyState, ProblemNotice, Skeleton } from "../../ui/States";
 import { When } from "../../ui/When";
 import type { Me } from "../identity/api";
 import { describeScope } from "../identity/navigation";
-import { RESEARCH_TYPE_LABELS } from "../proposals/api";
+import { isFiltered, NO_FILTER, useResearchFilter } from "../semesters/filters";
+import {
+  ResearchChips,
+  ResearchFilterBar,
+} from "../semesters/ResearchFilterBar";
 import type { PortfolioItem, PortfolioMember, ViewKey } from "./api";
 import { RESPONSIBLE_CAPTION } from "./labels";
 import { usePortfolio, useSummary } from "./queries";
@@ -66,7 +71,11 @@ function Row({ item }: { item: PortfolioItem }) {
           {item.title}
         </Link>
         <span className="queue-row__meta">
-          {item.owner.display_name} · {RESEARCH_TYPE_LABELS[item.research_type]}
+          <span>{item.owner.display_name}</span>
+          <ResearchChips
+            researchType={item.research_type}
+            semester={item.semester}
+          />
         </span>
       </div>
       <div className="portfolio-row__stage">
@@ -107,12 +116,13 @@ function Row({ item }: { item: PortfolioItem }) {
  */
 export function ResearchPortfolioPage({ me }: { me: Me }) {
   const [params, setParams] = useSearchParams();
-  const summary = useSummary();
+  const [filter, setFilter] = useResearchFilter();
+  const summary = useSummary(filter);
   const views = summary.data ?? [];
   const requested = params.get("view");
   const view =
     views.find((item) => item.key === requested)?.key ?? views[0]?.key ?? null;
-  const list = usePortfolio(view);
+  const list = usePortfolio(view, filter);
   const scope = me.active_role ? describeScope(me.active_role) : "";
   const label =
     views.find((item) => item.key === view)?.label ?? "Research works";
@@ -149,13 +159,28 @@ export function ResearchPortfolioPage({ me }: { me: Me }) {
           <SegmentedControl
             label="View"
             value={view}
-            onValueChange={(next) => setParams({ view: next })}
+            onValueChange={(next) =>
+              setParams((current) => {
+                const updated = new URLSearchParams(current);
+                updated.set("view", next);
+                return updated;
+              })
+            }
             options={views.map((item) => ({
               value: item.key,
               label: item.label,
               count: item.count,
             }))}
           />
+          <ResearchFilterBar filter={filter} onChange={setFilter}>
+            {list.isSuccess ? (
+              <span>
+                {list.data.total === 1
+                  ? "1 research work"
+                  : `${list.data.total} research works`}
+              </span>
+            ) : null}
+          </ResearchFilterBar>
           {list.isPending ? (
             <Skeleton label="Loading research works…" rows={3} />
           ) : null}
@@ -168,18 +193,30 @@ export function ResearchPortfolioPage({ me }: { me: Me }) {
               onRetry={() => void list.refetch()}
             />
           ) : null}
-          {list.isSuccess && list.data.items.length === 0 ? (
+          {list.isSuccess &&
+          list.data.items.length === 0 &&
+          isFiltered(filter) ? (
+            <EmptyState
+              icon="search"
+              title="No research works match these filters"
+              actions={
+                <Button onClick={() => setFilter(NO_FILTER)}>
+                  Show every research type and semester
+                </Button>
+              }
+            >
+              <p>Choose another research type or semester.</p>
+            </EmptyState>
+          ) : null}
+          {list.isSuccess &&
+          list.data.items.length === 0 &&
+          !isFiltered(filter) ? (
             <EmptyState icon="doc" title={`${label}: none`}>
               <p>{EMPTY[view]}</p>
             </EmptyState>
           ) : null}
           {list.isSuccess && list.data.items.length > 0 ? (
             <>
-              <p className="num">
-                {list.data.total === 1
-                  ? "1 research work"
-                  : `${list.data.total} research works`}
-              </p>
               <div className="rows rows--portfolio">
                 <div className="rows__head" aria-hidden="true">
                   <span>Research work</span>

@@ -4,9 +4,10 @@
  * checks the WCAG 2.2 AA contrast of every text and control pairing.
  *
  * Theming:
- * - An institution overrides --color-accent at runtime (src/design/InstitutionProvider.tsx).
- *   The derived accent tokens follow automatically.
- * - A dark theme redefines these same tokens under a [data-theme="dark"] selector.
+ * - An institution overrides --color-accent-base at runtime
+ *   (src/design/InstitutionProvider.tsx). The accent tokens of both themes derive from it.
+ * - The dark theme (RM-109) redefines these same tokens under :root[data-theme="dark"].
+ *   appearance.ts and index.html set data-theme from System, Light or Dark.
  *   Components never change.
  */
 :root {
@@ -26,8 +27,9 @@
   --color-inverse-text: var(--color-surface);
   --color-overlay: rgba(16, 34, 60, 0.36);
 
-  /* Accent (institution-overridable) */
-  --color-accent: #0c6785;
+  /* Accent (institution-overridable through --color-accent-base) */
+  --color-accent-base: #0c6785;
+  --color-accent: var(--color-accent-base);
   --color-accent-contrast: #ffffff;
   --color-accent-strong: color-mix(in srgb, var(--color-accent) 80%, #000000);
   --color-accent-soft: color-mix(
@@ -134,6 +136,78 @@
   --aside-width: 23.25rem;
   --content-max-width: 1280px;
   --page-gutter: var(--space-8);
+}
+
+/*
+ * Dark (RM-109, approved on #122): navy-charcoal surfaces and softened status colours.
+ * The accent is the institution's accent mixed halfway to white, so a custom accent
+ * works in both themes. design.test.ts checks every pairing here too.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Neutrals */
+  --color-page: #111821;
+  --color-surface: #18212c;
+  --color-sunken: #0d131b;
+  --color-border: #334152;
+  --color-hairline: #243040;
+  --color-text: #e8edf3;
+  --color-text-body: #c8d1dc;
+  --color-text-muted: #9ba7b6;
+  --color-input-border: #7b8899;
+  --color-overlay: rgba(0, 0, 0, 0.6);
+
+  /* Accent */
+  --color-accent: color-mix(in srgb, var(--color-accent-base) 50%, #ffffff);
+  --color-accent-contrast: #0d131b;
+  --color-accent-strong: color-mix(in srgb, var(--color-accent) 80%, #ffffff);
+  --color-accent-soft: color-mix(
+    in srgb,
+    var(--color-accent) 16%,
+    var(--color-surface)
+  );
+
+  /* Workflow status */
+  --status-draft-text: #c5ccd6;
+  --status-draft-fill: #222c38;
+  --status-draft-border: #3d4a5a;
+  --status-submitted-text: #a5c8f5;
+  --status-submitted-fill: #15263b;
+  --status-submitted-border: #2d4d75;
+  --status-review-text: #ecd08f;
+  --status-review-fill: #2b2415;
+  --status-review-border: #5e4c22;
+  --status-revision-text: #f5b88f;
+  --status-revision-fill: #311f12;
+  --status-revision-border: #6a4325;
+  --status-approved-text: #9bd8ab;
+  --status-approved-fill: #132a1b;
+  --status-approved-border: #2d5c3b;
+  --status-rejected-text: #f3a6a2;
+  --status-rejected-fill: #321819;
+  --status-rejected-border: #6d3230;
+
+  /* Feedback shares the status colours */
+  --color-error-text: var(--status-rejected-text);
+  --color-error-fill: var(--status-rejected-fill);
+  --color-error-border: var(--status-rejected-border);
+  --color-warning-text: var(--status-review-text);
+  --color-warning-fill: var(--status-review-fill);
+  --color-warning-border: var(--status-review-border);
+  --color-success-text: var(--status-approved-text);
+  --color-success-fill: var(--status-approved-fill);
+  --color-success-border: var(--status-approved-border);
+  --color-info-text: var(--status-submitted-text);
+  --color-info-fill: var(--status-submitted-fill);
+  --color-info-border: var(--status-submitted-border);
+
+  /* Advisory evidence */
+  --color-advisory-text: #c9bcea;
+  --color-advisory-fill: #1d1a2c;
+  --color-advisory-border: #5f5583;
+
+  --shadow-overlay: 0 16px 40px rgba(0, 0, 0, 0.45);
 }
 
 @media (max-width: 640px) {

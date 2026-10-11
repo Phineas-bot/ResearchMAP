@@ -2,6 +2,7 @@ import { requestJson } from "../../api/client";
 
 export type CoverageDimension =
   | "recorded_year"
+  | "semester"
   | "department"
   | "research_type"
   | "workflow_status"
@@ -11,6 +12,8 @@ export type CoverageDimension =
 
 export interface CoverageFilters {
   recorded_year: number | null;
+  /** A semester id, or "none" for works without one (RM-105). */
+  semester: string | null;
   department_id: string | null;
   research_type: string | null;
   workflow_status: string | null;

@@ -296,9 +296,36 @@ describe("People panel", () => {
 });
 
 const views: ViewCount[] = [
-  { key: "department", label: "Department research works", count: 2 },
-  { key: "waiting", label: "Waiting for you", count: 1 },
-  { key: "unassigned", label: "Missing a supervisor or examiner", count: 0 },
+  {
+    key: "department",
+    label: "Department research works",
+    count: 2,
+    by_research_type: {
+      BSC_PROJECT: 2,
+      MASTERS_THESIS: 0,
+      FACULTY_RESEARCH: 0,
+    },
+  },
+  {
+    key: "waiting",
+    label: "Waiting for you",
+    count: 1,
+    by_research_type: {
+      BSC_PROJECT: 1,
+      MASTERS_THESIS: 0,
+      FACULTY_RESEARCH: 0,
+    },
+  },
+  {
+    key: "unassigned",
+    label: "Missing a supervisor or examiner",
+    count: 0,
+    by_research_type: {
+      BSC_PROJECT: 0,
+      MASTERS_THESIS: 0,
+      FACULTY_RESEARCH: 0,
+    },
+  },
 ];
 
 function item(overrides: Partial<PortfolioItem> = {}): PortfolioItem {
@@ -313,6 +340,7 @@ function item(overrides: Partial<PortfolioItem> = {}): PortfolioItem {
     supervisor: { id: "u7", display_name: "Sam Supervisor", eligible: true },
     examiner: null,
     updated_at: "2026-09-27T10:00:00Z",
+    semester: null,
     ...overrides,
   };
 }

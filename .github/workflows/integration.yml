@@ -34,7 +34,9 @@ jobs:
   compose:
     runs-on: ubuntu-latest
     # The stack includes ClamAV (RM-031), which loads its signatures before it is ready.
-    timeout-minutes: 35
+    # Since RM-106 the images also build the local models, and the in-stack test suite
+    # alone takes 19 to 26 minutes on hosted runners: the job needs about 40 minutes.
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

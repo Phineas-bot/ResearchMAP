@@ -12,6 +12,7 @@ import {
   type RevisionContent as Content,
 } from "./api";
 import { isNotFound } from "./queries";
+import { semesterLabel } from "../semesters/api";
 import { visibilityOf } from "./visibility";
 
 /** Status, type, department and who can see the proposal (design rule 6). */
@@ -29,6 +30,7 @@ export function ProposalMeta({
       <span>
         {RESEARCH_TYPE_LABELS[proposal.research_type]} ·{" "}
         {proposal.department.name}
+        {proposal.semester ? ` · ${semesterLabel(proposal.semester)}` : null}
       </span>
       <span className="meta-item">
         <Icon name={visibility.icon} size={14} />

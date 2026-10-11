@@ -5,7 +5,15 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from api_support import API, body, csrf, error_without_request_id, role_assignment, sign_in
+from api_support import (
+    API,
+    body,
+    csrf,
+    current_semester,
+    error_without_request_id,
+    role_assignment,
+    sign_in,
+)
 from conftest import AppFactory
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select, text
@@ -28,7 +36,11 @@ POLICY = "v1-implementation-policies@2026-09-21"
 
 
 def create(client: TestClient, me: dict[str, Any], **overrides: Any) -> dict[str, Any]:
-    response = client.post(f"{API}/proposals", json=COMPLETE | overrides, headers=csrf(me))
+    response = client.post(
+        f"{API}/proposals",
+        json=COMPLETE | {"semester_id": current_semester(client)} | overrides,
+        headers=csrf(me),
+    )
     assert response.status_code == 201, response.text
     return body(response)
 

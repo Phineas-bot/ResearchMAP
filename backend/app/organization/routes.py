@@ -18,16 +18,21 @@ from app.identity.public import (
 from app.organization.public import (
     DuplicateOrganizationCode,
     OrganizationRuleError,
+    SemesterRef,
     create_academic_period,
     create_department,
     create_faculty,
+    create_semester,
+    default_semester,
     get_faculty,
     list_academic_periods,
     list_departments,
     list_faculties,
+    list_semesters,
     update_academic_period,
     update_department,
     update_faculty,
+    update_semester,
 )
 from app.system.problems import ApplicationProblem
 
@@ -115,6 +120,59 @@ class UpdateUnitRequest(BaseModel):
     status: Literal["active", "inactive"] | None = None
 
 
+class SemesterView(BaseModel):
+    """RM-105: a semester, named like "Fall 2026", in its academic year."""
+
+    id: UUID
+    academic_period_id: UUID
+    academic_period_code: str
+    term: Literal["FALL", "SPRING", "SUMMER"]
+    name: str
+    starts_on: date
+    ends_on: date
+    status: str
+    # A researcher may choose it for a new proposal: active and not yet ended.
+    selectable: bool
+    # The one a new proposal form pre-selects.
+    default: bool
+
+
+class SemesterList(BaseModel):
+    items: list[SemesterView]
+
+
+class CreateSemesterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    academic_period_id: UUID
+    term: Literal["FALL", "SPRING", "SUMMER"]
+    starts_on: date
+    ends_on: date
+
+
+class UpdateSemesterRequest(BaseModel):
+    """Change the dates or (de)activate; the term and academic year never change."""
+
+    model_config = ConfigDict(extra="forbid")
+    starts_on: date | None = None
+    ends_on: date | None = None
+    status: Literal["active", "inactive"] | None = None
+
+
+def semester_view(item: SemesterRef, *, today: date, default_id: UUID | None) -> SemesterView:
+    return SemesterView(
+        id=item.id,
+        academic_period_id=item.academic_period_id,
+        academic_period_code=item.academic_period_code,
+        term=item.term,  # type: ignore[arg-type]
+        name=item.name,
+        starts_on=item.starts_on,
+        ends_on=item.ends_on,
+        status=item.status,
+        selectable=item.selectable(today),
+        default=item.id == default_id,
+    )
+
+
 def _duplicate() -> ApplicationProblem:
     return ApplicationProblem(409, "code_in_use", "The code is already in use.")
 
@@ -181,6 +239,28 @@ def academic_periods_route(
         page=page,
         page_size=page_size,
         total=total,
+    )
+
+
+@router.get("/semesters", response_model=SemesterList)
+def semesters_route(
+    _member: Member,
+    engine: EngineDependency,
+    academic_period_id: UUID | None = None,
+    selectable: bool = False,
+) -> SemesterList:
+    """Semesters newest first; ``selectable`` keeps only those a new proposal may use."""
+    today = utc_now().date()
+    with engine.connect() as connection:
+        items = list_semesters(connection, academic_period_id=academic_period_id)
+    chosen = default_semester(items, today)
+    if selectable:
+        items = [item for item in items if item.selectable(today)]
+    return SemesterList(
+        items=[
+            semester_view(item, today=today, default_id=None if chosen is None else chosen.id)
+            for item in items
+        ]
     )
 
 
@@ -343,6 +423,62 @@ def update_department_route(
         name=department.name,
         status=department.status,
     )
+
+
+def _semester_exists() -> ApplicationProblem:
+    return ApplicationProblem(
+        409, "semester_exists", "This academic year already has a semester of that name."
+    )
+
+
+@router.post("/admin/semesters", response_model=SemesterView, status_code=status.HTTP_201_CREATED)
+def create_semester_route(
+    body: CreateSemesterRequest, actor: Administrator, engine: EngineDependency
+) -> SemesterView:
+    try:
+        with engine.begin() as connection:
+            semester = create_semester(
+                connection,
+                academic_period_id=body.academic_period_id,
+                term=body.term,
+                starts_on=body.starts_on,
+                ends_on=body.ends_on,
+                now=utc_now(),
+            )
+            _audit_created(
+                actor,
+                connection,
+                "semester",
+                semester.id,
+                f"{semester.academic_period_code}/{body.term}",
+            )
+    except DuplicateOrganizationCode as error:
+        raise _semester_exists() from error
+    except OrganizationRuleError as error:
+        raise ApplicationProblem(422, error.code, error.message) from error
+    return semester_view(semester, today=utc_now().date(), default_id=None)
+
+
+@router.patch("/admin/semesters/{semester_id}", response_model=SemesterView)
+def update_semester_route(
+    semester_id: UUID, body: UpdateSemesterRequest, actor: Administrator, engine: EngineDependency
+) -> SemesterView:
+    try:
+        with engine.begin() as connection:
+            result = update_semester(
+                connection,
+                semester_id,
+                starts_on=body.starts_on,
+                ends_on=body.ends_on,
+                status=body.status,
+            )
+            if result is None:
+                raise _not_found()
+            semester, before, after = result
+            _audit_updated(actor, connection, "semester", semester_id, before, after)
+    except OrganizationRuleError as error:
+        raise ApplicationProblem(422, error.code, error.message) from error
+    return semester_view(semester, today=utc_now().date(), default_id=None)
 
 
 @router.patch("/admin/academic-periods/{period_id}", response_model=AcademicPeriodView)

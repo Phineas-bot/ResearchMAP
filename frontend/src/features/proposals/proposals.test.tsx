@@ -44,6 +44,11 @@ const summary: ProposalSummary = {
   submitted_at: null,
   submitted_version_number: null,
   decided_at: null,
+  semester: {
+    id: "s-fall",
+    name: "Fall 2026",
+    academic_period_code: "2026-27",
+  },
   current_version_number: 2,
   created_at: revisionOne.created_at,
   updated_at: revisionTwo.created_at,
@@ -288,9 +293,122 @@ describe("proposal drafting", () => {
     expect(header(create?.init, "X-CSRF-Token")).toBe("csrf-123");
     expect(JSON.parse(String(create?.init?.body))).toMatchObject({
       research_type: "BSC_PROJECT",
+      // The semester containing today is pre-selected (RM-105).
+      semester_id: "s-fall",
       title: "Mapping campus energy use",
       keywords: ["energy", "sensors"],
     });
+  });
+
+  it("offers current and upcoming semesters and sends the one chosen", async () => {
+    const calls = mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
+      "GET /api/v1/me": researcher,
+      "POST /api/v1/proposals": () => json(201, created),
+      "GET /api/v1/proposals": () => page([]),
+      "GET /api/v1/proposals/p1": () => json(200, created),
+    });
+    renderAt("/proposals/new");
+
+    const semester = await screen.findByLabelText("Semester");
+    expect(semester).toHaveValue("s-fall");
+    expect(semester).toHaveAccessibleDescription(
+      "When the work is carried out. You can change it until the proposal is approved.",
+    );
+    expect(
+      within(semester)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Spring 2027 · 2026-27", "Fall 2026 · 2026-27"]);
+    const listed = calls.find((call) => call.key === "GET /api/v1/semesters");
+    expect(listed).toBeDefined();
+    fireEvent.change(semester, { target: { value: "s-spring" } });
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "Mapping campus energy use" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create draft" }));
+
+    await screen.findByRole("heading", { name: revisionOne.title });
+    const create = calls.find((call) => call.key === "POST /api/v1/proposals");
+    expect(JSON.parse(String(create?.init?.body))).toMatchObject({
+      semester_id: "s-spring",
+    });
+  });
+
+  it("says so when no semester is open for proposals", async () => {
+    mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/semesters": () => json(200, { items: [] }),
+    });
+    renderAt("/proposals/new");
+
+    expect(
+      await screen.findByText("No semester is open for proposals"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create draft" })).toBeNull();
+  });
+
+  it("saves the semester and the revision in one request", async () => {
+    const calls = mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals/p1": () => json(200, detail),
+      "POST /api/v1/proposals/p1/versions": () =>
+        problem(
+          409,
+          "stale_revision",
+          "A newer revision was saved. Reload the proposal before saving.",
+        ),
+    });
+    renderAt("/proposals/p1/edit");
+
+    fireEvent.change(await screen.findByLabelText("Semester"), {
+      target: { value: "s-spring" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save as revision 3" }));
+
+    // A failed save changes nothing, the semester included.
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "A newer revision was saved.",
+    );
+    const save = calls.find(
+      (call) => call.key === "POST /api/v1/proposals/p1/versions",
+    );
+    expect(JSON.parse(String(save?.init?.body))).toMatchObject({
+      base_version_number: 2,
+      semester_id: "s-spring",
+    });
+    expect(header(save?.init, "X-CSRF-Token")).toBe("csrf-123");
+    expect(calls.some((call) => call.key.startsWith("PUT "))).toBe(false);
+  });
+
+  it("leaves the semester out of a save that keeps it", async () => {
+    const calls = mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals/p1": () => json(200, detail),
+      "POST /api/v1/proposals/p1/versions": () => json(201, detail),
+      "GET /api/v1/proposals": () => page([]),
+    });
+    renderAt("/proposals/p1/edit");
+
+    fireEvent.change(await screen.findByLabelText("Abstract"), {
+      target: { value: "A sharper abstract" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save as revision 3" }));
+
+    await waitFor(() =>
+      expect(
+        calls.some((call) => call.key === "POST /api/v1/proposals/p1/versions"),
+      ).toBe(true),
+    );
+    const save = calls.find(
+      (call) => call.key === "POST /api/v1/proposals/p1/versions",
+    );
+    expect(JSON.parse(String(save?.init?.body))).not.toHaveProperty(
+      "semester_id",
+    );
   });
 
   it("shows history and an earlier revision exactly as saved", async () => {

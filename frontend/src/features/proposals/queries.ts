@@ -11,11 +11,15 @@ import {
   proposalKeys,
   type ProposalStatus,
 } from "./api";
+import { NO_FILTER, type ResearchFilter } from "../semesters/filters";
 
-export function useProposals(statuses: readonly ProposalStatus[] = []) {
+export function useProposals(
+  statuses: readonly ProposalStatus[] = [],
+  filter: ResearchFilter = NO_FILTER,
+) {
   return useQuery({
-    queryKey: proposalKeys.list(statuses),
-    queryFn: ({ signal }) => listProposals(signal, statuses),
+    queryKey: proposalKeys.list(statuses, filter),
+    queryFn: ({ signal }) => listProposals(signal, statuses, filter),
     retry: false,
   });
 }

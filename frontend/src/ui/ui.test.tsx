@@ -242,6 +242,22 @@ describe("forms", () => {
     );
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("takes focus when the problems render after the request to focus", () => {
+    const items = [
+      { fieldId: "title", label: "Title", message: "Enter a title." },
+    ];
+    const { rerender } = render(
+      <ErrorSummary action="saving" focusKey={1} items={[]} />,
+    );
+    rerender(<ErrorSummary action="saving" focusKey={1} items={items} />);
+    expect(screen.getByRole("alert")).toHaveFocus();
+
+    // The same request never pulls focus back.
+    screen.getByRole("alert").blur();
+    rerender(<ErrorSummary action="saving" focusKey={1} items={[...items]} />);
+    expect(screen.getByRole("alert")).not.toHaveFocus();
+  });
 });
 
 describe("choice and navigation controls", () => {

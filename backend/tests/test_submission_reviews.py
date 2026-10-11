@@ -4,7 +4,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from api_support import API, body, csrf
+from api_support import API, body, csrf, current_semester
 from conftest import AppFactory
 from research_support import Actor, approved_work, grant, person, science
 from sqlalchemy import Engine, select, text
@@ -85,6 +85,7 @@ def test_exact_version_case_is_visible_only_to_the_current_reviewer(
         "id": work_id,
         "title": "Campus energy study (BSC_PROJECT)",
         "research_type": "BSC_PROJECT",
+        "semester_id": current_semester(supervisor.client),
     }
     assert detail["status"] == "OPEN"
     assert detail["workflow"]["stage"] == "SUPERVISOR_REVIEW"

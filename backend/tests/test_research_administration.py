@@ -147,6 +147,17 @@ ADMINISTRATION = [
         {"code": "P", "name": "P", "starts_on": "2026-01-01", "ends_on": "2026-06-30"},
     ),
     ("PATCH", f"/admin/academic-periods/{uuid4()}", {"name": "P"}),
+    (
+        "POST",
+        "/admin/semesters",
+        {
+            "academic_period_id": str(uuid4()),
+            "term": "FALL",
+            "starts_on": "2026-09-01",
+            "ends_on": "2026-12-20",
+        },
+    ),
+    ("PATCH", f"/admin/semesters/{uuid4()}", {"status": "inactive"}),
     ("GET", "/admin/taxonomy/research-areas", None),
     ("POST", "/admin/taxonomy/research-areas", {"name": "Building energy"}),
     ("PATCH", f"/admin/taxonomy/technologies/{uuid4()}", {"active": False}),

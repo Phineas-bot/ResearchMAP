@@ -26,7 +26,7 @@ from agent_support import (
     tools,
 )
 from agent_support import person as signed_in
-from api_support import API, body, csrf, role_assignment
+from api_support import API, body, csrf, current_semester, role_assignment
 from conftest import AppFactory
 from fastapi.testclient import TestClient
 from research_support import Actor, approved_work, moved, person, science
@@ -82,6 +82,7 @@ def submitted_proposal(author: Actor, title: str) -> dict[str, Any]:
         f"{API}/proposals",
         json={
             "research_type": "BSC_PROJECT",
+            "semester_id": current_semester(author.client),
             "title": title,
             "abstract": "Campus buildings use most of the university's energy.",
             "keywords": ["energy demand"],
@@ -119,6 +120,7 @@ def test_a_researcher_connects_an_agent_that_reads_and_writes_as_them(
     app_factory: AppFactory, database: Engine, people: dict[str, UUID]
 ) -> None:
     researcher = signed_in(app_factory, "researcher", "researcher")
+    semester = current_semester(researcher.client)
     agent = connect(app_factory, researcher)
     assert agent.scope == "researchmap.read researchmap.write"
     with agent.client:
@@ -136,6 +138,7 @@ def test_a_researcher_connects_an_agent_that_reads_and_writes_as_them(
             {
                 "body": {
                     "research_type": "BSC_PROJECT",
+                    "semester_id": semester,
                     "title": "Drafted through an agent",
                     "abstract": "Occupancy-aware heating for teaching buildings.",
                     "keywords": ["heating"],

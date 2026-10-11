@@ -78,6 +78,7 @@ export function researchWork(
     proposal_version_number: 1,
     created_at: "2026-09-26T09:00:00Z",
     audience: "owner",
+    semester: null,
     ...overrides,
   };
 }

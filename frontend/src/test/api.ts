@@ -69,6 +69,34 @@ export function me(overrides: Partial<Me> = {}): Me {
 
 export const readiness = () => json(200, { status: "ready", dependencies: [] });
 
+/** Semesters of the 2026-27 academic year, newest first (RM-105). */
+export const SEMESTERS = [
+  {
+    id: "s-spring",
+    academic_period_id: "y2026",
+    academic_period_code: "2026-27",
+    term: "SPRING",
+    name: "Spring 2027",
+    starts_on: "2027-01-11",
+    ends_on: "2027-05-15",
+    status: "active",
+    selectable: true,
+    default: false,
+  },
+  {
+    id: "s-fall",
+    academic_period_id: "y2026",
+    academic_period_code: "2026-27",
+    term: "FALL",
+    name: "Fall 2026",
+    starts_on: "2026-09-01",
+    ends_on: "2026-12-20",
+    status: "active",
+    selectable: true,
+    default: true,
+  },
+] as const;
+
 /** Route fetch calls by "METHOD path"; each key may hold a queue of handlers. */
 export function mockApi(given: Record<string, Handler | Handler[]>) {
   // Shared screens ask for these; tests that don't care get the plain answers.
@@ -82,6 +110,7 @@ export function mockApi(given: Record<string, Handler | Handler[]>) {
         unread_count: 0,
       }),
     "GET /api/v1/research-works/summary": () => json(200, { views: [] }),
+    "GET /api/v1/semesters": () => json(200, { items: SEMESTERS }),
     "GET /api/v1/research-works/w1/team": () => json(200, teamOf()),
     "GET /api/v1/research-works/w1/submissions": () =>
       json(200, {
@@ -121,12 +150,12 @@ export function mockApi(given: Record<string, Handler | Handler[]>) {
       }),
     ...given,
   };
-  const calls: { key: string; init: RequestInit | undefined }[] = [];
+  const calls: { key: string; init: RequestInit | undefined; url: URL }[] = [];
   const fetchMock = vi.fn(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), "http://localhost");
       const key = `${init?.method ?? "GET"} ${url.pathname}`;
-      calls.push({ key, init });
+      calls.push({ key, init, url });
       const route = routes[key];
       const handler = Array.isArray(route)
         ? route.length > 1

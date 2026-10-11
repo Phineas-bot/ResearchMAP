@@ -30,9 +30,11 @@ from app.organization.public import (
     create_academic_period,
     create_department,
     create_faculty,
+    create_semester,
     find_academic_period_id,
     find_department_id,
     find_faculty_id,
+    list_semesters,
 )
 from app.system.database import create_database_engine
 from app.system.devtools import GuardRefused, ensure_non_production
@@ -158,15 +160,34 @@ def seed_demo(connection: Connection, *, password: str, now: datetime) -> dict[s
         department_ids[code] = find_department_id(connection, faculty_id, code) or (
             create_department(connection, faculty_id=faculty_id, code=code, name=name, now=now).id
         )
-    if find_academic_period_id(connection, "2026-27") is None:
+    # The academic year containing now, September to August, with its three semesters
+    # covering it end to end (RM-105), so a demo always has a semester to choose.
+    first = now.year if now.month >= 9 else now.year - 1
+    code = f"{first}-{(first + 1) % 100:02d}"
+    period_id = find_academic_period_id(connection, code) or (
         create_academic_period(
             connection,
-            code="2026-27",
-            name="Academic year 2026/27",
-            starts_on=date(2026, 9, 1),
-            ends_on=date(2027, 8, 31),
+            code=code,
+            name=f"Academic year {first}/{(first + 1) % 100:02d}",
+            starts_on=date(first, 9, 1),
+            ends_on=date(first + 1, 8, 31),
             now=now,
-        )
+        ).id
+    )
+    if not list_semesters(connection, academic_period_id=period_id):
+        for term, starts_on, ends_on in (
+            ("FALL", date(first, 9, 1), date(first, 12, 31)),
+            ("SPRING", date(first + 1, 1, 1), date(first + 1, 5, 31)),
+            ("SUMMER", date(first + 1, 6, 1), date(first + 1, 8, 31)),
+        ):
+            create_semester(
+                connection,
+                academic_period_id=period_id,
+                term=term,
+                starts_on=starts_on,
+                ends_on=ends_on,
+                now=now,
+            )
 
     people: tuple[tuple[str, str, str, list[tuple[str, str | None]], str | None], ...] = (
         ("admin@researchmap.test", "Ada Admin", "active", [(ADMIN_ROLE, None)], None),

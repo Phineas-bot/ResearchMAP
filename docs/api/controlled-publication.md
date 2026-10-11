@@ -18,7 +18,7 @@ An internal `ResearchOutput` never becomes public by itself. RM-070 records a go
 | `POST /api/v1/research-outputs/{id}/publication-requests` | Create the frozen request with `metadata_fields`, `public_summary`, `rights_basis`, `full_text_permission`, `source_submission_version_id`, `embargo` and, optionally, ordered `author_user_ids` and `research_area_ids` (RM-071). Requires `Idempotency-Key` and `X-CSRF-Token`; returns `201`, or `200` for an exact retry. |
 | `GET /api/v1/research-outputs/{id}/publication-options` | The authors and verified research areas the requester may select (RM-071). Same access as creating a request. |
 | `GET /api/v1/research-outputs/{id}/publication-requests` | The current researcher's requests for an output. Faculty reviewers use the scoped review queue. |
-| `GET /api/v1/publication-requests?state=PENDING\|DECIDED` | Faculty-scoped review queue. |
+| `GET /api/v1/publication-requests?state=PENDING\|DECIDED&research_type=&semester=` | Faculty-scoped review queue, optionally for one research type and the semester of the work (RM-105). |
 | `GET /api/v1/publication-requests/{id}` | Frozen request, terminal decision and projection provenance, when visible. |
 | `POST /api/v1/publication-requests/{id}/decisions` | Record `APPROVED` or `REJECTED` with a 102,000-character rationale. Requires `Idempotency-Key` and `X-CSRF-Token`; returns `201`, or `200` for an exact retry or the identical terminal decision. |
 | `POST /api/v1/publication-records/{id}/withdrawals` | Withdraw an approved record with a `rationale` of 10 to 2,000 characters (RM-071). Requires `Idempotency-Key` and `X-CSRF-Token`; returns `201`, or `200` for an exact retry or the identical withdrawal. |

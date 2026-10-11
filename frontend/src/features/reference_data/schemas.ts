@@ -28,3 +28,22 @@ export const periodSchema = z
     path: ["ends_on"],
     message: "The last day must be after the first day.",
   });
+
+const dates = {
+  starts_on: z.string().min(1, "Choose the first day."),
+  ends_on: z.string().min(1, "Choose the last day."),
+};
+const ordered = (values: { starts_on: string; ends_on: string }) =>
+  values.ends_on > values.starts_on;
+const orderMessage = {
+  path: ["ends_on"],
+  message: "The last day must be after the first day.",
+};
+
+/** A semester inside an academic year (RM-105); the API checks overlaps and the year. */
+export const semesterSchema = z
+  .object({ term: z.enum(["FALL", "SPRING", "SUMMER"]), ...dates })
+  .refine(ordered, orderMessage);
+export const semesterDatesSchema = z
+  .object(dates)
+  .refine(ordered, orderMessage);

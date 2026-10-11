@@ -9,6 +9,8 @@ import { RevisionTrail } from "../../ui/RevisionTrail";
 import { Notice, ProblemNotice } from "../../ui/States";
 import { Rev } from "../../ui/When";
 import type { Me } from "../identity/api";
+import type { SemesterSummary } from "../semesters/api";
+import { useSemesters } from "../semesters/filters";
 import {
   createProposal,
   type ProposalDetail,
@@ -37,11 +39,15 @@ function useOpenSaved() {
 
 export function NewProposalPage({ me }: { me: Me }) {
   const openSaved = useOpenSaved();
+  const semesters = useSemesters(true);
   const mutation = useMutation({
     mutationFn: (values: ProposalFormValues) =>
       createProposal(me.csrf_token, values),
     onSuccess: openSaved,
   });
+  const choices = semesters.data?.items ?? [];
+  const preselected =
+    choices.find((semester) => semester.default) ?? choices[0];
 
   return (
     <div className="page">
@@ -59,20 +65,39 @@ export function NewProposalPage({ me }: { me: Me }) {
           </span>
         }
       />
-      <ProposalForm
-        mode="create"
-        initial={{
-          research_type: "BSC_PROJECT",
-          title: "",
-          abstract: "",
-          keywords: [],
-          methodology_summary: "",
-        }}
-        submitLabel="Create draft"
-        error={mutation.error}
-        onSubmit={(values) => mutation.mutateAsync(values)}
-        cancelTo="/proposals"
-      />
+      {semesters.isPending ? <PageLoading label="Loading semesters…" /> : null}
+      {semesters.isError ? (
+        <ProblemNotice
+          error={semesters.error}
+          title="Semesters couldn't be loaded"
+          fallback="A proposal needs a semester. Try again in a moment."
+          onRetry={() => void semesters.refetch()}
+        />
+      ) : null}
+      {semesters.isSuccess && !preselected ? (
+        <Notice tone="info" title="No semester is open for proposals">
+          A proposal needs a current or upcoming semester. Your research
+          administrator adds semesters to each academic year.
+        </Notice>
+      ) : null}
+      {preselected ? (
+        <ProposalForm
+          mode="create"
+          initial={{
+            research_type: "BSC_PROJECT",
+            semester_id: preselected.id,
+            title: "",
+            abstract: "",
+            keywords: [],
+            methodology_summary: "",
+          }}
+          semesters={choices}
+          submitLabel="Create draft"
+          error={mutation.error}
+          onSubmit={(values) => mutation.mutateAsync(values)}
+          cancelTo="/proposals"
+        />
+      ) : null}
     </div>
   );
 }
@@ -81,6 +106,7 @@ export function NewProposalPage({ me }: { me: Me }) {
 export function EditProposalPage({ me }: { me: Me }) {
   const { proposalId = "" } = useParams();
   const proposal = useProposal(proposalId);
+  const semesters = useSemesters(true);
   const openSaved = useOpenSaved();
   const mutation = useMutation({
     mutationFn: (input: Parameters<typeof saveRevision>[2]) =>
@@ -88,7 +114,9 @@ export function EditProposalPage({ me }: { me: Me }) {
     onSuccess: openSaved,
   });
 
-  if (proposal.isPending) return <PageLoading label="Loading proposal…" />;
+  if (proposal.isPending || semesters.isPending) {
+    return <PageLoading label="Loading proposal…" />;
+  }
   if (!proposal.data) return <ProposalUnavailable error={proposal.error} />;
   const data = proposal.data;
   if (data.status !== "draft" && data.status !== "revision_requested") {
@@ -123,6 +151,12 @@ export function EditProposalPage({ me }: { me: Me }) {
     );
   }
   const current = data.current_revision;
+  // The proposal's own semester stays a choice even after it ends.
+  const choices: SemesterSummary[] = [...(semesters.data?.items ?? [])];
+  const own = data.semester;
+  if (own && !choices.some((semester) => semester.id === own.id)) {
+    choices.push(own);
+  }
   const stale =
     isApiProblemError(mutation.error) &&
     mutation.error.code === "stale_revision";
@@ -162,6 +196,7 @@ export function EditProposalPage({ me }: { me: Me }) {
             mode="edit"
             initial={{
               research_type: data.research_type,
+              semester_id: own?.id ?? "",
               title: current.title,
               abstract: current.abstract,
               keywords: current.keywords,
@@ -172,9 +207,14 @@ export function EditProposalPage({ me }: { me: Me }) {
                 Save as <Rev n={data.current_version_number + 1} />
               </span>
             }
+            semesters={choices}
             error={stale ? null : mutation.error}
             onSubmit={(values) =>
               mutation.mutateAsync({
+                // One request: the revision and the semester are saved together.
+                ...(values.semester_id === own?.id
+                  ? {}
+                  : { semester_id: values.semester_id }),
                 base_version_number: data.current_version_number,
                 title: values.title,
                 abstract: values.abstract,

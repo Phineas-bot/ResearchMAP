@@ -48,6 +48,7 @@ const summary: ProposalSummary = {
   submitted_at: "2026-09-25T10:40:00Z",
   submitted_version_number: 1,
   decided_at: null,
+  semester: null,
 };
 
 const detail: ProposalDetail = {
@@ -266,6 +267,7 @@ describe("review queue tabs", () => {
                 title: "Approved proposal",
                 status: "approved",
                 decided_at: "2026-09-26T09:00:00Z",
+                semester: null,
               },
             ]
           : [summary];

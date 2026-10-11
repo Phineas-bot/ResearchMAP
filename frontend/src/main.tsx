@@ -34,10 +34,12 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 
 import { AppRoutes } from "./app/routes";
+import { startAppearance } from "./design/appearance";
 import { institutionFromEnv } from "./design/institution";
 import { InstitutionProvider } from "./design/InstitutionProvider";
 
 const queryClient = new QueryClient();
+startAppearance();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

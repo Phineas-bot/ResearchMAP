@@ -52,3 +52,21 @@ academic_periods = Table(
     CheckConstraint("ends_on > starts_on", name="date_range"),
     CheckConstraint(_STATUS_CHECK, name="status"),
 )
+
+# RM-105: Fall, Spring and Summer within an academic year, with dates the research
+# administrator sets. At most one of each per year; never deleted, only deactivated.
+semesters = Table(
+    "semesters",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("academic_period_id", Uuid(), ForeignKey("academic_periods.id"), nullable=False),
+    Column("term", String(10), nullable=False),
+    Column("starts_on", Date(), nullable=False),
+    Column("ends_on", Date(), nullable=False),
+    Column("status", String(20), nullable=False),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    CheckConstraint("term IN ('FALL', 'SPRING', 'SUMMER')", name="term"),
+    CheckConstraint("ends_on > starts_on", name="date_range"),
+    CheckConstraint(_STATUS_CHECK, name="status"),
+    UniqueConstraint("academic_period_id", "term"),
+)
