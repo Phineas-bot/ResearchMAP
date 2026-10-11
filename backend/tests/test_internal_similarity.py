@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -22,7 +22,13 @@ from app.documents_submissions.processing_jobs import (
 from app.documents_submissions.public import SimilaritySource, select_similarity_members
 from app.documents_submissions.storage import SubmissionFileStore
 from app.integrations.documents import ExtractedDocument, ExtractedPage
-from app.intelligence.embeddings import EmbedderProvider
+from app.intelligence.embeddings import (
+    EmbedderProvider,
+    EntailmentProvider,
+    HashingEntailment,
+    HashingReranker,
+    RerankerProvider,
+)
 from app.quality_integrity.similarity_jobs import (
     similarity_job_handlers,
     similarity_outbox_handlers,
@@ -31,7 +37,7 @@ from app.research_knowledge.public import (
     StoredDocumentChunk,
     exclude_approved_template_chunks,
 )
-from app.system.work import relay_outbox, run_next_job
+from app.system.work import relay_outbox, run_next_job, utc_now
 
 pytestmark = pytest.mark.postgres
 
@@ -81,19 +87,32 @@ def _submitted_version(
     return owner, version
 
 
+def _handlers():
+    return similarity_job_handlers(
+        EmbedderProvider(lambda: TEST_EMBEDDER),
+        RerankerProvider(HashingReranker),
+        entailments=EntailmentProvider(HashingEntailment),
+    )
+
+
 def _run_similarity(database: Engine) -> None:
+    """Run similarity work until idle. A report that ran before its pieces were ready
+    deferred itself, so later passes look a minute ahead (RM-106)."""
     relay_outbox(database, similarity_outbox_handlers(), batch_size=200)
-    handlers = similarity_job_handlers(EmbedderProvider(lambda: TEST_EMBEDDER))
-    while (
-        run_next_job(
-            database,
-            handlers,
-            worker_id="rm042-similarity",
-            lease_seconds=60,
-        )
-        is not None
-    ):
-        pass
+    handlers = _handlers()
+    for minutes in range(4):
+        clock = lambda minutes=minutes: utc_now() + timedelta(minutes=minutes)  # noqa: E731
+        while (
+            run_next_job(
+                database,
+                handlers,
+                worker_id="rm042-similarity",
+                lease_seconds=60,
+                now=clock,
+            )
+            is not None
+        ):
+            pass
 
 
 def test_corpus_policy_excludes_target_same_document_and_other_faculty() -> None:
@@ -173,22 +192,40 @@ def test_submitted_complete_versions_create_explainable_report_and_rerun_history
     report = body(response)["items"][0]
     assert report["status"] == "COMPLETE"
     assert report["submission_version_id"] == target["id"]
-    assert report["algorithm_version"] == "submission-chunk-cosine-v1"
-    assert report["configuration"]["score_threshold"] is None
+    assert report["algorithm_version"] == "submission-paraphrase-v2"
+    assert set(report["configuration"]["thresholds"]) == {
+        "verbatim_overlap",
+        "paraphrase_score",
+        "entailment_score",
+        "related_cosine",
+    }
     assert report["corpus"]["definition"] == "faculty-submitted-active-chunks-v1"
     assert report["corpus"]["exclusions"]["target_version"] == 1
     assert len(report["corpus"]["digest"]) == 64
-    [match] = report["matches"]
-    assert match["source_submission_version_id"] == source["id"]
-    assert match["score"] > 0
-    assert match["target_coordinates"] == {
-        "source_kind": "pdf_page",
+    assert report["matches"] == []
+    sentence = "Solar microgrid reliability methods for household energy demand"
+    assert report["compared_characters"] == len(sentence)
+    # The one sentence matches the other project almost word for word: all of it covered.
+    assert report["coverage"] == 1.0
+    assert report["coverage_by_label"] == {"verbatim": 1.0, "paraphrase": 0.0}
+    [group] = report["sources"]
+    assert group["strongest_label"] == "verbatim"
+    assert group["same_research_work"] is False
+    assert group["title"]
+    assert group["research_type"] == "BSC_PROJECT"
+    [pair] = group["pairs"]
+    assert pair["source_submission_version_id"] == source["id"]
+    assert pair["label"] == "verbatim"
+    assert pair["word_overlap"] > 0.8
+    assert pair["target_text"] == sentence
+    assert pair["target_location"] == {
         "page_number": 1,
         "start_offset": 0,
-        "end_offset": len("Solar microgrid reliability methods for household energy demand"),
-        "chunk_ordinal": 1,
+        "end_offset": len(sentence),
     }
-    assert match["source_coordinates"]["page_number"] == 1
+    assert pair["source_location"]["page_number"] == 1
+    assert pair["explanation"] is None  # AI is disabled here.
+    assert set(report["stage_timings"]) >= {"total_ms", "candidates", "confirmed_pairs"}
     assert body(response)["advisory"] == "HUMAN_REVIEW_EVIDENCE_NOT_MISCONDUCT_DECISION"
 
     rerun = owner.client.post(
@@ -239,7 +276,7 @@ def test_worker_recheck_uses_sanitized_failure_without_source_content(
             ),
             {"version_id": target["id"], "digest": "0" * 64},
         )
-    handlers = similarity_job_handlers(EmbedderProvider(lambda: TEST_EMBEDDER))
+    handlers = _handlers()
     assert (
         run_next_job(
             database,

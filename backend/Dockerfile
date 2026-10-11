@@ -34,32 +34,38 @@ RUN groupadd --system --gid 10001 researchmap \
 USER researchmap
 CMD ["python", "-m", "app.integrations.document_parser_service"]
 
-# The pinned local embedding model, downloaded and checksum-verified with the standard
-# library only. It depends on nothing but the files that pin it, so dependency and code
-# changes keep this layer cached.
-FROM python:3.14-slim AS model
-WORKDIR /build
-COPY app/__init__.py ./app/__init__.py
-COPY app/intelligence/__init__.py app/intelligence/model.py app/intelligence/fetch_model.py ./app/intelligence/
-RUN python -m app.intelligence.fetch_model /opt/models/all-MiniLM-L6-v2
+# Optional verified model sources to copy instead of downloading, laid out as
+# <model>/<path>: `docker build --build-context model-sources=<dir>`, or
+# `additional_contexts` in a Compose override. Empty by default, so nothing is seeded.
+FROM scratch AS model-sources
 
-# Worker image: production dependencies plus the model, which the worker runs offline.
+# The pinned local models (ADR-018): BGE-M3 and the BGE reranker as int8 ONNX files, and
+# the entailment model as its fp32 export. Sources are fetched into a cache mount, so an
+# interrupted 5.2 GB download resumes on the next build, then checksum-verified, built
+# (the reranker and entailment model are exported first) and checked against the pinned
+# output checksums. Only /opt/models leaves this stage.
+FROM base AS model
+ARG UV_HTTP_TIMEOUT=300
+RUN --mount=type=cache,target=/root/.cache/uv \
+    UV_HTTP_TIMEOUT=${UV_HTTP_TIMEOUT} UV_CONCURRENT_DOWNLOADS=4 \
+    uv sync --frozen --no-dev --only-group model-build --no-install-project
+COPY app/__init__.py ./app/__init__.py
+COPY app/intelligence/__init__.py app/intelligence/model.py app/intelligence/fetch_model.py app/intelligence/build_models.py ./app/intelligence/
+RUN --mount=type=cache,target=/downloads \
+    --mount=type=bind,from=model-sources,target=/seed \
+    python -m app.intelligence.fetch_model /downloads --seed /seed \
+    && python -m app.intelligence.build_models /downloads /opt/models
+
+# Worker image: production dependencies plus the models, which the worker runs offline.
 FROM base AS worker
-# PyTorch alone is about 190 MB. On a slow connection, raise the timeout, for example
-# `docker compose build --build-arg UV_HTTP_TIMEOUT=3600 worker`.
 ARG UV_HTTP_TIMEOUT=300
 RUN --mount=type=cache,target=/root/.cache/uv \
     UV_HTTP_TIMEOUT=${UV_HTTP_TIMEOUT} UV_CONCURRENT_DOWNLOADS=4 \
     uv sync --frozen --no-dev --group intelligence --no-install-project
 COPY --from=model /opt/models /opt/models
-# Offline, and without progress bars in the worker's JSON logs.
-ENV HF_HUB_OFFLINE=1 \
-    TRANSFORMERS_OFFLINE=1 \
-    HF_HUB_DISABLE_PROGRESS_BARS=1 \
-    TQDM_DISABLE=1 \
-    HF_HOME=/tmp/huggingface \
-    XDG_CACHE_HOME=/tmp/cache \
-    OVERLAP_MODEL_DIR=/opt/models/all-MiniLM-L6-v2
+ENV OVERLAP_MODEL_DIR=/opt/models/bge-m3 \
+    RERANKER_MODEL_DIR=/opt/models/bge-reranker-v2-m3 \
+    ENTAILMENT_MODEL_DIR=/opt/models/mdeberta-xnli
 COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini ./
@@ -75,21 +81,17 @@ USER researchmap
 CMD ["python", "-m", "app.worker"]
 
 # Runtime image (default target), which the API runs: production dependencies and the
-# same pinned model as the worker, so search embeds queries offline (RM-096). The install
-# step matches the worker's, so the two images share its cached layer.
+# same pinned models as the worker, so search embeds queries offline (RM-096, ADR-018).
+# The install step matches the worker's, so the two images share its cached layer.
 FROM base AS runtime
 ARG UV_HTTP_TIMEOUT=300
 RUN --mount=type=cache,target=/root/.cache/uv \
     UV_HTTP_TIMEOUT=${UV_HTTP_TIMEOUT} UV_CONCURRENT_DOWNLOADS=4 \
     uv sync --frozen --no-dev --group intelligence --no-install-project
 COPY --from=model /opt/models /opt/models
-ENV HF_HUB_OFFLINE=1 \
-    TRANSFORMERS_OFFLINE=1 \
-    HF_HUB_DISABLE_PROGRESS_BARS=1 \
-    TQDM_DISABLE=1 \
-    HF_HOME=/tmp/huggingface \
-    XDG_CACHE_HOME=/tmp/cache \
-    OVERLAP_MODEL_DIR=/opt/models/all-MiniLM-L6-v2
+ENV OVERLAP_MODEL_DIR=/opt/models/bge-m3 \
+    RERANKER_MODEL_DIR=/opt/models/bge-reranker-v2-m3 \
+    ENTAILMENT_MODEL_DIR=/opt/models/mdeberta-xnli
 COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini ./

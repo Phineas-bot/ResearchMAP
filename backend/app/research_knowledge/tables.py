@@ -22,7 +22,7 @@ from app.system.database import metadata
 
 _TIMESTAMP = DateTime(timezone=True)
 _JSON = JSON().with_variant(JSONB(), "postgresql")
-EMBEDDING_DIMENSIONS = 384
+EMBEDDING_DIMENSIONS = 1024
 
 # A run records everything it used when it completes, and nothing before.
 COMPLETION_STATE = (

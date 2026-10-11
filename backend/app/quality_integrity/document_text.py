@@ -209,6 +209,11 @@ def _heading_candidates(all_lines: list[Line]) -> list[bool]:
     ]
 
 
+def heading_candidates(all_lines: list[Line]) -> list[bool]:
+    """Which whole lines may be headings (RM-106 pieces skip the ones that are)."""
+    return _heading_candidates(all_lines)
+
+
 def _inline_label(line: Line) -> str | None:
     """The label of a line such as "Keywords: energy, sensors" or "Abstract: This study…"."""
     label, colon, _rest = line.text.partition(":")

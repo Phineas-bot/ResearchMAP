@@ -114,6 +114,8 @@ def database(postgres_engine: Engine) -> Engine:
                 "research_work_areas, research_areas, research_search_states, "
                 "research_search_documents, "
                 "submission_review_decisions, submission_review_cases, "
+                "similarity_explanations, similarity_piece_matches, similarity_piece_vectors, "
+                "similarity_pieces, similarity_piece_runs, "
                 "similarity_matches, similarity_reports, similarity_corpus_versions, "
                 "compliance_findings, compliance_runs, standard_activations, "
                 "standard_versions, standard_profiles, "

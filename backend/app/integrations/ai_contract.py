@@ -24,6 +24,8 @@ AITask = Literal[
     "explain_related_work",
     "summarize_version_changes",
     "generate_faculty_insight",
+    # RM-106: how a submission's passage and a matched passage from another project relate.
+    "explain_similarity_match",
 ]
 AI_TASKS: tuple[AITask, ...] = get_args(AITask)
 
@@ -136,6 +138,11 @@ class ExplainRelatedWorkOutput(_Strict):
     source_references: Citations
 
 
+class ExplainSimilarityMatchOutput(_Strict):
+    explanation: Text
+    source_references: Citations
+
+
 class SummarizeVersionChangesOutput(_Strict):
     summary: Text
     source_references: Citations
@@ -163,6 +170,7 @@ OUTPUT_SCHEMAS: Mapping[AITask, OutputSchema] = {
     "explain_related_work": OutputSchema(ExplainRelatedWorkOutput, 1),
     "summarize_version_changes": OutputSchema(SummarizeVersionChangesOutput, 1),
     "generate_faculty_insight": OutputSchema(GenerateFacultyInsightOutput, 1),
+    "explain_similarity_match": OutputSchema(ExplainSimilarityMatchOutput, 1),
 }
 
 

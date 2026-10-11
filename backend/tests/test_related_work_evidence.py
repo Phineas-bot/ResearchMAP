@@ -13,9 +13,16 @@ from app.intelligence.embeddings import (
     EmbedderProvider,
     HashingEmbedder,
     ModelUnavailableError,
-    SentenceTransformerEmbedder,
+    OnnxEmbedder,
+    OnnxReranker,
 )
-from app.intelligence.model import BASELINE_MODEL, WEIGHTS_FILE
+from app.intelligence.model import (
+    BASELINE_MODEL,
+    MODEL_BUILDS,
+    RERANKER_MODEL,
+    TOKENIZER_FILE,
+    WEIGHTS_FILE,
+)
 from app.research_knowledge import evidence
 from app.research_knowledge.evaluate import evaluate, load_fixture
 from app.research_knowledge.vector import Vector
@@ -133,12 +140,15 @@ def test_the_hashing_embedder_is_deterministic_and_unit_length() -> None:
     )
 
 
-def test_the_real_model_refuses_missing_or_altered_weights(tmp_path: Path) -> None:
-    with pytest.raises(ModelUnavailableError, match="missing"):
-        SentenceTransformerEmbedder(tmp_path)
+def test_the_real_models_refuse_missing_or_altered_weights(tmp_path: Path) -> None:
+    for model in (OnnxEmbedder, OnnxReranker):
+        with pytest.raises(ModelUnavailableError, match="missing"):
+            model(tmp_path)
     (tmp_path / WEIGHTS_FILE).write_bytes(b"not the pinned weights")
-    with pytest.raises(ModelUnavailableError, match="checksum"):
-        SentenceTransformerEmbedder(tmp_path)
+    (tmp_path / TOKENIZER_FILE).write_text("{}", encoding="utf-8")
+    for model in (OnnxEmbedder, OnnxReranker):
+        with pytest.raises(ModelUnavailableError, match="checksum"):
+            model(tmp_path)
 
 
 def test_the_provider_loads_once_and_remembers_a_failure() -> None:
@@ -175,11 +185,19 @@ def test_the_vector_type_round_trips_pgvector_text() -> None:
         bind([1.0])
 
 
-def test_the_baseline_model_is_pinned() -> None:
-    assert BASELINE_MODEL.name == "sentence-transformers/all-MiniLM-L6-v2"
-    assert len(BASELINE_MODEL.revision) == 40
-    assert len(BASELINE_MODEL.weights_sha256) == 64
-    assert BASELINE_MODEL.dimensions == 384
+def test_the_models_are_pinned() -> None:
+    # ADR-018: BGE-M3 for every embedding, the BGE reranker for confirmation.
+    assert BASELINE_MODEL.name == "BAAI/bge-m3"
+    assert BASELINE_MODEL.dimensions == 1024
+    assert RERANKER_MODEL.name == "BAAI/bge-reranker-v2-m3"
+    for spec in (BASELINE_MODEL, RERANKER_MODEL):
+        assert len(spec.revision) == 40
+        assert len(spec.weights_sha256) == 64
+        assert spec.weights_sha256 != "0" * 64
+    for build in MODEL_BUILDS:
+        assert build.sources
+        for source in build.sources:
+            assert len(source.sha256) == 64 and source.sha256 != "0" * 64, source.path
 
 
 def test_evaluation_scores_a_perfect_ranking_as_one() -> None:

@@ -5,6 +5,10 @@ from math import isfinite
 from pathlib import PurePosixPath, PureWindowsPath
 from urllib.parse import urlsplit
 
+# RM-106: similarity workers run only similarity jobs, a general worker the rest, and
+# "all" (the default, a single worker) everything.
+WORKER_ROLES = frozenset({"all", "general", "similarity"})
+
 
 class ConfigurationError(ValueError):
     """Raised when runtime configuration is unsafe or malformed."""
@@ -45,6 +49,11 @@ class RuntimeSettings:
     job_lease_seconds: float
     overlap_model_dir: str
     github_token: str | None = field(repr=False)
+    # RM-106: the reranker, threads per model session, and which jobs this worker runs.
+    reranker_model_dir: str = "/opt/models/bge-reranker-v2-m3"
+    entailment_model_dir: str = "/opt/models/mdeberta-xnli"
+    model_threads: int | None = None
+    worker_role: str = "all"
 
     @classmethod
     def from_environment(
@@ -68,7 +77,15 @@ class RuntimeSettings:
         heartbeat_value = values.get("WORKER_HEARTBEAT_SECONDS", "10").strip()
         poll_value = values.get("WORKER_POLL_SECONDS", "2").strip()
         lease_value = values.get("JOB_LEASE_SECONDS", "60").strip()
-        overlap_model_dir = values.get("OVERLAP_MODEL_DIR", "/opt/models/all-MiniLM-L6-v2").strip()
+        overlap_model_dir = values.get("OVERLAP_MODEL_DIR", "/opt/models/bge-m3").strip()
+        reranker_model_dir = values.get(
+            "RERANKER_MODEL_DIR", "/opt/models/bge-reranker-v2-m3"
+        ).strip()
+        entailment_model_dir = values.get(
+            "ENTAILMENT_MODEL_DIR", "/opt/models/mdeberta-xnli"
+        ).strip()
+        threads_value = values.get("MODEL_THREADS", "").strip()
+        worker_role = values.get("WORKER_ROLE", "all").strip().lower()
         github_token = values.get("GITHUB_TOKEN", "").strip() or None
 
         errors: list[str] = []
@@ -89,6 +106,18 @@ class RuntimeSettings:
             errors.append("WORKER_HEARTBEAT_PATH must be absolute")
         if not _is_absolute_path(overlap_model_dir):
             errors.append("OVERLAP_MODEL_DIR must be absolute")
+        if not _is_absolute_path(reranker_model_dir):
+            errors.append("RERANKER_MODEL_DIR must be absolute")
+        if not _is_absolute_path(entailment_model_dir):
+            errors.append("ENTAILMENT_MODEL_DIR must be absolute")
+        model_threads: int | None = None
+        if threads_value:
+            if threads_value.isdigit() and 1 <= int(threads_value) <= 64:
+                model_threads = int(threads_value)
+            else:
+                errors.append("MODEL_THREADS must be a whole number from 1 to 64")
+        if worker_role not in WORKER_ROLES:
+            errors.append("WORKER_ROLE must be all, general or similarity")
 
         dependency_timeout_seconds = _parse_duration(
             "DEPENDENCY_TIMEOUT_SECONDS", timeout_value, 60, errors
@@ -125,4 +154,8 @@ class RuntimeSettings:
             job_lease_seconds=job_lease_seconds,
             overlap_model_dir=overlap_model_dir,
             github_token=github_token,
+            reranker_model_dir=reranker_model_dir,
+            entailment_model_dir=entailment_model_dir,
+            model_threads=model_threads,
+            worker_role=worker_role,
         )

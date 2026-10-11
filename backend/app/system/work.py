@@ -7,7 +7,7 @@ job's completion under a lease-token check.
 """
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -129,6 +129,18 @@ def _error_summary(error: BaseException) -> str:
 
 class NonRetryableJobError(Exception):
     """A job failure that retrying cannot fix. The message must be safe to persist."""
+
+
+class JobDeferred(Exception):
+    """The job can't run yet (RM-106): run it again later, without using an attempt.
+
+    Like any failure, the attempt's effects roll back. The handler must bound how long it
+    keeps deferring, for example from a time it recorded when the work was queued.
+    """
+
+    def __init__(self, delay_seconds: float) -> None:
+        super().__init__(f"deferred for {delay_seconds:g} seconds")
+        self.delay_seconds = delay_seconds
 
 
 @dataclass(frozen=True, slots=True)
@@ -341,9 +353,15 @@ def claim_job(
     *,
     worker_id: str,
     lease_seconds: float,
+    kinds: Collection[str] | None = None,
     now: Clock = utc_now,
 ) -> ClaimedJob | None:
-    """Lease the next eligible job, including running jobs whose lease has expired."""
+    """Lease the next eligible job, including running jobs whose lease has expired.
+
+    With ``kinds``, only jobs of those kinds: workers with different roles (RM-106) each
+    claim only what they can run, so a job never fails on the wrong worker.
+    """
+    kind_filter = [] if kinds is None else [background_jobs.c.kind.in_(sorted(kinds))]
     while True:
         current = now()
         with engine.begin() as connection:
@@ -366,7 +384,8 @@ def claim_job(
                                 background_jobs.c.status == "running",
                                 background_jobs.c.lease_expires_at <= current,
                             ),
-                        )
+                        ),
+                        *kind_filter,
                     )
                     .order_by(background_jobs.c.available_at)
                     .limit(1)
@@ -502,6 +521,7 @@ def _record_failure(
     log_fields: dict[str, Any],
 ) -> str:
     current = now()
+    deferred = isinstance(error, JobDeferred)
     retryable = not isinstance(error, NonRetryableJobError) and job.attempts < job.max_attempts
     values: dict[str, Any] = {
         "lease_owner": None,
@@ -510,7 +530,15 @@ def _record_failure(
         "last_error": _error_summary(error),
         "updated_at": current,
     }
-    if retryable:
+    if deferred:
+        assert isinstance(error, JobDeferred)
+        values |= {
+            "status": "queued",
+            "available_at": current + timedelta(seconds=error.delay_seconds),
+            "attempts": background_jobs.c.attempts - 1,
+            "last_error": None,
+        }
+    elif retryable:
         values |= {"status": "queued", "available_at": current + retry_delay(job.attempts)}
     else:
         values |= {"status": "failed", "completed_at": current}
@@ -528,6 +556,9 @@ def _record_failure(
     if result.rowcount != 1:
         LOGGER.warning("job lease lost; attempt discarded", extra=fields)
         return "lease_lost"
+    if deferred:
+        LOGGER.info("job deferred", extra=fields)
+        return "deferred"
     if retryable:
         LOGGER.warning("job failed; retry scheduled", extra=fields)
         return "queued"
@@ -543,7 +574,9 @@ def run_next_job(
     lease_seconds: float,
     now: Clock = utc_now,
 ) -> str | None:
-    job = claim_job(engine, worker_id=worker_id, lease_seconds=lease_seconds, now=now)
+    job = claim_job(
+        engine, worker_id=worker_id, lease_seconds=lease_seconds, kinds=handlers.keys(), now=now
+    )
     if job is None:
         return None
     return execute_job(engine, job, handlers, now=now)

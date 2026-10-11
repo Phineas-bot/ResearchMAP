@@ -109,13 +109,18 @@ services:
   worker:
     build:
       context: ./backend
-      # The worker image adds the local embedding model used by related-work checks.
+      # The worker image adds the local models (BGE-M3 and its reranker, ADR-018).
       target: worker
     command: ["python", "-m", "app.worker"]
     restart: unless-stopped
     init: true
-    environment:
+    environment: &worker-environment
       RESEARCHMAP_ENV: ${RESEARCHMAP_ENV:-development}
+      # RM-106: this worker runs everything except similarity jobs.
+      WORKER_ROLE: general
+      # Embedding a long document with BGE-M3 can outlast the default 60-second lease.
+      JOB_LEASE_SECONDS: ${WORKER_JOB_LEASE_SECONDS:-600}
+      MODEL_THREADS: ${WORKER_MODEL_THREADS:-4}
       DATABASE_URL: postgresql://${POSTGRES_USER:-researchmap}:${POSTGRES_PASSWORD:-researchmap-local-only}@postgres:5432/${POSTGRES_DB:-researchmap}
       NEO4J_URI: bolt://neo4j:7687
       NEO4J_USER: ${NEO4J_USER:-neo4j}
@@ -172,7 +177,7 @@ services:
         condition: service_started
       document-parser:
         condition: service_started
-    healthcheck:
+    healthcheck: &worker-healthcheck
       test:
         - CMD
         - python
@@ -182,6 +187,41 @@ services:
       timeout: 3s
       retries: 5
       start_period: 15s
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [researchmap]
+
+  # RM-106, ADR-018: paraphrase similarity runs here, on SIMILARITY_WORKER_REPLICAS
+  # replicas (2 by default, 3 at most on the reference machine). Each claims only
+  # similarity jobs and loads BGE-M3 and the reranker; the jobs are claimed with SKIP
+  # LOCKED, so replicas never run the same one.
+  similarity-worker:
+    build:
+      context: ./backend
+      target: worker
+    command: ["python", "-m", "app.worker"]
+    restart: unless-stopped
+    init: true
+    environment:
+      <<: *worker-environment
+      WORKER_ROLE: similarity
+      # A report confirms up to a few hundred pairs; preparing a long thesis embeds about
+      # a thousand pieces. Both stay well inside this lease.
+      JOB_LEASE_SECONDS: ${SIMILARITY_JOB_LEASE_SECONDS:-900}
+      MODEL_THREADS: ${SIMILARITY_MODEL_THREADS:-4}
+    deploy:
+      replicas: ${SIMILARITY_WORKER_REPLICAS:-2}
+    mem_limit: ${SIMILARITY_WORKER_MEMORY:-4g}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+    healthcheck: *worker-healthcheck
     read_only: true
     tmpfs:
       - /tmp

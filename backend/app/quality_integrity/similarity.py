@@ -17,6 +17,7 @@ from app.documents_submissions.public import (
     submission_version_access,
 )
 from app.identity.public import Principal
+from app.quality_integrity import similarity_v2
 from app.quality_integrity.tables import (
     similarity_corpus_versions,
     similarity_matches,
@@ -26,14 +27,12 @@ from app.research_knowledge.public import stored_chunks_for_runs
 from app.system.work import enqueue_job
 
 SIMILARITY_JOB = "quality_integrity.evaluate_similarity"
-ALGORITHM_VERSION = "submission-chunk-cosine-v1"
+# New reports use paraphrase similarity v2 (RM-106, ADR-018). Reports queued before it
+# keep the algorithm and configuration they recorded and are evaluated with them.
+ALGORITHM_VERSION = similarity_v2.ALGORITHM_VERSION
+CONFIGURATION: dict[str, Any] = similarity_v2.configuration()
+LEGACY_ALGORITHM_VERSION = "submission-chunk-cosine-v1"
 CORPUS_DEFINITION = "faculty-submitted-active-chunks-v1"
-CONFIGURATION: dict[str, Any] = {
-    "schema_version": 1,
-    "maximum_matches": 20,
-    "score_threshold": None,
-    "approved_template_set": "approved-template-chunks-v1",
-}
 # V1 has no institution-supplied template catalogue yet. The algorithm accepts
 # a versioned set and records exclusions; adding hashes is a configuration release.
 APPROVED_TEMPLATE_HASHES: frozenset[str] = frozenset()
@@ -41,6 +40,10 @@ SAFE_FAILURES = {
     "source_changed": ("The exact source extraction is no longer available.", False),
     "corpus_changed": ("The frozen comparison corpus is no longer available.", True),
     "model_unavailable": ("The local comparison model is unavailable.", True),
+    "corpus_not_ready": (
+        "The documents to compare with are still being prepared. Rerun later.",
+        True,
+    ),
     "analysis_unavailable": ("The similarity analysis could not be completed.", True),
 }
 
@@ -72,6 +75,9 @@ class SimilarityReport:
     queued_at: datetime
     started_at: datetime | None
     completed_at: datetime | None
+    # v2 reports (RM-106).
+    compared_characters: int | None = None
+    stage_timings: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,13 +112,21 @@ def source_member(source: SimilaritySource) -> dict[str, str]:
     }
 
 
-def report_input_digest(target: SimilaritySource, corpus_digest: str) -> str:
+def report_input_digest(
+    target: SimilaritySource,
+    corpus_digest: str,
+    *,
+    algorithm_version: str = ALGORITHM_VERSION,
+    configuration: dict[str, Any] | None = None,
+) -> str:
     return _json_digest(
         {
             "target": source_member(target),
             "corpus_digest": corpus_digest,
-            "algorithm_version": ALGORITHM_VERSION,
-            "configuration_digest": _json_digest(CONFIGURATION),
+            "algorithm_version": algorithm_version,
+            "configuration_digest": _json_digest(
+                CONFIGURATION if configuration is None else configuration
+            ),
         }
     )
 
@@ -136,6 +150,8 @@ def _to_report(row: RowMapping) -> SimilarityReport:
         queued_at=row["queued_at"],
         started_at=row["started_at"],
         completed_at=row["completed_at"],
+        compared_characters=row["compared_characters"],
+        stage_timings=None if row["stage_timings"] is None else dict(row["stage_timings"]),
     )
 
 
@@ -202,15 +218,21 @@ def corpus_provenance(connection: Connection, corpus_id: UUID) -> dict[str, Any]
     }
 
 
-def _freeze_corpus(connection: Connection, target: SimilaritySource, *, now: datetime) -> UUID:
+def _freeze_corpus(
+    connection: Connection, target: SimilaritySource, *, now: datetime
+) -> tuple[UUID, tuple[SimilaritySource, ...]]:
     corpus = similarity_corpus(connection, target)
     members = [source_member(item) for item in corpus.members]
-    template_exclusions = sum(
-        chunk.text_sha256 in APPROVED_TEMPLATE_HASHES
-        for chunk in stored_chunks_for_runs(
-            connection,
-            [target.processing_run_id, *(item.processing_run_id for item in corpus.members)],
+    template_exclusions = (
+        sum(
+            chunk.text_sha256 in APPROVED_TEMPLATE_HASHES
+            for chunk in stored_chunks_for_runs(
+                connection,
+                [target.processing_run_id, *(item.processing_run_id for item in corpus.members)],
+            )
         )
+        if APPROVED_TEMPLATE_HASHES
+        else 0
     )
     exclusions = {
         "target_version": 1,
@@ -239,9 +261,10 @@ def _freeze_corpus(connection: Connection, target: SimilaritySource, *, now: dat
         )
         .on_conflict_do_nothing(index_elements=["digest"])
     )
-    return connection.execute(
+    frozen = connection.execute(
         select(similarity_corpus_versions.c.id).where(similarity_corpus_versions.c.digest == digest)
     ).scalar_one()
+    return frozen, corpus.members
 
 
 def queue_report(
@@ -293,7 +316,7 @@ def queue_report(
         )
         if existing is not None:
             return _to_report(existing), False
-    corpus_id = _freeze_corpus(connection, target, now=now)
+    corpus_id, members = _freeze_corpus(connection, target, now=now)
     corpus = corpus_provenance(connection, corpus_id)
     configuration_digest = _json_digest(CONFIGURATION)
     input_digest = report_input_digest(target, str(corpus["digest"]))
@@ -333,6 +356,10 @@ def queue_report(
     assert job_id is not None
     connection.execute(
         update(similarity_reports).where(similarity_reports.c.id == report_id).values(job_id=job_id)
+    )
+    # Every document compared needs its pieces embedded once; the report waits for them.
+    similarity_v2.ensure_piece_jobs(
+        connection, [target, *members], correlation_id=correlation_id, now=now
     )
     result = get_report(connection, report_id)
     assert result is not None
@@ -412,6 +439,7 @@ def queue_rerun(
 
 __all__ = [
     "ALGORITHM_VERSION",
+    "LEGACY_ALGORITHM_VERSION",
     "APPROVED_TEMPLATE_HASHES",
     "CONFIGURATION",
     "SAFE_FAILURES",

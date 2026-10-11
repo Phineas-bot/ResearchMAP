@@ -165,7 +165,7 @@ department_check="$(wait_for_check)"
 grep --quiet '"state":"completed"' <<<"${department_check}"
 grep --quiet '"scope":"department"' <<<"${department_check}"
 grep --quiet '"origin":"submission"' <<<"${department_check}"
-grep --quiet '"name":"sentence-transformers/all-MiniLM-L6-v2"' <<<"${department_check}"
+grep --quiet '"name":"BAAI/bge-m3"' <<<"${department_check}"
 rm -f "${cookie_jar}"
 
 # The researcher runs their own check, which only compares their own proposals.

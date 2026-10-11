@@ -20,14 +20,15 @@ from pathlib import Path
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
-from app.intelligence.embeddings import Embedder, SentenceTransformerEmbedder
+from app.intelligence.embeddings import Embedder, OnnxEmbedder
 from app.intelligence.model import DEFAULT_MODEL_DIR
 from app.research_knowledge import evidence
 
 FIXTURE = Path(__file__).with_name("fixtures") / "overlap-fixture-v1.json"
 CUTOFF = 5
-# The accepted baseline, recorded in docs/intelligence/evaluation.md: all-MiniLM-L6-v2 at the
-# pinned revision with overlap-ranking-v1. Any drop fails, so a replacement needs a decision.
+# The accepted baseline, recorded in docs/intelligence/evaluation.md: overlap-ranking-v1
+# with the pinned model. all-MiniLM-L6-v2 reached it, and BGE-M3 int8 matches it (RM-106,
+# ADR-018). Any drop fails, so a replacement needs a decision.
 BASELINE_RECALL_AT_5 = 1.0
 BASELINE_MRR = 1.0
 _SAVED_AT = datetime(2026, 9, 27, tzinfo=UTC)
@@ -122,7 +123,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--model-dir", default=os.getenv("OVERLAP_MODEL_DIR", DEFAULT_MODEL_DIR), type=Path
     )
     args = parser.parse_args(argv)
-    embedder = SentenceTransformerEmbedder(args.model_dir)
+    embedder = OnnxEmbedder(args.model_dir)
     fixture = load_fixture()
     result = evaluate(embedder, fixture)
     passed = result.recall_at_5 >= BASELINE_RECALL_AT_5 - 1e-9 and result.mrr >= BASELINE_MRR - 1e-9
