@@ -197,7 +197,8 @@ Shown in the images but not built yet:
 | Governance audit | `features/audit/AuditPage.tsx` | For institution administrators (RM-102). `PageHeader` whose description says which records the role sees; a search `panel` with Action, Actor role (`SelectInput`, "Any role" first) and Actor name `Field`s, `ErrorSummary`, and Search audit beside Clear; then a row list of records with action and target, actor and role (a "Via agent" `Badge` where it applies), exact time, a result `Badge` and the correlation ID. |
 | Agent request | `features/agents/AgentActionPage.tsx` | RM-098, at the link an agent gives for a decision it prepared. `PageHeader` with the decision as title and a status `Badge`; a solid panel of `.facts` (agent, "You, name, as role", a link to the record it concerns where one exists, the mono request, times) and its values; a warning `Notice` ("Check it before you confirm") with `primary` Confirm beside Decline. While a confirmed decision runs, an info `Notice` says so with a Check again button. If the server stopped mid-run, a warning `Notice` explains and offers only `primary` Confirm again; when it can no longer be finished, an Interrupted `Badge` and `Notice` say to check the record. Afterwards a `Notice` states the outcome, quoting the API's reason when it didn't go through. The audit search marks records an agent caused with a "Via agent" `Badge`. |
 | `Brand` | `ui/Brand.tsx` | Institution slot and product name. |
-| App shell | `app/AppShell.tsx` | Two-row header on desktop: the institution slot, role switcher and account menu, then role-aware navigation. On phones: one top bar whose menu (Radix Dialog) holds the navigation and role switcher. Includes the skip link and landmarks. |
+| App shell | `app/AppShell.tsx` | Two-row header on desktop: the institution slot, role switcher and account menu, then role-aware navigation. On phones: one top bar whose menu (Radix Dialog) holds the navigation and role switcher. Includes the skip link and landmarks. The account menu holds "Appearance" (System, Light, Dark) as radio items, each with a small ring that fills with the accent when chosen (RM-109). |
+| `AppearanceSelect` | `ui/AppearanceSelect.tsx` | RM-109. The public headers' compact System, Light or Dark choice: a small muted "Appearance" label and a `SelectInput` at control height. |
 
 The header leaves room for search and notifications, but they are not shown until their features exist (Discover and Notifications). Controls that do nothing are not rendered.
 
@@ -246,16 +247,18 @@ Set these at build time. The frontend image accepts them as build arguments.
 | `VITE_PUBLIC_CONTACT_EMAIL` | The contact address in the homepage footer, shown only when set. |
 | `VITE_PUBLIC_PRIVACY_URL`, `VITE_PUBLIC_ACCESSIBILITY_URL` | The footer's Privacy notice and Accessibility statement links, each shown only when set. |
 
-The accent is applied only if white text on it, and it on every surface and on its own soft tone, reach 4.5:1. Otherwise the default teal stays and the console explains why. No component changes are needed.
+The accent sets `--color-accent-base`. It is applied only if, in both themes, the button text on it, and it on every surface and on its own soft tone, reach 4.5:1; the dark theme checks the accent mixed halfway to white. Otherwise the default teal stays and the console explains why. No component changes are needed.
 
 ## Dark theme
 
-Dark mode is not shipped yet, but the tokens are ready for it. To add it:
+RM-109, approved on #122. People choose **System** (the default, following the device), **Light** or **Dark**: as radio items under "Appearance" in the account menu, and as a compact "Appearance" select in the public headers (`ui/AppearanceSelect.tsx`). The choice is remembered in this browser only (`localStorage`, key `researchmap.appearance`); System stores nothing.
 
-1. Redefine the same tokens under `:root[data-theme="dark"]` (and `prefers-color-scheme` if wanted), with `color-scheme: dark`.
-2. Extend `design.test.ts` to check the dark pairings.
+- **Tokens:** `tokens.css` redefines the colour tokens under `:root[data-theme="dark"]` with `color-scheme: dark`: navy-charcoal neutrals, softened status colours, feedback tones that reuse the status colours, and a darker overlay and shadow. Type, space and shape are shared. Components never change and never style a theme directly.
+- **Applying it:** an inline script in `index.html` sets `data-theme` to `light` or `dark` before the first paint, so there is no flash. `design/appearance.ts` (`startAppearance`, `useAppearance`) keeps it applied and follows the device while the choice is System.
+- **Accent:** both themes derive from `--color-accent-base`. Light uses it as is; dark mixes it halfway to white, so an institution accent works in both.
+- **Checks:** `design.test.ts` runs every text and control pairing in both themes, and fails if a literal light colour has no dark value. `a11y.test.tsx` also runs axe with the dark theme applied.
 
-Components do not change.
+A new colour token needs a dark value, and both themes must pass the contrast checks.
 
 ## When the system has no answer
 

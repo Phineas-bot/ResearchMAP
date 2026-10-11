@@ -476,6 +476,37 @@ describe("accessibility of the restyled screens", () => {
     await screen.findByRole("menu");
     expect(await seriousViolations()).toEqual([]);
   });
+  it("the dark theme: account menu with Appearance, and the public header", async () => {
+    document.documentElement.dataset.theme = "dark";
+    try {
+      mockApi({
+        "GET /api/v1/me": researcher,
+        "GET /api/v1/proposals": () => page([summary]),
+        "GET /api/v1/system/readiness": readiness,
+      });
+      renderAt("/workspace");
+      fireEvent.keyDown(
+        await screen.findByRole("button", { name: "Account: Rui" }),
+        { key: "Enter" },
+      );
+      await screen.findByRole("menuitemradio", { name: "Dark" });
+      expect(await seriousViolations()).toEqual([]);
+      cleanup();
+
+      mockApi({
+        "GET /api/v1/me": signedOut,
+        "GET /api/v1/public/research": () =>
+          json(200, { items: [], total: 0, page: 1, page_size: 20 }),
+        "GET /api/v1/public/research-areas": () => json(200, { items: [] }),
+      });
+      renderAt("/public/research");
+      expect(await screen.findByLabelText("Appearance")).toBeInTheDocument();
+      expect(await seriousViolations()).toEqual([]);
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
+  });
+
   it("review-and-submit page, before and after a failed submit", async () => {
     const incomplete: ProposalDetail = {
       ...detail,

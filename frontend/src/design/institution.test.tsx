@@ -5,7 +5,7 @@ import { json, me, mockApi, readiness, renderAt, signedOut } from "../test/api";
 import { institutionFromEnv } from "./institution";
 
 const accent = () =>
-  document.documentElement.style.getPropertyValue("--color-accent");
+  document.documentElement.style.getPropertyValue("--color-accent-base");
 
 afterEach(() => {
   cleanup();
