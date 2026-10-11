@@ -254,6 +254,67 @@ def test_a_proposal_needs_a_current_or_upcoming_semester_and_its_work_inherits_i
     assert ("proposal.semester_changed" in actions) is (other is not None)
 
 
+def test_a_revision_save_changes_the_semester_with_it_or_not_at_all(
+    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
+) -> None:
+    assert people
+    researcher = Actor(app_factory(), "researcher")
+    current = current_semester(researcher.client)
+    with database.connect() as connection:
+        other = str(
+            connection.execute(
+                text(
+                    "SELECT id FROM semesters WHERE id <> :current AND ends_on >= CURRENT_DATE"
+                    " AND status = 'active' ORDER BY starts_on LIMIT 1"
+                ),
+                {"current": current},
+            ).scalar_one()
+        )
+    proposal = body(draft(researcher, semester_id=current))
+    path = f"{API}/proposals/{proposal['id']}/versions"
+    revision = {key: PROPOSAL[key] for key in ("title", "abstract", "keywords")} | {
+        "methodology_summary": PROPOSAL["methodology_summary"],
+        "semester_id": other,
+    }
+
+    stale = researcher.client.post(
+        path, json=revision | {"base_version_number": 7}, headers=csrf(researcher.me)
+    )
+    assert stale.status_code == 409, stale.text
+    unchanged = body(researcher.client.get(f"{API}/proposals/{proposal['id']}"))
+    assert unchanged["semester"]["id"] == current
+    assert unchanged["current_version_number"] == 1
+
+    # Only the semester changed: it moves, and no revision is saved.
+    moved = researcher.client.post(
+        path, json=revision | {"base_version_number": 1}, headers=csrf(researcher.me)
+    )
+    assert moved.status_code == 201, moved.text
+    assert body(moved)["semester"]["id"] == other
+    assert body(moved)["current_version_number"] == 1
+
+    # Unchanged content with the same semester is still refused.
+    nothing = researcher.client.post(
+        path, json=revision | {"base_version_number": 1}, headers=csrf(researcher.me)
+    )
+    assert nothing.json()["error"]["code"] == "revision_unchanged"
+
+    saved = researcher.client.post(
+        path,
+        json=revision
+        | {"base_version_number": 1, "title": "Campus energy demand", "semester_id": current},
+        headers=csrf(researcher.me),
+    )
+    assert saved.status_code == 201, saved.text
+    assert body(saved)["semester"]["id"] == current
+    assert body(saved)["current_version_number"] == 2
+    with database.connect() as connection:
+        actions = [
+            record.action for record in audit_trail(connection, resource_id=UUID(proposal["id"]))
+        ]
+    assert actions.count("proposal.semester_changed") == 2
+
+
 # --- Filters ------------------------------------------------------------------------------
 
 

@@ -48,7 +48,7 @@ The product owner approved this policy on 2026-09-26. Submission is the boundary
 | `POST /api/v1/proposals` | Create a draft and its revision 1 (`201`). `semester_id` is required and must be selectable (`422 validation_failed` on `body.semester_id`: "Choose a current or upcoming semester.") |
 | `PUT /api/v1/proposals/{id}/semester` | The owner moves a draft or a proposal returned for revision to another selectable semester: `{semester_id}`. Otherwise `409 proposal_not_editable`. Audited as `proposal.semester_changed` with `from` and `to`. |
 | `GET /api/v1/proposals/{id}` | Proposal, its current revision and the history the caller may read |
-| `POST /api/v1/proposals/{id}/versions` | Save the next immutable revision (`201`) |
+| `POST /api/v1/proposals/{id}/versions` | Save the next immutable revision (`201`). An optional selectable `semester_id` moves the proposal to that semester in the same transaction, so a failed save changes neither. When only the semester changes, it moves and no revision is saved. |
 | `POST /api/v1/proposals/{id}/submit` | Submit the current revision for review (`200`) |
 | `GET /api/v1/proposal-versions/{id}` | One revision, exactly as saved |
 
@@ -112,4 +112,4 @@ Each view has loading, empty, not-found and failure states. Client-side validati
 
 ## Semester (RM-105)
 
-Every proposal says which semester the work is carried out in. The semester belongs to the proposal, not to a revision, so changing it saves no revision. Summaries and details carry `semester: {id, name, academic_period_code}`, or `null` for proposals from before semesters. When a proposal is approved, its ResearchWork inherits the semester.
+Every proposal says which semester the work is carried out in. The semester belongs to the proposal, not to a revision, so changing it saves no revision. The editor sends it with the revision save, so the two are saved together or not at all; `PUT /proposals/{id}/semester` changes it on its own. Summaries and details carry `semester: {id, name, academic_period_code}`, or `null` for proposals from before semesters. When a proposal is approved, its ResearchWork inherits the semester.

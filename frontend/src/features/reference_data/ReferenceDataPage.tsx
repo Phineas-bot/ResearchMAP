@@ -112,20 +112,36 @@ function OrganizationTab({ me }: { me: Me }) {
   });
   const semesters = useSemesters();
 
-  if (faculties.isPending || departments.isPending || periods.isPending) {
+  if (
+    faculties.isPending ||
+    departments.isPending ||
+    periods.isPending ||
+    semesters.isPending
+  ) {
     return <Skeleton label="Loading the organization…" rows={4} />;
   }
-  if (faculties.isError || departments.isError || periods.isError) {
+  if (
+    faculties.isError ||
+    departments.isError ||
+    periods.isError ||
+    semesters.isError
+  ) {
     return (
       <ProblemNotice
         variant="page"
         title="The organization couldn't be loaded"
-        error={faculties.error ?? departments.error ?? periods.error}
+        error={
+          faculties.error ??
+          departments.error ??
+          periods.error ??
+          semesters.error
+        }
         fallback="Try again in a moment."
         onRetry={() => {
           void faculties.refetch();
           void departments.refetch();
           void periods.refetch();
+          void semesters.refetch();
         }}
       />
     );
@@ -269,7 +285,7 @@ function OrganizationTab({ me }: { me: Me }) {
                 <PeriodSemesters
                   me={me}
                   period={period}
-                  semesters={(semesters.data?.items ?? []).filter(
+                  semesters={semesters.data.items.filter(
                     (semester) => semester.academic_period_id === period.id,
                   )}
                 />

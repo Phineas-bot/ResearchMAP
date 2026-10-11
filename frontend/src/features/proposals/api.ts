@@ -135,26 +135,18 @@ export function createProposal(
   });
 }
 
-/** Move an editable proposal to another current or upcoming semester (RM-105). */
-export function changeSemester(
-  csrfToken: string,
-  proposalId: string,
-  semesterId: string,
-): Promise<ProposalDetail> {
-  return requestJson<ProposalDetail>(
-    `${API}/proposals/${proposalId}/semester`,
-    {
-      method: "PUT",
-      headers: { "X-CSRF-Token": csrfToken },
-      body: { semester_id: semesterId },
-    },
-  );
-}
-
+/**
+ * Save the next revision. `semester_id` also moves the proposal to that semester in the
+ * same transaction (RM-105): both changes are saved, or neither. Moving alone saves no
+ * revision.
+ */
 export function saveRevision(
   csrfToken: string,
   proposalId: string,
-  input: RevisionContent & { base_version_number: number },
+  input: RevisionContent & {
+    base_version_number: number;
+    semester_id?: string;
+  },
 ): Promise<ProposalDetail> {
   return requestJson<ProposalDetail>(
     `${API}/proposals/${proposalId}/versions`,

@@ -100,6 +100,9 @@ class SemesterSummary(BaseModel):
 
 class SaveRevisionRequest(RevisionFields):
     base_version_number: int = Field(ge=1)
+    # RM-105: move the proposal to another semester in the same transaction, so a save
+    # either keeps both changes or neither.
+    semester_id: UUID | None = None
 
 
 class SubmitProposalRequest(BaseModel):
@@ -413,15 +416,30 @@ def save_revision_route(
     principal: Researcher,
     engine: EngineDependency,
 ) -> ProposalDetail:
+    now = utc_now()
     with _transaction(engine, write=True) as connection:
-        save_revision(
-            connection,
-            principal,
-            proposal_id,
-            base_version_number=body.base_version_number,
-            content=body.content(),
-            now=utc_now(),
+        moving = (
+            body.semester_id is not None
+            and body.semester_id != get_proposal(connection, principal, proposal_id).semester_id
         )
+        try:
+            save_revision(
+                connection,
+                principal,
+                proposal_id,
+                base_version_number=body.base_version_number,
+                content=body.content(),
+                now=now,
+            )
+        except ProposalRuleError as error:
+            # Moving to another semester is a change on its own: it saves no revision.
+            if not (moving and error.code == "revision_unchanged"):
+                raise
+        if moving and body.semester_id is not None:
+            _require_selectable_semester(connection, body.semester_id, now=now)
+            change_semester(
+                connection, principal, proposal_id, semester_id=body.semester_id, now=now
+            )
         return _detail(connection, principal, get_proposal(connection, principal, proposal_id))
 
 

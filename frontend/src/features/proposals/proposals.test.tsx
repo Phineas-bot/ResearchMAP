@@ -349,14 +349,17 @@ describe("proposal drafting", () => {
     expect(screen.queryByRole("button", { name: "Create draft" })).toBeNull();
   });
 
-  it("moves an editable proposal to another semester before saving", async () => {
+  it("saves the semester and the revision in one request", async () => {
     const calls = mockApi({
       "GET /api/v1/proposal-analyses": noChecks,
       "GET /api/v1/me": researcher,
       "GET /api/v1/proposals/p1": () => json(200, detail),
-      "PUT /api/v1/proposals/p1/semester": () => json(200, detail),
-      "POST /api/v1/proposals/p1/versions": () => json(201, detail),
-      "GET /api/v1/proposals": () => page([]),
+      "POST /api/v1/proposals/p1/versions": () =>
+        problem(
+          409,
+          "stale_revision",
+          "A newer revision was saved. Reload the proposal before saving.",
+        ),
     });
     renderAt("/proposals/p1/edit");
 
@@ -365,22 +368,47 @@ describe("proposal drafting", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Save as revision 3" }));
 
+    // A failed save changes nothing, the semester included.
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "A newer revision was saved.",
+    );
+    const save = calls.find(
+      (call) => call.key === "POST /api/v1/proposals/p1/versions",
+    );
+    expect(JSON.parse(String(save?.init?.body))).toMatchObject({
+      base_version_number: 2,
+      semester_id: "s-spring",
+    });
+    expect(header(save?.init, "X-CSRF-Token")).toBe("csrf-123");
+    expect(calls.some((call) => call.key.startsWith("PUT "))).toBe(false);
+  });
+
+  it("leaves the semester out of a save that keeps it", async () => {
+    const calls = mockApi({
+      "GET /api/v1/proposal-analyses": noChecks,
+      "GET /api/v1/me": researcher,
+      "GET /api/v1/proposals/p1": () => json(200, detail),
+      "POST /api/v1/proposals/p1/versions": () => json(201, detail),
+      "GET /api/v1/proposals": () => page([]),
+    });
+    renderAt("/proposals/p1/edit");
+
+    fireEvent.change(await screen.findByLabelText("Abstract"), {
+      target: { value: "A sharper abstract" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save as revision 3" }));
+
     await waitFor(() =>
       expect(
         calls.some((call) => call.key === "POST /api/v1/proposals/p1/versions"),
       ).toBe(true),
     );
-    const keys = calls.map((call) => call.key);
-    expect(keys.indexOf("PUT /api/v1/proposals/p1/semester")).toBeLessThan(
-      keys.indexOf("POST /api/v1/proposals/p1/versions"),
+    const save = calls.find(
+      (call) => call.key === "POST /api/v1/proposals/p1/versions",
     );
-    const moved = calls.find(
-      (call) => call.key === "PUT /api/v1/proposals/p1/semester",
+    expect(JSON.parse(String(save?.init?.body))).not.toHaveProperty(
+      "semester_id",
     );
-    expect(JSON.parse(String(moved?.init?.body))).toEqual({
-      semester_id: "s-spring",
-    });
-    expect(header(moved?.init, "X-CSRF-Token")).toBe("csrf-123");
   });
 
   it("shows history and an earlier revision exactly as saved", async () => {

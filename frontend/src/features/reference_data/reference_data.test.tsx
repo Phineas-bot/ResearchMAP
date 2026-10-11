@@ -15,6 +15,7 @@ import {
   problem,
   renderAt,
   role,
+  SEMESTERS,
 } from "../../test/api";
 import type { RoleAssignment } from "../identity/api";
 import { listDepartments } from "./api";
@@ -267,5 +268,34 @@ describe("reference data (RM-095)", () => {
     expect(
       await screen.findByRole("region", { name: "Faculty of Science" }),
     ).toBeInTheDocument();
+  });
+
+  it("waits for the semesters before offering to manage them (RM-105)", async () => {
+    const fall = {
+      ...SEMESTERS[1],
+      academic_period_id: period.id,
+      academic_period_code: period.code,
+    };
+    mockApi({
+      ...organization,
+      "GET /api/v1/semesters": [
+        () => problem(503, "service_unavailable", "Service unavailable."),
+        () => json(200, { items: [fall] }),
+      ],
+    });
+    renderAt("/research-administration");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The organization couldn't be loaded");
+    // Never an empty list or the add form while the semesters are unknown.
+    expect(screen.queryByText(/No semesters yet/)).toBeNull();
+    expect(screen.queryByText("Add a semester")).toBeNull();
+
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    const list = await screen.findByRole("list", {
+      name: "Semesters of 2026-27",
+    });
+    const [row] = within(list).getAllByRole("listitem");
+    expect(row).toHaveTextContent("Fall 2026");
   });
 });

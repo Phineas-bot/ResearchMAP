@@ -12,7 +12,6 @@ import type { Me } from "../identity/api";
 import type { SemesterSummary } from "../semesters/api";
 import { useSemesters } from "../semesters/filters";
 import {
-  changeSemester,
   createProposal,
   type ProposalDetail,
   proposalKeys,
@@ -110,16 +109,8 @@ export function EditProposalPage({ me }: { me: Me }) {
   const semesters = useSemesters(true);
   const openSaved = useOpenSaved();
   const mutation = useMutation({
-    mutationFn: async ({
-      semesterId,
-      ...input
-    }: Parameters<typeof saveRevision>[2] & { semesterId: string | null }) => {
-      // The semester belongs to the proposal, not to a revision: change it first.
-      if (semesterId) {
-        await changeSemester(me.csrf_token, proposalId, semesterId);
-      }
-      return saveRevision(me.csrf_token, proposalId, input);
-    },
+    mutationFn: (input: Parameters<typeof saveRevision>[2]) =>
+      saveRevision(me.csrf_token, proposalId, input),
     onSuccess: openSaved,
   });
 
@@ -220,8 +211,10 @@ export function EditProposalPage({ me }: { me: Me }) {
             error={stale ? null : mutation.error}
             onSubmit={(values) =>
               mutation.mutateAsync({
-                semesterId:
-                  values.semester_id === own?.id ? null : values.semester_id,
+                // One request: the revision and the semester are saved together.
+                ...(values.semester_id === own?.id
+                  ? {}
+                  : { semester_id: values.semester_id }),
                 base_version_number: data.current_version_number,
                 title: values.title,
                 abstract: values.abstract,
