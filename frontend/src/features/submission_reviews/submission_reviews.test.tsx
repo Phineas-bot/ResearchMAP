@@ -426,7 +426,9 @@ describe("submission review workspace", () => {
       "/api/v1/submission-versions/target/file#page=12",
     );
     expect(
-      screen.getByText(/Paraphrase: confirmed ≥ 0.50 and each passage implies/),
+      screen.getByText(
+        /Paraphrase: confirmed ≥ 0.50 and the source passage implies this submission's ≥ 0.50 \(one direction/,
+      ),
     ).toBeInTheDocument();
     // The earlier chunk report stays in the history, marked as the earlier method.
     expect(screen.getByText("Earlier method")).toBeInTheDocument();

@@ -788,13 +788,26 @@ def explain(connection: Connection, job: ClaimedJob, gateway: AIGateway) -> None
             return  # AI is off here: the report simply has no explanations.
         if isinstance(result, AISucceeded):
             output: Any = result.output
-            values: dict[str, Any] = {
-                "status": "COMPLETE",
-                "explanation": readable_explanation(str(output.explanation)),
-                "citations": [str(item) for item in output.source_references],
-                "provenance": _call_provenance(result.provenance, result.provenance.output_sha256),
-                "unavailable_reason": None,
-            }
+            provenance = _call_provenance(result.provenance, result.provenance.output_sha256)
+            cited = {str(item) for item in output.source_references}
+            # The report says an explanation cites both passages, so it must cite exactly
+            # those two: one side alone, or the label input, would leave a claim unsupported.
+            if cited == {target_ref, source_ref}:
+                values: dict[str, Any] = {
+                    "status": "COMPLETE",
+                    "explanation": readable_explanation(str(output.explanation)),
+                    "citations": sorted(cited),
+                    "provenance": provenance,
+                    "unavailable_reason": None,
+                }
+            else:
+                values = {
+                    "status": "UNAVAILABLE",
+                    "explanation": None,
+                    "citations": [],
+                    "provenance": provenance,
+                    "unavailable_reason": "invalid_output",
+                }
         else:
             values = {
                 "status": "UNAVAILABLE",

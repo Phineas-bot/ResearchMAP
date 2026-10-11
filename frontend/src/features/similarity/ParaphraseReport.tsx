@@ -197,8 +197,9 @@ function thresholds(configuration: Record<string, unknown>): string | null {
   const fixed = (value: number) => value.toFixed(2);
   return (
     `Verbatim: shared wording ≥ ${fixed(values.verbatim_overlap)}. ` +
-    `Paraphrase: confirmed ≥ ${fixed(values.paraphrase_score)} and each passage implies ` +
-    `the other ≥ ${fixed(values.entailment_score)}. ` +
+    `Paraphrase: confirmed ≥ ${fixed(values.paraphrase_score)} and the source passage ` +
+    `implies this submission's ≥ ${fixed(values.entailment_score)} (one direction: a ` +
+    `paraphrase may leave out details of its source). ` +
     `Related topic: meaning ≥ ${fixed(values.related_cosine)}.`
   );
 }
@@ -288,8 +289,9 @@ export function ParaphraseReport({ report }: { report: SimilarityReport }) {
           <dt>Models</dt>
           <dd>
             BGE-M3 finds candidates, the BGE reranker confirms them, and a
-            multilingual entailment model checks that each passage says what the
-            other says. All run on ResearchMAP's own servers.
+            multilingual entailment model checks that the source passage
+            supports what this submission's passage says. All run on
+            ResearchMAP's own servers.
           </dd>
           {rule ? (
             <>

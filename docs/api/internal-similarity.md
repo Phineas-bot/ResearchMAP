@@ -86,7 +86,7 @@ reports keep `submission-chunk-cosine-v1` and their `matches`; a rerun gives a v
 | `compared_characters` | Characters of the target's compared pieces |
 | `sources[]` | One per visible source project, strongest label first: `title`, `research_type`, `same_research_work`, `strongest_label`, `coverage`, `pair_count` and `pairs` (at most 5) |
 | `sources[].pairs[]` | `label`, `word_overlap`, `cosine`, `confirmation_score`, `entailment_score`, both languages, both texts and page locations, file URLs, and `explanation` |
-| `explanation` | `COMPLETE` with `text`, `citations` and provider, model, policy version and egress; or `UNAVAILABLE` with a reason. `null` while none exists or when AI is off |
+| `explanation` | `COMPLETE` with `text`, `citations` (exactly the two passages) and provider, model, policy version and egress; or `UNAVAILABLE` with a reason. A reply that doesn't cite exactly both passages is not kept: it is `UNAVAILABLE` with `invalid_output`. `null` while none exists or when AI is off |
 | `stage_timings` | Milliseconds per stage and piece, candidate and confirmation counts |
 
 Hidden sources contribute nothing: no group, pair, explanation or coverage. `matches` is

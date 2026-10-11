@@ -88,10 +88,12 @@ class ExplainingProvider:
     model: str = "fake-model"
     model_revision: str = "rev-1"
     calls: list[ProviderCall] = field(default_factory=list[ProviderCall])
+    # Which inputs the reply cites: both passages by default.
+    cite: tuple[int, ...] = (0, 1)
 
     def complete(self, call: ProviderCall, timeout_seconds: float) -> ProviderReply:
         self.calls.append(call)
-        cited = [item.reference for item in call.inputs[:2]]
+        cited = [call.inputs[index].reference for index in self.cite]
         content = json.dumps(
             {
                 "explanation": "Both passages report the same result in the same words.",
@@ -238,6 +240,35 @@ def test_labelled_groups_coverage_and_explanations_follow_what_the_viewer_may_se
             .all()
         )
     assert "similarity.explained" in actions
+
+
+@pytest.mark.parametrize("cite", [(0, 2), (1,)], ids=["passage-and-label", "one-passage"])
+def test_an_explanation_must_cite_both_passages(
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
+    cite: tuple[int, ...],
+) -> None:
+    document = f"Chapter 1 Introduction\n{HEATING}\n"
+    _submitted(app_factory, database, submission_store, document)
+    _run(database)
+    target = _submitted(app_factory, database, submission_store, document)
+    _run(
+        database,
+        AIGateway(
+            ExplainingProvider(cite=cite),  # type: ignore[arg-type]
+            GatewayConfiguration(max_attempts=1, retry_backoff_seconds=0),
+        ),
+    )
+
+    [group] = _report(Actor(app_factory(), "researcher"), target["id"])["sources"]
+    explanation = group["pairs"][0]["explanation"]
+    # Not stored as an explanation: the report would claim support it doesn't have.
+    assert explanation["status"] == "UNAVAILABLE"
+    assert explanation["unavailable_reason"] == "invalid_output"
+    assert explanation["text"] is None
+    assert explanation["citations"] == []
 
 
 def test_a_report_waits_for_pieces_without_using_attempts_then_reports_not_ready(
