@@ -496,37 +496,6 @@ a.brand__product:hover {
   background: var(--color-sunken);
 }
 
-/* Service status */
-.service-status__summary {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-}
-
-.dependency-list {
-  list-style: none;
-}
-
-.dependency {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--color-hairline);
-}
-
-.dependency__name {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-}
-
-.dependency__detail {
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-}
-
 @media (max-width: 960px) {
   .split {
     grid-template-columns: minmax(0, 1fr);
