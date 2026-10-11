@@ -41,11 +41,18 @@ export function ErrorSummary({
   children?: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const focused = useRef(0);
   const titleId = useId();
+  const shown = items.length > 0;
 
+  // The new focusKey and the problems can arrive in separate renders, in either
+  // order: focus once both are here, and once per focusKey.
   useEffect(() => {
-    if (focusKey > 0) ref.current?.focus();
-  }, [focusKey]);
+    if (focusKey > focused.current && shown && ref.current) {
+      ref.current.focus();
+      focused.current = focusKey;
+    }
+  }, [focusKey, shown]);
 
   if (items.length === 0) return null;
   const count = items.length === 1 ? "1 problem" : `${items.length} problems`;

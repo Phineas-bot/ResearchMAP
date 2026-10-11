@@ -93,9 +93,15 @@ curl --fail --silent --show-error --cookie "${cookie_jar}" "${frontend_api}/me" 
 
 # A researcher drafts a proposal; earlier revisions stay readable and private.
 researcher_csrf="$(sed -E 's/.*"csrf_token":"([^"]+)".*/\1/' <<<"${researcher_me}")"
+# It needs a current or upcoming semester (RM-105): the one the form pre-selects.
+semesters="$(curl --fail --silent --show-error --cookie "${cookie_jar}" \
+  "${frontend_api}/semesters?selectable=true")"
+semester_id="$(grep -oE '\{"id":"[^"]+"[^{}]*"default":true\}' <<<"${semesters}" \
+  | sed -E 's/^\{"id":"([^"]+)".*/\1/')"
+test -n "${semester_id}"
 proposal="$(curl --fail --silent --show-error --cookie "${cookie_jar}" \
   --header 'Content-Type: application/json' --header "X-CSRF-Token: ${researcher_csrf}" \
-  --data '{"research_type":"BSC_PROJECT","title":"Smoke draft","keywords":["smoke"]}' \
+  --data '{"research_type":"BSC_PROJECT","semester_id":"'"${semester_id}"'","title":"Smoke draft","keywords":["smoke"]}' \
   "${frontend_api}/proposals")"
 proposal_id="$(sed -E 's/^\{"id":"([^"]+)".*/\1/' <<<"${proposal}")"
 first_revision_id="$(sed -E 's/.*"current_revision":\{"id":"([^"]+)".*/\1/' <<<"${proposal}")"
