@@ -12,7 +12,8 @@ const LEAD = "Theses, projects and faculty research";
  * areas of every faculty (RM-114, approved on #127). There is no separate pause button:
  * the words are the control. They stop while the pointer is over them, and a click or
  * Enter stops them until the next one. Screen readers
- * hear one fixed sentence. With reduced motion, or a single area, the words stay still.
+ * hear one fixed sentence. With reduced motion, or a single area, the words stay still;
+ * with no published areas there is no line.
  */
 export function ChangingAreas({ areas }: { areas: readonly string[] }) {
   const reduce = useReducedMotion();
@@ -41,9 +42,8 @@ export function ChangingAreas({ areas }: { areas: readonly string[] }) {
     return () => window.clearTimeout(timer);
   }, [leaving]);
 
-  if (areas.length === 0) {
-    return <p className="home-hero__lede">{LEAD}.</p>;
-  }
+  // Without published areas the line would only repeat the introduction.
+  if (areas.length === 0) return null;
   const area = areas[index % areas.length] ?? areas[0];
   const words = (
     <>

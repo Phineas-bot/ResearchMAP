@@ -550,4 +550,19 @@ describe("homepage refresh (RM-114)", () => {
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });
+
+  it("leaves out the changing line when nothing lists a research area", async () => {
+    mockApi({
+      "GET /api/v1/me": signedOut,
+      ...publicData(2),
+      "GET /api/v1/public/research-areas": () => json(200, { items: [] }),
+    });
+    renderAt("/");
+
+    await screen.findByRole("list", { name: "Recently published research" });
+    expect(
+      screen.queryByText(/Theses, projects and faculty research on/),
+    ).toBeNull();
+    expect(screen.queryByText(/research areas\.$/)).toBeNull();
+  });
 });
