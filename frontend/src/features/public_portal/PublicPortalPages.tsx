@@ -29,6 +29,8 @@ import {
   researchType,
   VISIBILITY,
 } from "./format";
+import { PublicFooter } from "./PublicFooter";
+import { publicSiteFromEnv } from "./site";
 
 export const PUBLIC_HOME = "/public/research";
 /** A light frame for anonymous visitors: no session is read or required. */
@@ -49,6 +51,7 @@ export function PublicLayout() {
       <main id="content" className="public__main" tabIndex={-1}>
         <Outlet />
       </main>
+      <PublicFooter site={publicSiteFromEnv(import.meta.env)} />
     </div>
   );
 }

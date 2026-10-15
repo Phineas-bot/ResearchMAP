@@ -45,6 +45,11 @@ import {
 import { CollaborationPage } from "../features/collaboration/CollaborationPage";
 import { HomePage } from "../features/public_portal/HomePage";
 import {
+  DocsPage,
+  PrivacyPage,
+  TermsPage,
+} from "../features/public_portal/ReadingPages";
+import {
   PublicLayout,
   PublicRecordPage,
   PublicSearchPage,
@@ -235,6 +240,12 @@ export function AppRoutes() {
         <Route path="research" element={<PublicSearchPage />} />
         <Route path="research/:identifier" element={<PublicRecordPage />} />
         <Route path="*" element={<Navigate to="research" replace />} />
+      </Route>
+      {/* RM-116: the user guide, privacy notice and terms, for everyone. */}
+      <Route element={<PublicLayout />}>
+        <Route path="/docs" element={<DocsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
       </Route>
       <Route path="/*" element={<RequireSession />} />
     </Routes>

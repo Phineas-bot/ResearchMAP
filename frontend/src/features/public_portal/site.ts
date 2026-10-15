@@ -6,6 +6,9 @@
 export interface PublicSite {
   introduction: string | null;
   contactEmail: string | null;
+  /** The footer's phone number and address lines (RM-116). */
+  contactPhone: string | null;
+  contactAddress: string[];
   privacyUrl: string | null;
   accessibilityUrl: string | null;
   /**
@@ -77,6 +80,8 @@ export function insidePhotoFrom(value: string | undefined): HeroPhoto | null {
 export function publicSiteFromEnv(env: {
   VITE_PUBLIC_INTRODUCTION?: string;
   VITE_PUBLIC_CONTACT_EMAIL?: string;
+  VITE_PUBLIC_CONTACT_PHONE?: string;
+  VITE_PUBLIC_CONTACT_ADDRESS?: string;
   VITE_PUBLIC_PRIVACY_URL?: string;
   VITE_PUBLIC_ACCESSIBILITY_URL?: string;
   VITE_PUBLIC_HERO_PHOTOS?: string;
@@ -85,6 +90,12 @@ export function publicSiteFromEnv(env: {
   return {
     introduction: setting(env.VITE_PUBLIC_INTRODUCTION),
     contactEmail: setting(env.VITE_PUBLIC_CONTACT_EMAIL),
+    contactPhone: setting(env.VITE_PUBLIC_CONTACT_PHONE),
+    // Address lines separated by "|", such as "1 Main Street | Yaoundé, Cameroon".
+    contactAddress: (setting(env.VITE_PUBLIC_CONTACT_ADDRESS) ?? "")
+      .split("|")
+      .map((line) => line.trim())
+      .filter(Boolean),
     privacyUrl: setting(env.VITE_PUBLIC_PRIVACY_URL),
     accessibilityUrl: setting(env.VITE_PUBLIC_ACCESSIBILITY_URL),
     heroPhotos: heroPhotosFrom(env.VITE_PUBLIC_HERO_PHOTOS),

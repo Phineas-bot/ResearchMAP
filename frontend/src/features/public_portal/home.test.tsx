@@ -320,11 +320,11 @@ describe("public homepage (RM-097)", () => {
       }),
     ).toHaveAttribute("href", "mailto:research@ictuniversity.edu.cm");
     expect(
-      within(footer).getByRole("link", { name: "Privacy notice" }),
+      within(footer).getByRole("link", { name: "Privacy" }),
     ).toHaveAttribute("href", "https://ictuniversity.edu.cm/privacy");
     // Not set, so not shown.
     expect(
-      within(footer).queryByRole("link", { name: "Accessibility statement" }),
+      within(footer).queryByRole("link", { name: "Accessibility" }),
     ).toBeNull();
   });
 
