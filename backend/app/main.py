@@ -32,8 +32,11 @@ from app.integrations.public import (
     MailSender,
     MailSettings,
     RepositoryProvider,
+    ScholarlyLiteratureProvider,
+    ScholarlySettings,
     build_ai_gateway,
     build_mail_sender,
+    build_scholarly_provider,
 )
 from app.intelligence.embeddings import (
     EmbedderProvider,
@@ -52,6 +55,7 @@ from app.research_knowledge.classification_routes import router as classificatio
 from app.research_knowledge.coverage_routes import router as research_coverage_router
 from app.research_knowledge.discovery_routes import router as research_discovery_router
 from app.research_knowledge.graph_adapter import GraphStore
+from app.research_knowledge.literature_routes import router as literature_router
 from app.research_knowledge.routes import router as research_knowledge_router
 from app.research_knowledge.search_routes import router as research_search_router
 from app.research_knowledge.taxonomy_routes import router as taxonomy_router
@@ -124,6 +128,8 @@ def create_app(
     password_reset: PasswordResetSettings | None = None,
     mail_sender: MailSender | None = None,
     agent_access: AgentAccessSettings | None = None,
+    scholarly_provider: ScholarlyLiteratureProvider | None = None,
+    scholarly_settings: ScholarlySettings | None = None,
 ) -> FastAPI:
     runtime = settings or RuntimeSettings.from_environment()
     app = FastAPI(
@@ -191,6 +197,10 @@ def create_app(
     app.state.mail_sender = mail_sender
     # User-directed agent access (RM-098, ADR-016): off unless AGENT_ACCESS_ENABLED is set.
     app.state.agent_access = agent_access or AgentAccessSettings.from_environment()
+    # Published literature from OpenAlex (RM-115, ADR-019): off unless SCHOLARLY_PROVIDER is set.
+    app.state.scholarly_provider = scholarly_provider or build_scholarly_provider(
+        scholarly_settings or ScholarlySettings.from_environment()
+    )
     app.include_router(system_router, prefix="/api/v1/system", tags=["system"])
     app.include_router(identity_router, prefix="/api/v1", tags=["identity"])
     app.include_router(notifications_router, prefix="/api/v1", tags=["notifications"])
@@ -202,6 +212,7 @@ def create_app(
     app.include_router(public_research_router, prefix="/api/v1/public", tags=["public research"])
     app.include_router(research_lifecycle_router, prefix="/api/v1", tags=["proposals"])
     app.include_router(research_knowledge_router, prefix="/api/v1", tags=["related work"])
+    app.include_router(literature_router, prefix="/api/v1", tags=["published literature"])
     app.include_router(research_search_router, prefix="/api/v1", tags=["research search"])
     app.include_router(ai_assistance_router, prefix="/api/v1", tags=["AI assistance"])
     app.include_router(research_discovery_router, prefix="/api/v1", tags=["research discovery"])

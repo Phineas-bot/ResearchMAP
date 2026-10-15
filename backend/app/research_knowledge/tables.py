@@ -487,3 +487,59 @@ ai_assistance_reports = Table(
     # The newest provider outcome, for the shared assistance state.
     Index("ix_ai_assistance_reports_completed", "completed_at"),
 )
+
+
+# RM-115 (ADR-019): published literature from OpenAlex, searched on the owner's request.
+# External, advisory evidence: never authoritative for any ResearchMAP record.
+literature_searches = Table(
+    "literature_searches",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("proposal_id", Uuid(), ForeignKey("research_proposals.id"), nullable=False),
+    Column("proposal_version_id", Uuid(), ForeignKey("proposal_versions.id"), nullable=False),
+    Column("requested_by", Uuid(), ForeignKey("users.id"), nullable=False),
+    Column("requested_at", _TIMESTAMP, nullable=False),
+    Column("job_id", Uuid(), ForeignKey("background_jobs.id"), nullable=False),
+    Column("provider", String(30), nullable=False),
+    Column("adapter_version", String(50), nullable=False),
+    # Exactly what was sent: the revision's title and keywords (policy §4.3).
+    Column("query_title", Text(), nullable=False),
+    Column("query_keywords", _JSON, nullable=False),
+    Column("query_text", Text(), nullable=False),
+    Column("status", String(20), nullable=False),
+    Column("failure_kind", String(30)),
+    Column("total_results", Integer()),
+    Column("completed_at", _TIMESTAMP),
+    CheckConstraint("status IN ('queued', 'completed', 'failed')", name="status"),
+    CheckConstraint(
+        "failure_kind IS NULL OR failure_kind IN ('unavailable', 'rate_limited', 'rejected')",
+        name="failure_kind",
+    ),
+    CheckConstraint("(status = 'failed') = (failure_kind IS NOT NULL)", name="failure_state"),
+    CheckConstraint("(status = 'queued') = (completed_at IS NULL)", name="completion"),
+    Index("ix_literature_searches_proposal", "proposal_id", "requested_at"),
+    Index("ix_literature_searches_version", "proposal_version_id", "requested_at"),
+)
+
+literature_search_results = Table(
+    "literature_search_results",
+    metadata,
+    Column(
+        "search_id",
+        Uuid(),
+        ForeignKey("literature_searches.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("rank", Integer(), primary_key=True),
+    Column("provider_work_id", Text(), nullable=False),
+    Column("doi", Text()),
+    Column("title", Text(), nullable=False),
+    Column("authors", _JSON, nullable=False),
+    Column("author_count", Integer(), nullable=False),
+    Column("publication_year", Integer()),
+    Column("venue", Text()),
+    Column("cited_by_count", Integer(), nullable=False),
+    Column("open_access_url", Text()),
+    Column("landing_url", Text(), nullable=False),
+    CheckConstraint("rank >= 1", name="rank"),
+)

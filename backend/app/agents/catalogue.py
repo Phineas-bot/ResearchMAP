@@ -276,6 +276,20 @@ OPERATIONS: tuple[Operation, ...] = (
         R,
         "Related-work checks your role can see.",
     ),
+    _op(
+        "find_published_literature",
+        "POST",
+        "/proposal-versions/{version_id}/literature-searches",
+        W,
+        "Search OpenAlex for published literature on your proposal revision's title and keywords.",
+    ),
+    _op(
+        "get_published_literature",
+        "GET",
+        "/proposals/{proposal_id}/literature",
+        R,
+        "Your latest published-literature search of a proposal.",
+    ),
     # Research works, workflow and teams
     _op("list_research_works", "GET", "/research-works", R, "Research works your role can see."),
     _op(
