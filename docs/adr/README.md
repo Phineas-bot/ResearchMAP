@@ -22,5 +22,6 @@ ADRs capture durable architecture decisions. Historical decisions already approv
 | [016](016-user-directed-agent-access.md) | Accepted | User-directed AI agents work through MCP, and people confirm every decision |
 | [017](017-temporary-cloud-ai-for-demonstrations.md) | Accepted | A temporary cloud AI provider (Gemini) for demonstrations |
 | [018](018-multilingual-paraphrase-similarity.md) | Accepted | BGE-M3 everywhere, and paraphrase similarity confirmed by a reranker and entailment |
+| [019](019-openalex-published-literature.md) | Accepted | OpenAlex finds published literature for a proposal, from its title and keywords on the owner's request |
 
 Use [the template](template.md) for future decisions. Never renumber an existing ADR; supersede it with a new one.

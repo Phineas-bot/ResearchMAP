@@ -201,6 +201,23 @@ data class, **only** when a deployment explicitly sets `AI_GATEWAY_MODE=cloud`.
 - Using cloud AI with real institutional data needs a new owner decision and a revision
   of this section.
 
+### 4.3 Published literature from OpenAlex
+
+*Amendment approved by the project owner on 2026-10-15 (RM-115,
+[ADR-019](../adr/019-openalex-published-literature.md)).*
+
+OpenAlex is approved to receive one task and one data class:
+
+- **Task:** finding published literature related to a proposal.
+- **Data:** the title and keywords of one proposal revision, nothing else. The abstract,
+  methodology, files, names and identifiers are never sent.
+- **When:** only when the proposal's owner asks ("Find published literature"), and only
+  when a deployment sets `SCHOLARLY_PROVIDER=openalex`.
+
+Every call records the provider, adapter version, the exact query sent, the requester and
+the time. Results are external, attributed and advisory; they never become ResearchMAP
+records. All other tasks and data classes keep the no-egress default above.
+
 ## 5. Retention, deletion and archival
 
 V1 performs no automatic destructive deletion of authoritative research,
