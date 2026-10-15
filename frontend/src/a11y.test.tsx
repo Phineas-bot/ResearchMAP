@@ -500,7 +500,9 @@ describe("accessibility of the restyled screens", () => {
         "GET /api/v1/public/research-areas": () => json(200, { items: [] }),
       });
       renderAt("/public/research");
-      expect(await screen.findByLabelText("Appearance")).toBeInTheDocument();
+      expect(
+        await screen.findByRole("button", { name: "Appearance: System" }),
+      ).toBeInTheDocument();
       expect(await seriousViolations()).toEqual([]);
     } finally {
       delete document.documentElement.dataset.theme;
@@ -2021,11 +2023,35 @@ describe("accessibility of the restyled screens", () => {
         }),
     });
 
+    // RM-114: the hero photos, the changing research area, an open figure list, and
+    // the appearance button, in light and then dark.
+    vi.stubEnv(
+      "VITE_PUBLIC_HERO_PHOTOS",
+      JSON.stringify([
+        { src: "/institution/lab.jpg", alt: "Students building robots" },
+        { src: "/institution/hall.webp", alt: "Graduates in the hall" },
+      ]),
+    );
     renderAt("/");
-    await screen.findByRole("region", { name: "Key figures" });
-    await screen.findByRole("list", {
-      name: "Departments of Faculty of Science",
-    });
+    const figures = await screen.findByRole("region", { name: "Key figures" });
+    await screen.findByRole("list", { name: "Recently published research" });
+    await screen.findByRole("group", { name: "Photos from the university" });
+    screen.getByRole("button", { name: "Pause the changing research areas" });
+    screen.getByRole("button", { name: "Appearance: System" });
     expect(await seriousViolations()).toEqual([]);
+
+    fireEvent.click(
+      within(figures).getByRole("button", { name: "2 research areas" }),
+    );
+    await screen.findByRole("list", { name: "Research areas" });
+    expect(await seriousViolations()).toEqual([]);
+
+    document.documentElement.dataset.theme = "dark";
+    try {
+      expect(await seriousViolations()).toEqual([]);
+    } finally {
+      delete document.documentElement.dataset.theme;
+      vi.unstubAllEnvs();
+    }
   });
 });

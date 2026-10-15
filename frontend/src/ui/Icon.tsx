@@ -9,6 +9,20 @@ const PATHS = {
       <path d="M12 7.5v5.5M12 16.3v.2" />
     </>
   ),
+  /** System, Light or Dark (RM-114): a ring, its left half filled, with a centre disc
+   * that swaps them. Filled with even-odd, so it follows the text colour. */
+  appearance: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path
+        d="M12 3a9 9 0 0 0 0 18zM12 8.3a3.7 3.7 0 1 0 0 7.4a3.7 3.7 0 1 0 0-7.4z"
+        fill="currentColor"
+        fillRule="evenodd"
+        stroke="none"
+      />
+    </>
+  ),
+  arrowRight: <path d="M5 12h13M13 7l5 5-5 5" />,
   bell: (
     <>
       <path d="M7 10a5 5 0 0 1 10 0c0 5 2 6 2 6H5s2-1 2-6" />

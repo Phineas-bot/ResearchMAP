@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import indexHtml from "../../index.html?raw";
 import { json, me, mockApi, readiness, renderAt } from "../test/api";
-import { AppearanceSelect } from "../ui/AppearanceSelect";
+import { AppearanceMenu } from "../ui/AppearanceMenu";
 import {
   APPEARANCE_KEY,
   setAppearance,
@@ -117,15 +117,25 @@ describe("appearance (RM-109)", () => {
     ).toBeChecked();
   });
 
-  it("offers a compact choice in the public header", () => {
+  it("offers an icon-only button in the public header (RM-114)", async () => {
     device(false);
     startAppearance();
-    render(<AppearanceSelect />);
+    render(<AppearanceMenu />);
 
-    const select = screen.getByLabelText("Appearance");
-    expect(select).toHaveValue("system");
-    fireEvent.change(select, { target: { value: "dark" } });
+    const button = screen.getByRole("button", { name: "Appearance: System" });
+    expect(button).toHaveTextContent("");
+    fireEvent.keyDown(button, { key: "Enter" });
+    const options = await screen.findAllByRole("menuitemradio");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "System",
+      "Light",
+      "Dark",
+    ]);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Dark" }));
+
     expect(theme()).toBe("dark");
-    expect(select).toHaveValue("dark");
+    expect(
+      screen.getByRole("button", { name: "Appearance: Dark" }),
+    ).toBeInTheDocument();
   });
 });

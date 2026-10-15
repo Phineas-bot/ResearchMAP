@@ -104,6 +104,11 @@
   max-width: 10rem;
   height: 32px;
   object-fit: contain;
+  /* A logo with a white background sits on a light plate in dark mode (RM-114). */
+  padding: 2px var(--space-1-5);
+  border-radius: var(--radius-sm);
+  background: var(--color-logo-plate);
+  box-sizing: content-box;
 }
 
 .brand__institution {

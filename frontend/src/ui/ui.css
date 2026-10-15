@@ -1704,22 +1704,38 @@ textarea.input {
   }
 }
 
-/* Appearance select in the public headers (RM-109) */
-.appearance-select {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
+/* Appearance button in the public headers (RM-114): round and icon-only, opening
+   System, Light and Dark. */
+.appearance-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
 }
 
-.appearance-select__label {
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
+.appearance-button:hover {
+  border-color: var(--color-input-border);
+  background: var(--color-sunken);
 }
 
-.appearance-select .select__control {
-  min-height: var(--control-height);
-  height: var(--control-height);
-  padding-block: 0;
-  font-size: var(--text-sm);
+.appearance-button[data-state="open"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+@media (max-width: 640px) {
+  .appearance-button {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
 }

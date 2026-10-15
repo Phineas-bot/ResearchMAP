@@ -26,6 +26,8 @@
   --color-inverse-fill: var(--color-text);
   --color-inverse-text: var(--color-surface);
   --color-overlay: rgba(16, 34, 60, 0.36);
+  /* Behind the institution logo; dark mode gives a white-backed logo a light plate. */
+  --color-logo-plate: transparent;
 
   /* Accent (institution-overridable through --color-accent-base) */
   --color-accent-base: #0c6785;
@@ -157,6 +159,7 @@
   --color-text-muted: #9ba7b6;
   --color-input-border: #7b8899;
   --color-overlay: rgba(0, 0, 0, 0.6);
+  --color-logo-plate: #f4f6f8;
 
   /* Accent */
   --color-accent: color-mix(in srgb, var(--color-accent-base) 50%, #ffffff);
