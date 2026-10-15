@@ -222,17 +222,24 @@ export function KeyFigures({
                 </ul>
               </li>
             ))}
-            {organization.other_departments.map((department) => (
-              <li key={department.name}>
-                <CountRow
-                  to={publicSearchUrl({
-                    department: department.name,
-                    without_faculty: "true",
-                  })}
-                  {...department}
-                />
+            {organization.other_departments.length ? (
+              <li>
+                <p className="home-figure__group">Other departments</p>
+                <ul aria-label="Other departments">
+                  {organization.other_departments.map((department) => (
+                    <li key={department.name} className="home-figure__sub">
+                      <CountRow
+                        to={publicSearchUrl({
+                          department: department.name,
+                          without_faculty: "true",
+                        })}
+                        {...department}
+                      />
+                    </li>
+                  ))}
+                </ul>
               </li>
-            ))}
+            ) : null}
           </ul>
         </FigureList>
       </div>

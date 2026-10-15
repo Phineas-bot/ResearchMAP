@@ -2034,9 +2034,7 @@ describe("accessibility of the restyled screens", () => {
     );
     renderAt("/");
     const figures = await screen.findByRole("region", { name: "Key figures" });
-    await screen.findByRole("list", {
-      name: "Departments of Faculty of Science",
-    });
+    await screen.findByRole("list", { name: "Recently published research" });
     await screen.findByRole("group", { name: "Photos from the university" });
     screen.getByRole("button", { name: "Pause the changing research areas" });
     screen.getByRole("button", { name: "Appearance: System" });

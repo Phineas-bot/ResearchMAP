@@ -26,7 +26,6 @@ import {
   searchPublicResearch,
 } from "./api";
 import { ChangingAreas } from "./ChangingAreas";
-import { CountRow } from "./CountRow";
 import { outputType, publishedOn, researchType, VISIBILITY } from "./format";
 import { HeroSlideshow } from "./HeroSlideshow";
 import { KeyFigures } from "./KeyFigures";
@@ -48,17 +47,12 @@ const RECENT: PublicSearch = {
   page: 1,
   pageSize: 6,
 };
-const TOP_AREAS = 12;
 const WORKSPACE = "/workspace";
 
 const schema = z.object({
   query: z.string().trim().max(200, "Use 200 characters or fewer."),
 });
 type Values = z.infer<typeof schema>;
-
-function works(count: number): string {
-  return count === 1 ? "1 work" : `${count} works`;
-}
 
 /** Sign in, or the way back to the workspace; nothing while the session is unknown. */
 function EntryAction({ size }: { size?: "lg" }) {
@@ -253,136 +247,6 @@ function SectionHead({
   );
 }
 
-function Explore() {
-  const areas = useQuery({
-    queryKey: publicKeys.areas,
-    queryFn: ({ signal }) => getPublicAreas(signal),
-  });
-  const organization = useQuery({
-    queryKey: publicKeys.faculties,
-    queryFn: ({ signal }) => getPublicOrganization(signal),
-  });
-  const lead = <span className="muted">Number of published works</span>;
-  const top = [...(areas.data?.items ?? [])]
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-    .slice(0, TOP_AREAS);
-  const allAreas = areas.data?.items.length ?? 0;
-  const faculties = organization.data?.faculties ?? [];
-  const others = organization.data?.other_departments ?? [];
-
-  return (
-    <>
-      {areas.isPending ? (
-        <Skeleton label="Loading research areas…" rows={3} />
-      ) : areas.isError ? (
-        <ProblemNotice
-          error={areas.error}
-          title="Research areas couldn't be loaded"
-          fallback="Try again in a moment."
-          onRetry={() => void areas.refetch()}
-        />
-      ) : top.length ? (
-        <section className="home-section" aria-labelledby="home-areas">
-          <SectionHead
-            id="home-areas"
-            title="Explore by research area"
-            aside={lead}
-          />
-          <div className="panel home-explore">
-            <ul className="home-area-grid">
-              {top.map((area) => (
-                <li key={area.name}>
-                  <CountRow
-                    to={publicSearchUrl({ area: area.name })}
-                    {...area}
-                  />
-                </li>
-              ))}
-            </ul>
-            {allAreas > top.length ? (
-              <p className="home-explore__foot muted">
-                <span>
-                  The {top.length} areas with the most published works
-                </span>
-                <Link to={PUBLIC_HOME}>All {allAreas} research areas</Link>
-              </p>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-
-      {organization.isPending ? (
-        <Skeleton label="Loading faculties…" rows={3} />
-      ) : organization.isError ? (
-        <ProblemNotice
-          error={organization.error}
-          title="Faculties couldn't be loaded"
-          fallback="Try again in a moment."
-          onRetry={() => void organization.refetch()}
-        />
-      ) : faculties.length || others.length ? (
-        <section className="home-section" aria-labelledby="home-faculties">
-          <SectionHead
-            id="home-faculties"
-            title="Explore by faculty and department"
-            aside={lead}
-          />
-          <ul className="home-faculty-grid">
-            {faculties.map((faculty) => (
-              <li key={faculty.name} className="panel home-faculty">
-                <div className="home-faculty__head">
-                  <h3>
-                    <Link to={publicSearchUrl({ faculty: faculty.name })}>
-                      {faculty.name}
-                    </Link>
-                  </h3>
-                  <span className="muted">
-                    {works(faculty.count)} published
-                  </span>
-                </div>
-                <ul aria-label={`Departments of ${faculty.name}`}>
-                  {faculty.departments.map((department) => (
-                    <li key={department.name}>
-                      <CountRow
-                        to={publicSearchUrl({
-                          faculty: faculty.name,
-                          department: department.name,
-                        })}
-                        {...department}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-            {others.length ? (
-              <li className="panel home-faculty">
-                <div className="home-faculty__head">
-                  <h3>Other departments</h3>
-                  <span className="muted">Published without a faculty</span>
-                </div>
-                <ul aria-label="Other departments">
-                  {others.map((department) => (
-                    <li key={department.name}>
-                      <CountRow
-                        to={publicSearchUrl({
-                          department: department.name,
-                          without_faculty: "true",
-                        })}
-                        {...department}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ) : null}
-          </ul>
-        </section>
-      ) : null}
-    </>
-  );
-}
-
 function HomeFooter({ site }: { site: PublicSite }) {
   const institution = useInstitution();
   return (
@@ -490,8 +354,6 @@ export function HomePage() {
               </ul>
             )}
           </section>
-
-          {total > 0 ? <Explore /> : null}
 
           <section className="home-section" aria-labelledby="home-inside">
             <div className="panel home-inside">

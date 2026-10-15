@@ -124,34 +124,15 @@ describe("public homepage (RM-097)", () => {
       within(figures).getByRole("button", { name: "1 faculties represented" }),
     ).toBeInTheDocument();
 
-    // The 12 busiest areas, then a link to all of them.
-    const areas = await screen.findByRole("region", {
-      name: "Explore by research area",
-    });
-    const links = within(areas).getAllByRole("link");
-    expect(links[0]).toHaveAccessibleName("Area A 20 published works");
-    expect(links[0]).toHaveAttribute("href", "/public/research?area=Area+A");
-    expect(within(areas).queryByText("Area M")).not.toBeInTheDocument();
+    // The figure lists replace the explore sections (owner, 15 October 2026).
     expect(
-      within(areas).getByRole("link", { name: "All 14 research areas" }),
-    ).toHaveAttribute("href", "/public/research");
-
-    const faculties = screen.getByRole("region", {
-      name: "Explore by faculty and department",
-    });
+      screen.queryByRole("region", { name: "Explore by research area" }),
+    ).toBeNull();
     expect(
-      within(faculties).getByRole("link", { name: "Faculty of Science" }),
-    ).toHaveAttribute("href", "/public/research?faculty=Faculty+of+Science");
-    expect(
-      within(
-        within(faculties).getByRole("list", {
-          name: "Departments of Faculty of Science",
-        }),
-      ).getByRole("link"),
-    ).toHaveAttribute(
-      "href",
-      "/public/research?faculty=Faculty+of+Science&department=Computer+Science",
-    );
+      screen.queryByRole("region", {
+        name: "Explore by faculty and department",
+      }),
+    ).toBeNull();
 
     const banner = screen.getByRole("banner");
     expect(
@@ -184,7 +165,6 @@ describe("public homepage (RM-097)", () => {
     renderAt("/");
 
     await screen.findByRole("list", { name: "Recently published research" });
-    await screen.findByRole("region", { name: "Explore by research area" });
     expect(screen.queryByRole("region", { name: "Key figures" })).toBeNull();
   });
 
@@ -241,7 +221,7 @@ describe("public homepage (RM-097)", () => {
   it("links other departments only to research published without a faculty", async () => {
     mockApi({
       "GET /api/v1/me": signedOut,
-      ...publicData(3),
+      ...publicData(12),
       "GET /api/v1/public/faculties": () =>
         json(200, {
           faculties: [],
@@ -250,6 +230,10 @@ describe("public homepage (RM-097)", () => {
     });
     renderAt("/");
 
+    const figures = await screen.findByRole("region", { name: "Key figures" });
+    fireEvent.click(
+      within(figures).getByRole("button", { name: "0 faculties represented" }),
+    );
     const others = await screen.findByRole("list", {
       name: "Other departments",
     });
@@ -296,9 +280,7 @@ describe("public homepage (RM-097)", () => {
     expect(
       await screen.findByText("No research has been published yet"),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("region", { name: "Explore by research area" }),
-    ).toBeNull();
+    expect(screen.queryByRole("region", { name: "Key figures" })).toBeNull();
     cleanup();
 
     mockApi({
