@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { isApiProblemError } from "../../api/client";
 import { Badge } from "../../ui/Badge";
-import { AppearanceSelect } from "../../ui/AppearanceSelect";
+import { AppearanceMenu } from "../../ui/AppearanceMenu";
 import { Brand } from "../../ui/Brand";
 import { Button } from "../../ui/Button";
 import { Field, SelectInput } from "../../ui/Field";
@@ -43,7 +43,7 @@ export function PublicLayout() {
         <nav aria-label="Public research">
           <Link to={PUBLIC_HOME}>Browse research</Link>
           <Link to="/sign-in">Staff and student sign in</Link>
-          <AppearanceSelect />
+          <AppearanceMenu />
         </nav>
       </header>
       <main id="content" className="public__main" tabIndex={-1}>

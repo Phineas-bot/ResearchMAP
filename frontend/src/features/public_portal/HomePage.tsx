@@ -1,15 +1,16 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 
 import { useInstitution } from "../../design/institution";
 import { Badge } from "../../ui/Badge";
-import { AppearanceSelect } from "../../ui/AppearanceSelect";
 import { Brand } from "../../ui/Brand";
+import { AppearanceMenu } from "../../ui/AppearanceMenu";
 import { Button } from "../../ui/Button";
+import { cx } from "../../ui/cx";
 import { ErrorSummary } from "../../ui/ErrorSummary";
 import { summaryItems } from "../../ui/forms";
 import { Icon } from "../../ui/Icon";
@@ -18,14 +19,17 @@ import { useSession } from "../identity/session";
 import {
   getPublicAreas,
   getPublicOrganization,
-  type PublicCount,
   type PublicResearch,
   type PublicSearch,
   publicKeys,
   publicSearchUrl,
   searchPublicResearch,
 } from "./api";
+import { ChangingAreas } from "./ChangingAreas";
+import { CountRow } from "./CountRow";
 import { outputType, publishedOn, researchType, VISIBILITY } from "./format";
+import { HeroSlideshow } from "./HeroSlideshow";
+import { KeyFigures } from "./KeyFigures";
 import { PUBLIC_HOME } from "./PublicPortalPages";
 import {
   DEFAULT_INTRODUCTION,
@@ -54,26 +58,6 @@ type Values = z.infer<typeof schema>;
 
 function works(count: number): string {
   return count === 1 ? "1 work" : `${count} works`;
-}
-
-/** A plain number, read aloud as "74 published works". */
-function Count({ value }: { value: number }) {
-  return (
-    <span className="home-count">
-      {value}{" "}
-      <span className="visually-hidden">
-        published {value === 1 ? "work" : "works"}
-      </span>
-    </span>
-  );
-}
-
-function CountRow({ to, name, count }: PublicCount & { to: string }) {
-  return (
-    <Link className="count-row" to={to}>
-      <span className="count-row__name">{name}</span> <Count value={count} />
-    </Link>
-  );
 }
 
 /** Sign in, or the way back to the workspace; nothing while the session is unknown. */
@@ -133,14 +117,14 @@ function HomeHeader() {
             Browse research
           </Link>
           <EntryAction />
-          <AppearanceSelect />
+          <AppearanceMenu />
         </nav>
       </div>
     </header>
   );
 }
 
-function Hero({ site }: { site: PublicSite }) {
+function Hero({ site, areas }: { site: PublicSite; areas: readonly string[] }) {
   const institution = useInstitution();
   const navigate = useNavigate();
   const [focusKey, setFocusKey] = useState(0);
@@ -154,13 +138,24 @@ function Hero({ site }: { site: PublicSite }) {
   ];
   const error = form.formState.errors.query?.message;
   return (
-    <section className="home-hero" aria-labelledby="home-title">
+    <section
+      className={cx(
+        "home-hero",
+        site.heroPhotos.length > 0 && "home-hero--photos",
+      )}
+      aria-labelledby="home-title"
+    >
+      <HeroSlideshow
+        photos={site.heroPhotos}
+        label={`Photos from ${institution.name ?? "the university"}`}
+      />
       <div className="home-wrap home-hero__body">
         <h1 id="home-title">
           {institution.name
             ? `Research published at ${institution.name}`
             : "Published research"}
         </h1>
+        <ChangingAreas areas={areas} />
         <p className="home-hero__intro">
           {site.introduction ?? DEFAULT_INTRODUCTION}
         </p>
@@ -204,35 +199,6 @@ function Hero({ site }: { site: PublicSite }) {
           ) : null}
         </form>
       </div>
-    </section>
-  );
-}
-
-function KeyFigures({
-  works: total,
-  areas,
-  faculties,
-}: {
-  works: number;
-  areas: number;
-  faculties: number;
-}) {
-  return (
-    <section className="home-figures" aria-label="Key figures">
-      <dl className="home-wrap home-figures__list">
-        <div className="home-figure">
-          <dt>published works</dt>
-          <dd>{total}</dd>
-        </div>
-        <div className="home-figure">
-          <dt>research areas</dt>
-          <dd>{areas}</dd>
-        </div>
-        <div className="home-figure">
-          <dt>faculties represented</dt>
-          <dd>{faculties}</dd>
-        </div>
-      </dl>
     </section>
   );
 }
@@ -465,6 +431,14 @@ export function HomePage() {
     queryFn: ({ signal }) => getPublicOrganization(signal),
   });
   const total = recent.data?.total ?? 0;
+  // The published research areas, busiest first, for the changing line in the hero.
+  const areaNames = useMemo(
+    () =>
+      [...(areas.data?.items ?? [])]
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+        .map((area) => area.name),
+    [areas.data],
+  );
 
   return (
     <div className="home">
@@ -473,12 +447,12 @@ export function HomePage() {
       </a>
       <HomeHeader />
       <main id="content" className="home__main" tabIndex={-1}>
-        <Hero site={site} />
+        <Hero site={site} areas={areaNames} />
         {total >= KEY_FIGURES_FROM && areas.data && organization.data ? (
           <KeyFigures
             works={total}
-            areas={areas.data.items.length}
-            faculties={organization.data.faculties.length}
+            areas={areas.data.items}
+            organization={organization.data}
           />
         ) : null}
         <div className="home-wrap home__sections">
@@ -521,6 +495,16 @@ export function HomePage() {
 
           <section className="home-section" aria-labelledby="home-inside">
             <div className="panel home-inside">
+              {site.insidePhoto ? (
+                <div className="home-inside__photo">
+                  <img
+                    src={site.insidePhoto.src}
+                    alt={site.insidePhoto.alt}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+              ) : null}
               <div className="home-inside__text">
                 <h2 id="home-inside">For students and staff</h2>
                 <InsideText />

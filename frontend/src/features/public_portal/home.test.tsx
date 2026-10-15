@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   screen,
@@ -17,9 +18,13 @@ import {
   signedOut,
 } from "../../test/api";
 import type { PublicResearch } from "./api";
+import { AREA_MS } from "./ChangingAreas";
+import { SLIDE_MS } from "./HeroSlideshow";
+import { heroPhotosFrom } from "./site";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -74,6 +79,15 @@ function publicData(total: number): Record<string, Handler> {
   };
 }
 
+const PHOTOS = [
+  { src: "/institution/lab.jpg", alt: "Students building robots in the lab" },
+  { src: "/institution/hall.webp", alt: "Graduates filling the hall" },
+  {
+    src: "/institution/stage.webp",
+    alt: "A graduate receiving her certificate",
+  },
+];
+
 describe("public homepage (RM-097)", () => {
   it("shows published research to a signed-out visitor", async () => {
     mockApi({
@@ -100,9 +114,15 @@ describe("public homepage (RM-097)", () => {
     );
 
     const figures = await screen.findByRole("region", { name: "Key figures" });
-    expect(figures).toHaveTextContent("published works248");
-    expect(figures).toHaveTextContent("research areas14");
-    expect(figures).toHaveTextContent("faculties represented1");
+    expect(
+      within(figures).getByRole("link", { name: "248 published works" }),
+    ).toHaveAttribute("href", "/public/research");
+    expect(
+      within(figures).getByRole("button", { name: "14 research areas" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(
+      within(figures).getByRole("button", { name: "1 faculties represented" }),
+    ).toBeInTheDocument();
 
     // The 12 busiest areas, then a link to all of them.
     const areas = await screen.findByRole("region", {
@@ -357,5 +377,177 @@ describe("public homepage (RM-097)", () => {
     );
     const last = seen[seen.length - 1];
     expect(last.searchParams.has("faculty")).toBe(false);
+  });
+});
+
+describe("homepage refresh (RM-114)", () => {
+  it("opens the figure lists on hover and pins them on a click", async () => {
+    mockApi({ "GET /api/v1/me": signedOut, ...publicData(248) });
+    renderAt("/");
+
+    const figures = await screen.findByRole("region", { name: "Key figures" });
+    const areas = within(figures).getByRole("button", {
+      name: "14 research areas",
+    });
+    fireEvent.pointerEnter(areas.parentElement as HTMLElement);
+    const list = await screen.findByRole("list", { name: "Research areas" });
+    expect(areas).toHaveAttribute("aria-expanded", "true");
+    const rows = within(list).getAllByRole("link");
+    expect(rows).toHaveLength(14);
+    expect(rows[0]).toHaveAccessibleName("Area A 20 published works");
+    expect(rows[0]).toHaveAttribute("href", "/public/research?area=Area+A");
+    // Hover isn't enough to keep it: moving away closes it.
+    fireEvent.pointerLeave(areas.parentElement as HTMLElement);
+    await waitFor(() =>
+      expect(screen.queryByRole("list", { name: "Research areas" })).toBeNull(),
+    );
+
+    // A click (or tap, or Enter) opens and pins it; moving away leaves it open.
+    fireEvent.click(areas);
+    await screen.findByRole("list", { name: "Research areas" });
+    fireEvent.pointerLeave(areas.parentElement as HTMLElement);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(screen.getByRole("list", { name: "Research areas" })).toBeVisible();
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: "Escape",
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("list", { name: "Research areas" })).toBeNull(),
+    );
+
+    fireEvent.click(
+      within(figures).getByRole("button", { name: "1 faculties represented" }),
+    );
+    const faculties = await screen.findByRole("list", {
+      name: "Faculties and departments",
+    });
+    const departments = within(faculties).getByRole("list", {
+      name: "Departments of Faculty of Science",
+    });
+    expect(within(departments).getByRole("link")).toHaveAttribute(
+      "href",
+      "/public/research?faculty=Faculty+of+Science&department=Computer+Science",
+    );
+    expect(
+      screen.getByRole("link", { name: "Browse all research" }),
+    ).toHaveAttribute("href", "/public/research");
+  });
+
+  it("changes the research area until the words are clicked", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    mockApi({ "GET /api/v1/me": signedOut, ...publicData(248) });
+    renderAt("/");
+
+    expect(
+      await screen.findByText(
+        "Theses, projects and faculty research in 14 research areas.",
+      ),
+    ).toHaveClass("visually-hidden");
+    const words = screen.getByRole("button", {
+      name: "Pause the changing research areas",
+    });
+    expect(words).toHaveTextContent("Area A");
+    act(() => vi.advanceTimersByTime(AREA_MS));
+    expect(words).toHaveTextContent("Area B");
+
+    fireEvent.click(words);
+    expect(words).toHaveAccessibleName("Resume the changing research areas");
+    act(() => vi.advanceTimersByTime(AREA_MS * 3));
+    expect(words).toHaveTextContent("Area B");
+    expect(words).not.toHaveTextContent("Area C");
+  });
+
+  it("keeps the research area still with reduced motion", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((query: string) => ({
+        matches: query.includes("reduce"),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })),
+    );
+    mockApi({ "GET /api/v1/me": signedOut, ...publicData(248) });
+    renderAt("/");
+
+    await screen.findByText(
+      "Theses, projects and faculty research in 14 research areas.",
+    );
+    expect(
+      screen.queryByRole("button", { name: /changing research areas/ }),
+    ).toBeNull();
+  });
+
+  it("shows the configured photos as a slideshow beside the text", async () => {
+    vi.stubEnv("VITE_PUBLIC_HERO_PHOTOS", JSON.stringify(PHOTOS));
+    vi.stubEnv(
+      "VITE_PUBLIC_INSIDE_PHOTO",
+      JSON.stringify({ src: "/institution/staff.webp", alt: "Staff in gowns" }),
+    );
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    mockApi({ "GET /api/v1/me": signedOut, ...publicData(12) });
+    renderAt("/");
+
+    const photos = await screen.findByRole("group", {
+      name: "Photos from the university",
+    });
+    expect(
+      within(photos).getByRole("img", { name: PHOTOS[0]!.alt }),
+    ).toBeInTheDocument();
+    // Only the current photo is announced.
+    expect(within(photos).getAllByRole("img")).toHaveLength(1);
+    const dots = within(
+      screen.getByRole("group", { name: "Choose a photo" }),
+    ).getAllByRole("button");
+    expect(dots.map((dot) => dot.getAttribute("aria-label"))).toEqual([
+      "Photo 1 of 3",
+      "Photo 2 of 3",
+      "Photo 3 of 3",
+    ]);
+    expect(dots[0]).toHaveAttribute("aria-current", "true");
+
+    act(() => vi.advanceTimersByTime(SLIDE_MS));
+    expect(dots[1]).toHaveAttribute("aria-current", "true");
+    expect(
+      within(photos).getByRole("img", { name: PHOTOS[1]!.alt }),
+    ).toBeInTheDocument();
+
+    const inside = screen.getByRole("region", {
+      name: "For students and staff",
+    });
+    expect(
+      within(inside).getByRole("img", { name: "Staff in gowns" }),
+    ).toHaveAttribute("src", "/institution/staff.webp");
+
+    // A dot chooses a photo and stops the slideshow.
+    fireEvent.click(dots[2]!);
+    act(() => vi.advanceTimersByTime(SLIDE_MS * 2));
+    expect(dots[2]).toHaveAttribute("aria-current", "true");
+  });
+
+  it("keeps the plain hero without photos, and drops unusable ones", async () => {
+    mockApi({ "GET /api/v1/me": signedOut, ...publicData(12) });
+    renderAt("/");
+
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("group", { name: /Photos from/ })).toBeNull();
+    expect(
+      within(
+        screen.getByRole("region", { name: "For students and staff" }),
+      ).queryByRole("img"),
+    ).toBeNull();
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(heroPhotosFrom("not json")).toEqual([]);
+    expect(
+      heroPhotosFrom(
+        JSON.stringify([
+          { src: "/institution/lab.jpg", alt: "The lab" },
+          { src: "javascript:alert(1)", alt: "Bad" },
+          { src: "/institution/hall.webp" },
+        ]),
+      ),
+    ).toEqual([{ src: "/institution/lab.jpg", alt: "The lab" }]);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

@@ -4,6 +4,17 @@ services:
   frontend:
     build:
       context: ./frontend
+      # Branding and homepage settings, read at build time (docs/design/ui-system.md).
+      args:
+        VITE_INSTITUTION_NAME: ${VITE_INSTITUTION_NAME:-}
+        VITE_INSTITUTION_LOGO_URL: ${VITE_INSTITUTION_LOGO_URL:-}
+        VITE_INSTITUTION_ACCENT: ${VITE_INSTITUTION_ACCENT:-}
+        VITE_PUBLIC_INTRODUCTION: ${VITE_PUBLIC_INTRODUCTION:-}
+        VITE_PUBLIC_CONTACT_EMAIL: ${VITE_PUBLIC_CONTACT_EMAIL:-}
+        VITE_PUBLIC_PRIVACY_URL: ${VITE_PUBLIC_PRIVACY_URL:-}
+        VITE_PUBLIC_ACCESSIBILITY_URL: ${VITE_PUBLIC_ACCESSIBILITY_URL:-}
+        VITE_PUBLIC_HERO_PHOTOS: ${VITE_PUBLIC_HERO_PHOTOS:-}
+        VITE_PUBLIC_INSIDE_PHOTO: ${VITE_PUBLIC_INSIDE_PHOTO:-}
     restart: unless-stopped
     init: true
     environment:

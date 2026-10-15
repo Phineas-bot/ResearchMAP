@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_PUBLIC_CONTACT_EMAIL?: string;
   readonly VITE_PUBLIC_PRIVACY_URL?: string;
   readonly VITE_PUBLIC_ACCESSIBILITY_URL?: string;
+  readonly VITE_PUBLIC_HERO_PHOTOS?: string;
+  readonly VITE_PUBLIC_INSIDE_PHOTO?: string;
 }
 
 interface ImportMeta {
