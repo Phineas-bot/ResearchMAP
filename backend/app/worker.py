@@ -27,7 +27,10 @@ from app.integrations.public import (
     AIGatewaySettings,
     DocumentParser,
     MalwareScanner,
+    ScholarlyLiteratureProvider,
+    ScholarlySettings,
     build_ai_gateway,
+    build_scholarly_provider,
 )
 from app.integrations.sandboxed_documents import SandboxedDocumentParser
 from app.intelligence.embeddings import (
@@ -49,7 +52,11 @@ from app.quality_integrity.similarity_jobs import (
 from app.research_knowledge.assistance_jobs import assistance_job_handlers
 from app.research_knowledge.graph_adapter import GraphProjector, Neo4jGraphAdapter
 from app.research_knowledge.graph_jobs import graph_job_handlers, graph_outbox_handlers
-from app.research_knowledge.jobs import knowledge_job_handlers, knowledge_outbox_handlers
+from app.research_knowledge.jobs import (
+    knowledge_job_handlers,
+    knowledge_outbox_handlers,
+    literature_job_handlers,
+)
 from app.research_knowledge.search_jobs import search_job_handlers, search_outbox_handlers
 from app.review_supervision.submission_reviews import submission_review_outbox_handlers
 from app.system.database import create_database_engine
@@ -112,6 +119,7 @@ def process_available_work(
     rerankers: RerankerProvider | None = None,
     role: str = "all",
     entailments: EntailmentProvider | None = None,
+    scholarly: ScholarlyLiteratureProvider | None = None,
 ) -> int:
     """Relay committed outbox events, then run eligible jobs from PostgreSQL.
 
@@ -128,6 +136,8 @@ def process_available_work(
         groups += [
             job_handlers(storage),
             knowledge_job_handlers(embedders),
+            # Optional and external: published literature from OpenAlex (RM-115).
+            literature_job_handlers(scholarly),
             search_job_handlers(embedders),
             submission_job_handlers(submission_store, scanner),
             processing_job_handlers(submission_store, parser, processing_settings),
@@ -200,6 +210,7 @@ def main() -> None:
     )
 
     ai_gateway = build_ai_gateway(AIGatewaySettings.from_environment())
+    scholarly = build_scholarly_provider(ScholarlySettings.from_environment())
 
     logger.info(
         "ResearchMAP worker started",
@@ -233,6 +244,7 @@ def main() -> None:
                 processing_settings=processing_settings,
                 graph=graph,
                 ai_gateway=ai_gateway,
+                scholarly=scholarly,
                 rerankers=rerankers,
                 role=settings.worker_role,
                 entailments=entailments,

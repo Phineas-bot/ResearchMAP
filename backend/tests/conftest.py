@@ -23,7 +23,12 @@ from app.identity.password_reset import PasswordResetSettings
 from app.identity.public import utc_now
 from app.identity.tables import users
 from app.integrations.mail import UnconfiguredMailSender
-from app.integrations.public import AIGateway, MailSender
+from app.integrations.public import (
+    AIGateway,
+    MailSender,
+    ScholarlyLiteratureProvider,
+    ScholarlySettings,
+)
 from app.intelligence.embeddings import EmbedderProvider, HashingEmbedder
 from app.main import create_app
 from app.research_knowledge.graph_adapter import GraphStore
@@ -132,6 +137,7 @@ def database(postgres_engine: Engine) -> Engine:
                 "workflow_history, workflow_instances, workflow_transitions, "
                 "workflow_stages, workflow_templates, "
                 "research_works, proposal_decisions, "
+                "literature_search_results, literature_searches, "
                 "proposal_overlap_matches, proposal_overlap_analyses, "
                 "proposal_text_embeddings, knowledge_index_versions, "
                 "proposal_versions, research_proposals, background_jobs, "
@@ -207,6 +213,7 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
         mail_sender: MailSender | None = None,
         search_embedders: EmbedderProvider | None = None,
         agent_access: AgentAccessSettings | None = None,
+        scholarly_provider: ScholarlyLiteratureProvider | None = None,
     ) -> TestClient:
         # Agent access needs a localhost origin: the SDK accepts plain http only there.
         base_url = agent_access.base_url if agent_access is not None else "http://testserver"
@@ -225,6 +232,9 @@ def app_factory(database: Engine, submission_store: SubmissionFileStore) -> Iter
                 password_reset=password_reset or PasswordResetSettings(),
                 mail_sender=mail_sender or UnconfiguredMailSender(),
                 agent_access=agent_access or AgentAccessSettings(),
+                # Off unless a test supplies a provider: tests never reach the network.
+                scholarly_provider=scholarly_provider,
+                scholarly_settings=ScholarlySettings(),
             ),
             base_url=base_url,
         )

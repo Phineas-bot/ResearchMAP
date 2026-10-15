@@ -52,6 +52,11 @@ services:
       DOCUMENT_STORAGE_PATH: /var/lib/researchmap/documents
       DEPENDENCY_TIMEOUT_SECONDS: ${DEPENDENCY_TIMEOUT_SECONDS:-2}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      # RM-115: published literature from OpenAlex (ADR-019, policy 4.3). Off unless
+      # SCHOLARLY_PROVIDER=openalex; the API key and contact address are optional.
+      SCHOLARLY_PROVIDER: ${SCHOLARLY_PROVIDER:-disabled}
+      OPENALEX_API_KEY: ${OPENALEX_API_KEY:-}
+      OPENALEX_MAILTO: ${OPENALEX_MAILTO:-}
       # Optional AI Gateway (RM-080). Disabled unless pointed at a local model server.
       AI_GATEWAY_MODE: ${AI_GATEWAY_MODE:-disabled}
       AI_LOCAL_ENDPOINT: ${AI_LOCAL_ENDPOINT:-}
@@ -142,6 +147,11 @@ services:
       DEPENDENCY_TIMEOUT_SECONDS: ${DEPENDENCY_TIMEOUT_SECONDS:-2}
       WORKER_HEARTBEAT_PATH: /tmp/worker/heartbeat
       WORKER_HEARTBEAT_SECONDS: ${WORKER_HEARTBEAT_SECONDS:-10}
+      # RM-115: published literature from OpenAlex (ADR-019, policy 4.3). Off unless
+      # SCHOLARLY_PROVIDER=openalex; the API key and contact address are optional.
+      SCHOLARLY_PROVIDER: ${SCHOLARLY_PROVIDER:-disabled}
+      OPENALEX_API_KEY: ${OPENALEX_API_KEY:-}
+      OPENALEX_MAILTO: ${OPENALEX_MAILTO:-}
       # The worker runs queued AI assistance (RM-081) through the same optional gateway.
       AI_GATEWAY_MODE: ${AI_GATEWAY_MODE:-disabled}
       AI_LOCAL_ENDPOINT: ${AI_LOCAL_ENDPOINT:-}

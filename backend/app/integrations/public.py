@@ -60,10 +60,22 @@ from app.integrations.malware import (
     ScannerUnavailable,
     ScanVerdict,
 )
+from app.integrations.openalex import OpenAlexProvider
 from app.integrations.repositories import (
     RepositoryMetadata,
     RepositoryProvider,
     RepositoryProviderError,
+)
+from app.integrations.scholarly import (
+    MAX_QUERY_LENGTH,
+    SEARCH_LIMIT,
+    LiteratureResult,
+    LiteratureWork,
+    ScholarlyFailure,
+    ScholarlyLiteratureProvider,
+    ScholarlyProviderError,
+    ScholarlySettings,
+    build_scholarly_provider,
 )
 
 __all__ = [
@@ -124,4 +136,14 @@ __all__ = [
     "MailSender",
     "MailSettings",
     "build_mail_sender",
+    "MAX_QUERY_LENGTH",
+    "SEARCH_LIMIT",
+    "LiteratureResult",
+    "LiteratureWork",
+    "OpenAlexProvider",
+    "ScholarlyFailure",
+    "ScholarlyLiteratureProvider",
+    "ScholarlyProviderError",
+    "ScholarlySettings",
+    "build_scholarly_provider",
 ]

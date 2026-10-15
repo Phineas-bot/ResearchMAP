@@ -15,6 +15,10 @@ import {
 } from "../evidence/RelatedWorkReport";
 import type { Me } from "../identity/api";
 import {
+  LiteratureAbout,
+  PublishedLiteraturePanel,
+} from "../literature/PublishedLiterature";
+import {
   FullHistory,
   PageLoading,
   ProposalMeta,
@@ -104,13 +108,20 @@ export function ProposalDetailPage({ me }: { me: Me }) {
                   </>
                 ),
                 content: (
-                  <RelatedWorkEvidence
-                    me={me}
-                    proposalId={data.id}
-                    reference={reference}
-                    audience="owner"
-                    researchType={data.research_type}
-                  />
+                  <div className="evidence-stack">
+                    <RelatedWorkEvidence
+                      me={me}
+                      proposalId={data.id}
+                      reference={reference}
+                      audience="owner"
+                      researchType={data.research_type}
+                    />
+                    <PublishedLiteraturePanel
+                      me={me}
+                      proposalId={data.id}
+                      reference={reference}
+                    />
+                  </div>
                 ),
               },
             ]}
@@ -118,7 +129,10 @@ export function ProposalDetailPage({ me }: { me: Me }) {
         </div>
         <div className="split__aside">
           {view === "evidence" ? (
-            <RelatedWorkAbout me={me} proposalId={data.id} audience="owner" />
+            <>
+              <RelatedWorkAbout me={me} proposalId={data.id} audience="owner" />
+              <LiteratureAbout proposalId={data.id} />
+            </>
           ) : (
             <>
               <RevisionTrail

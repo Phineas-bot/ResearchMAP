@@ -1,0 +1,1947 @@
+{
+ "meta": {
+  "count": 6734
+ },
+ "results": [
+  {
+   "id": "https://openalex.org/W4385067602",
+   "doi": "https://doi.org/10.1007/s11042-023-16068-4",
+   "display_name": "Mobile money fraud detection using data analysis and visualization techniques",
+   "publication_year": 2023,
+   "primary_location": {
+    "id": "doi:10.1007/s11042-023-16068-4",
+    "doi": "https://doi.org/10.1007/s11042-023-16068-4",
+    "is_oa": false,
+    "landing_page_url": "https://doi.org/10.1007/s11042-023-16068-4",
+    "pdf_url": null,
+    "source": {
+     "id": "https://openalex.org/S110206669",
+     "display_name": "Multimedia Tools and Applications",
+     "issn_l": "1380-7501",
+     "issn": [
+      "1380-7501",
+      "1573-7721"
+     ],
+     "is_oa": false,
+     "is_in_doaj": false,
+     "is_core": true,
+     "listed_in": [
+      "anvur-scientific",
+      "ccf-c",
+      "cwts-core",
+      "jufo-1",
+      "ki-jl-1",
+      "norway-1",
+      "poland-70",
+      "russia-white-list-1",
+      "vabb-shw"
+     ],
+     "host_organization": "https://openalex.org/P4310319900",
+     "host_organization_name": "Springer Science+Business Media",
+     "host_organization_lineage": [
+      "https://openalex.org/P4310319900",
+      "https://openalex.org/P4310319965"
+     ],
+     "host_organization_lineage_names": [
+      "Springer Science+Business Media",
+      "Springer Nature"
+     ],
+     "type": "journal"
+    },
+    "license": null,
+    "license_id": null,
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Multimedia Tools and Applications",
+    "raw_type": "journal-article"
+   },
+   "cited_by_count": 63,
+   "open_access": {
+    "is_oa": false,
+    "oa_status": "closed",
+    "oa_url": null,
+    "any_repository_has_fulltext": false
+   },
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": "https://openalex.org/A5068696028",
+      "display_name": "Rizik M. H. Al-Sayyed",
+      "orcid": "https://orcid.org/0000-0001-7699-9074",
+      "observed_orcids": [
+       "https://orcid.org/0000-0001-7699-9074"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I114972647",
+       "display_name": "University of Jordan",
+       "ror": "https://ror.org/05k89ew48",
+       "country_code": "JO",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I114972647"
+       ]
+      }
+     ],
+     "countries": [
+      "JO"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Rizik Al-Sayyed",
+     "raw_affiliation_strings": [
+      "Department of Information Technology, The University of Jordan, Amman, Jordan"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Department of Information Technology, The University of Jordan, Amman, Jordan",
+       "institution_ids": [
+        "https://openalex.org/I114972647"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "middle",
+     "author": {
+      "id": "https://openalex.org/A5011283509",
+      "display_name": "Esraa Alhenawi",
+      "orcid": "https://orcid.org/0009-0002-9747-4642",
+      "observed_orcids": [
+       "https://orcid.org/0009-0002-9747-4642"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I104941359",
+       "display_name": "Al-Ahliyya Amman University",
+       "ror": "https://ror.org/00xddhq60",
+       "country_code": "JO",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I104941359"
+       ]
+      }
+     ],
+     "countries": [
+      "JO"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Esra’a Alhenawi",
+     "raw_affiliation_strings": [
+      "Department of Software Engineering, Al-Ahliyya Amman University, Amman, Jordan"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Department of Software Engineering, Al-Ahliyya Amman University, Amman, Jordan",
+       "institution_ids": [
+        "https://openalex.org/I104941359"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "middle",
+     "author": {
+      "id": "https://openalex.org/A5022137831",
+      "display_name": "Hadeel Alazzam",
+      "orcid": "https://orcid.org/0000-0002-6768-9696",
+      "observed_orcids": [
+       "https://orcid.org/0000-0002-6768-9696"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I33926330",
+       "display_name": "Al-Balqa Applied University",
+       "ror": "https://ror.org/00qedmt22",
+       "country_code": "JO",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I33926330"
+       ]
+      }
+     ],
+     "countries": [
+      "JO"
+     ],
+     "is_corresponding": true,
+     "raw_author_name": "Hadeel Alazzam",
+     "raw_affiliation_strings": [
+      "Department of Intelligent Systems, Al-Balqa Applied University, Al-Salt, Jordan"
+     ],
+     "raw_orcid": "https://orcid.org/0000-0002-6768-9696",
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Department of Intelligent Systems, Al-Balqa Applied University, Al-Salt, Jordan",
+       "institution_ids": [
+        "https://openalex.org/I33926330"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "middle",
+     "author": {
+      "id": "https://openalex.org/A5092516250",
+      "display_name": "Ala’a Wrikat",
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I114972647",
+       "display_name": "University of Jordan",
+       "ror": "https://ror.org/05k89ew48",
+       "country_code": "JO",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I114972647"
+       ]
+      }
+     ],
+     "countries": [
+      "JO"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Ala’a Wrikat",
+     "raw_affiliation_strings": [
+      "Department of Computer Science, The University of Jordan, Amman, Jordan"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Department of Computer Science, The University of Jordan, Amman, Jordan",
+       "institution_ids": [
+        "https://openalex.org/I114972647"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "last",
+     "author": {
+      "id": "https://openalex.org/A5036272614",
+      "display_name": "Dima Suleiman",
+      "orcid": "https://orcid.org/0000-0001-5601-4928",
+      "observed_orcids": [
+       "https://orcid.org/0000-0001-5601-4928"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I114972647",
+       "display_name": "University of Jordan",
+       "ror": "https://ror.org/05k89ew48",
+       "country_code": "JO",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I114972647"
+       ]
+      }
+     ],
+     "countries": [
+      "JO"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Dima Suleiman",
+     "raw_affiliation_strings": [
+      "Department of Computer Science, The University of Jordan, Amman, Jordan"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Department of Computer Science, The University of Jordan, Amman, Jordan",
+       "institution_ids": [
+        "https://openalex.org/I114972647"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "https://openalex.org/W3016757214",
+   "doi": "https://doi.org/10.1016/j.dss.2020.113303",
+   "display_name": "Fraud detection: A systematic literature review of graph-based anomaly detection approaches",
+   "publication_year": 2020,
+   "primary_location": {
+    "id": "doi:10.1016/j.dss.2020.113303",
+    "doi": "https://doi.org/10.1016/j.dss.2020.113303",
+    "is_oa": true,
+    "landing_page_url": "https://doi.org/10.1016/j.dss.2020.113303",
+    "pdf_url": "https://www.sciencedirect.com/science/article/pii/S0167923620300580/pdf",
+    "source": {
+     "id": "https://openalex.org/S11479521",
+     "display_name": "Decision Support Systems",
+     "issn_l": "0167-9236",
+     "issn": [
+      "0167-9236",
+      "1873-5797"
+     ],
+     "is_oa": false,
+     "is_in_doaj": false,
+     "is_core": true,
+     "listed_in": [
+      "abdc-a-star",
+      "anvur-class-a",
+      "anvur-scientific",
+      "ccf-c",
+      "cwts-core",
+      "dongbi-b",
+      "doyens",
+      "erih-plus",
+      "fnege-2",
+      "jufo-3",
+      "norway-2",
+      "poland-140",
+      "russia-white-list-1",
+      "vabb-shw"
+     ],
+     "host_organization": "https://openalex.org/P4310320990",
+     "host_organization_name": "Elsevier BV",
+     "host_organization_lineage": [
+      "https://openalex.org/P4310320990"
+     ],
+     "host_organization_lineage_names": [
+      "Elsevier BV"
+     ],
+     "type": "journal"
+    },
+    "license": "cc-by",
+    "license_id": "https://openalex.org/licenses/cc-by",
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Decision Support Systems",
+    "raw_type": "journal-article"
+   },
+   "cited_by_count": 434,
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "hybrid",
+    "oa_url": "https://www.sciencedirect.com/science/article/pii/S0167923620300580/pdf",
+    "any_repository_has_fulltext": true
+   },
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": "https://openalex.org/A5054340219",
+      "display_name": "Tahereh Pourhabibi",
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I82951845",
+       "display_name": "RMIT University",
+       "ror": "https://ror.org/04ttjf776",
+       "country_code": "AU",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I82951845"
+       ]
+      }
+     ],
+     "countries": [
+      "AU"
+     ],
+     "is_corresponding": true,
+     "raw_author_name": "Tahereh Pourhabibi",
+     "raw_affiliation_strings": [
+      "School of Accounting, Information Systems and Supply Chain, RMIT University, Melbourne, Australia"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "School of Accounting, Information Systems and Supply Chain, RMIT University, Melbourne, Australia",
+       "institution_ids": [
+        "https://openalex.org/I82951845"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "middle",
+     "author": {
+      "id": "https://openalex.org/A5013793366",
+      "display_name": "Kok‐Leong Ong",
+      "orcid": "https://orcid.org/0000-0003-4688-7674",
+      "observed_orcids": [
+       "https://orcid.org/0000-0003-4688-7674"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I196829312",
+       "display_name": "La Trobe University",
+       "ror": "https://ror.org/01rxfrp27",
+       "country_code": "AU",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I196829312"
+       ]
+      }
+     ],
+     "countries": [
+      "AU"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Kok-Leong Ong",
+     "raw_affiliation_strings": [
+      "Centre for Data Analytics and Cognition, La Trobe University, Melbourne, Australia"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Centre for Data Analytics and Cognition, La Trobe University, Melbourne, Australia",
+       "institution_ids": [
+        "https://openalex.org/I196829312"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "middle",
+     "author": {
+      "id": "https://openalex.org/A5046931357",
+      "display_name": "Booi Kam",
+      "orcid": "https://orcid.org/0000-0002-4533-400X",
+      "observed_orcids": [
+       "https://orcid.org/0000-0002-4533-400X"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I82951845",
+       "display_name": "RMIT University",
+       "ror": "https://ror.org/04ttjf776",
+       "country_code": "AU",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I82951845"
+       ]
+      }
+     ],
+     "countries": [
+      "AU"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Booi H. Kam",
+     "raw_affiliation_strings": [
+      "School of Accounting, Information Systems and Supply Chain, RMIT University, Melbourne, Australia"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "School of Accounting, Information Systems and Supply Chain, RMIT University, Melbourne, Australia",
+       "institution_ids": [
+        "https://openalex.org/I82951845"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "last",
+     "author": {
+      "id": "https://openalex.org/A5027679224",
+      "display_name": "Yee Ling Boo",
+      "orcid": "https://orcid.org/0000-0001-7188-9597",
+      "observed_orcids": [
+       "https://orcid.org/0000-0001-7188-9597"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I82951845",
+       "display_name": "RMIT University",
+       "ror": "https://ror.org/04ttjf776",
+       "country_code": "AU",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I82951845"
+       ]
+      }
+     ],
+     "countries": [
+      "AU"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Yee Ling Boo",
+     "raw_affiliation_strings": [
+      "School of Accounting, Information Systems and Supply Chain, RMIT University, Melbourne, Australia"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "School of Accounting, Information Systems and Supply Chain, RMIT University, Melbourne, Australia",
+       "institution_ids": [
+        "https://openalex.org/I82951845"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "https://openalex.org/W4210920752",
+   "doi": "https://doi.org/10.1007/978-3-030-90633-7_55",
+   "display_name": "Anomaly Detection: Case of Mobile Money Transactions with Isolation Forrest",
+   "publication_year": 2022,
+   "primary_location": {
+    "id": "doi:10.1007/978-3-030-90633-7_55",
+    "doi": "https://doi.org/10.1007/978-3-030-90633-7_55",
+    "is_oa": false,
+    "landing_page_url": "https://doi.org/10.1007/978-3-030-90633-7_55",
+    "pdf_url": null,
+    "source": {
+     "id": "https://openalex.org/S2764905038",
+     "display_name": "Advances in intelligent systems and computing",
+     "issn_l": "2194-5357",
+     "issn": [
+      "2194-5357",
+      "2194-5365"
+     ],
+     "is_oa": false,
+     "is_in_doaj": false,
+     "is_core": true,
+     "listed_in": [
+      "cwts-core",
+      "jufo-1",
+      "norway-1"
+     ],
+     "host_organization": "https://openalex.org/P4310319965",
+     "host_organization_name": "Springer Nature",
+     "host_organization_lineage": [
+      "https://openalex.org/P4310319965"
+     ],
+     "host_organization_lineage_names": [
+      "Springer Nature"
+     ],
+     "type": "book series"
+    },
+    "license": null,
+    "license_id": null,
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Advances in Intelligent Systems and Computing",
+    "raw_type": "book-chapter"
+   },
+   "cited_by_count": 1,
+   "open_access": {
+    "is_oa": false,
+    "oa_status": "closed",
+    "oa_url": null,
+    "any_repository_has_fulltext": false
+   },
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": "https://openalex.org/A5064792853",
+      "display_name": "Houda Jihal",
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I99297268",
+       "display_name": "University of Hassan II Casablanca",
+       "ror": "https://ror.org/001q4kn48",
+       "country_code": "MA",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I99297268"
+       ]
+      }
+     ],
+     "countries": [
+      "MA"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Houda Jihal",
+     "raw_affiliation_strings": [
+      "Hassan II University, Casablanca, Morocco"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Hassan II University, Casablanca, Morocco",
+       "institution_ids": [
+        "https://openalex.org/I99297268"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "middle",
+     "author": {
+      "id": "https://openalex.org/A5012860452",
+      "display_name": "Soumaya Ounacer",
+      "orcid": "https://orcid.org/0000-0002-8146-416X",
+      "observed_orcids": [
+       "https://orcid.org/0000-0002-8146-416X"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I99297268",
+       "display_name": "University of Hassan II Casablanca",
+       "ror": "https://ror.org/001q4kn48",
+       "country_code": "MA",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I99297268"
+       ]
+      }
+     ],
+     "countries": [
+      "MA"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Soumaya Ounacer",
+     "raw_affiliation_strings": [
+      "Hassan II University, Casablanca, Morocco"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Hassan II University, Casablanca, Morocco",
+       "institution_ids": [
+        "https://openalex.org/I99297268"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "middle",
+     "author": {
+      "id": "https://openalex.org/A5108840692",
+      "display_name": "Mohamed Yassine El Ghoumari",
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I99297268",
+       "display_name": "University of Hassan II Casablanca",
+       "ror": "https://ror.org/001q4kn48",
+       "country_code": "MA",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I99297268"
+       ]
+      }
+     ],
+     "countries": [
+      "MA"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "M. Yassine El Ghomari",
+     "raw_affiliation_strings": [
+      "Hassan II University, Casablanca, Morocco"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Hassan II University, Casablanca, Morocco",
+       "institution_ids": [
+        "https://openalex.org/I99297268"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "middle",
+     "author": {
+      "id": "https://openalex.org/A5051724072",
+      "display_name": "Hicham Ait El Bour",
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I99297268",
+       "display_name": "University of Hassan II Casablanca",
+       "ror": "https://ror.org/001q4kn48",
+       "country_code": "MA",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I99297268"
+       ]
+      }
+     ],
+     "countries": [
+      "MA"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Hicham Ait Elbour",
+     "raw_affiliation_strings": [
+      "Hassan II University, Casablanca, Morocco"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Hassan II University, Casablanca, Morocco",
+       "institution_ids": [
+        "https://openalex.org/I99297268"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "last",
+     "author": {
+      "id": "https://openalex.org/A5065504506",
+      "display_name": "Mohamed Azzouazi",
+      "orcid": "https://orcid.org/0000-0001-7843-3410",
+      "observed_orcids": [
+       "https://orcid.org/0000-0001-7843-3410"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I99297268",
+       "display_name": "University of Hassan II Casablanca",
+       "ror": "https://ror.org/001q4kn48",
+       "country_code": "MA",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I99297268"
+       ]
+      }
+     ],
+     "countries": [
+      "MA"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Mohamed Azzouazi",
+     "raw_affiliation_strings": [
+      "Hassan II University, Casablanca, Morocco"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Hassan II University, Casablanca, Morocco",
+       "institution_ids": [
+        "https://openalex.org/I99297268"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "https://openalex.org/W265896103",
+   "doi": "https://doi.org/10.1214/ss/1042727940",
+   "display_name": "Statistical Fraud Detection: A Review",
+   "publication_year": 2002,
+   "primary_location": {
+    "id": "doi:10.1214/ss/1042727940",
+    "doi": "https://doi.org/10.1214/ss/1042727940",
+    "is_oa": true,
+    "landing_page_url": "https://doi.org/10.1214/ss/1042727940",
+    "pdf_url": "https://projecteuclid.org/journals/statistical-science/volume-17/issue-3/Statistical-Fraud-Detection-A-Review/10.1214/ss/1042727940.pdf",
+    "source": {
+     "id": "https://openalex.org/S12967704",
+     "display_name": "Statistical Science",
+     "issn_l": "0883-4237",
+     "issn": [
+      "0883-4237",
+      "2168-8745"
+     ],
+     "is_oa": false,
+     "is_in_doaj": false,
+     "is_core": true,
+     "listed_in": [
+      "abdc-a",
+      "anvur-class-a",
+      "anvur-scientific",
+      "cwts-core",
+      "dongbi-b",
+      "doyens",
+      "jufo-2",
+      "ki-jl-2",
+      "norway-2",
+      "poland-200",
+      "russia-white-list-1",
+      "vabb-shw"
+     ],
+     "host_organization": "https://openalex.org/P4310319881",
+     "host_organization_name": "Institute of Mathematical Statistics",
+     "host_organization_lineage": [
+      "https://openalex.org/P4310319881"
+     ],
+     "host_organization_lineage_names": [
+      "Institute of Mathematical Statistics"
+     ],
+     "type": "journal"
+    },
+    "license": "public-domain",
+    "license_id": "https://openalex.org/licenses/public-domain",
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Statistical Science",
+    "raw_type": "journal-article"
+   },
+   "cited_by_count": 1451,
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "hybrid",
+    "oa_url": "https://projecteuclid.org/journals/statistical-science/volume-17/issue-3/Statistical-Fraud-Detection-A-Review/10.1214/ss/1042727940.pdf",
+    "any_repository_has_fulltext": false
+   },
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": "https://openalex.org/A5078147034",
+      "display_name": "Richard J. Bolton",
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "institutions": [],
+     "countries": [],
+     "is_corresponding": false,
+     "raw_author_name": "Richard J. Bolton",
+     "raw_affiliation_strings": [],
+     "raw_orcid": null,
+     "affiliations": []
+    },
+    {
+     "author_position": "last",
+     "author": {
+      "id": "https://openalex.org/A5033380454",
+      "display_name": "David J. Hand",
+      "orcid": "https://orcid.org/0000-0002-4649-5622",
+      "observed_orcids": [
+       "https://orcid.org/0000-0002-4649-5622"
+      ]
+     },
+     "institutions": [],
+     "countries": [],
+     "is_corresponding": false,
+     "raw_author_name": "David J. Hand",
+     "raw_affiliation_strings": [],
+     "raw_orcid": null,
+     "affiliations": []
+    }
+   ]
+  },
+  {
+   "id": "https://openalex.org/W4323981513",
+   "doi": "https://doi.org/10.1186/s40854-023-00470-w",
+   "display_name": "Online payment fraud: from anomaly detection to risk management",
+   "publication_year": 2023,
+   "primary_location": {
+    "id": "doi:10.1186/s40854-023-00470-w",
+    "doi": "https://doi.org/10.1186/s40854-023-00470-w",
+    "is_oa": true,
+    "landing_page_url": "https://doi.org/10.1186/s40854-023-00470-w",
+    "pdf_url": "https://jfin-swufe.springeropen.com/counter/pdf/10.1186/s40854-023-00470-w",
+    "source": {
+     "id": "https://openalex.org/S3034727917",
+     "display_name": "Financial Innovation",
+     "issn_l": "2199-4730",
+     "issn": [
+      "2199-4730"
+     ],
+     "is_oa": true,
+     "is_in_doaj": true,
+     "is_core": true,
+     "listed_in": [
+      "abdc-b",
+      "anvur-class-a",
+      "anvur-scientific",
+      "cwts-core",
+      "doaj",
+      "jufo-1",
+      "ki-jl-1",
+      "norway-1",
+      "poland-40",
+      "russia-white-list-1",
+      "vabb-shw"
+     ],
+     "host_organization": "https://openalex.org/P4310319965",
+     "host_organization_name": "Springer Nature",
+     "host_organization_lineage": [
+      "https://openalex.org/P4310319965"
+     ],
+     "host_organization_lineage_names": [
+      "Springer Nature"
+     ],
+     "type": "journal"
+    },
+    "license": "cc-by",
+    "license_id": "https://openalex.org/licenses/cc-by",
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Financial Innovation",
+    "raw_type": "journal-article"
+   },
+   "cited_by_count": 142,
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "diamond",
+    "oa_url": "https://jfin-swufe.springeropen.com/counter/pdf/10.1186/s40854-023-00470-w",
+    "any_repository_has_fulltext": true
+   },
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": "https://openalex.org/A5085907136",
+      "display_name": "Paolo Vanini",
+      "orcid": "https://orcid.org/0000-0003-0391-4847",
+      "observed_orcids": [
+       "https://orcid.org/0000-0003-0391-4847"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I1850255",
+       "display_name": "University of Basel",
+       "ror": "https://ror.org/02s6k3f65",
+       "country_code": "CH",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I1850255"
+       ]
+      }
+     ],
+     "countries": [
+      "CH"
+     ],
+     "is_corresponding": true,
+     "raw_author_name": "Paolo Vanini",
+     "raw_affiliation_strings": [
+      "University of Basel, Basel, Switzerland"
+     ],
+     "raw_orcid": "https://orcid.org/0000-0003-0391-4847",
+     "affiliations": [
+      {
+       "raw_affiliation_string": "University of Basel, Basel, Switzerland",
+       "institution_ids": [
+        "https://openalex.org/I1850255"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "middle",
+     "author": {
+      "id": "https://openalex.org/A5065613682",
+      "display_name": "Sebastiano Rossi",
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I1283582996",
+       "display_name": "Novartis (Switzerland)",
+       "ror": "https://ror.org/02f9zrr09",
+       "country_code": "CH",
+       "type": "company",
+       "lineage": [
+        "https://openalex.org/I1283582996"
+       ]
+      }
+     ],
+     "countries": [
+      "CH"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Sebastiano Rossi",
+     "raw_affiliation_strings": [
+      "Novartis AG, Basel, Switzerland"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Novartis AG, Basel, Switzerland",
+       "institution_ids": [
+        "https://openalex.org/I1283582996"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "middle",
+     "author": {
+      "id": "https://openalex.org/A5066122568",
+      "display_name": "Ermin Zvizdic",
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "institutions": [],
+     "countries": [],
+     "is_corresponding": false,
+     "raw_author_name": "Ermin Zvizdic",
+     "raw_affiliation_strings": [
+      "swissQuant Group, Zurich, Switzerland"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "swissQuant Group, Zurich, Switzerland",
+       "institution_ids": []
+      }
+     ]
+    },
+    {
+     "author_position": "last",
+     "author": {
+      "id": "https://openalex.org/A5091392428",
+      "display_name": "Thomas Domenig",
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "institutions": [],
+     "countries": [],
+     "is_corresponding": false,
+     "raw_author_name": "Thomas Domenig",
+     "raw_affiliation_strings": [
+      "IT Couture, Zurich, Switzerland"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "IT Couture, Zurich, Switzerland",
+       "institution_ids": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "https://openalex.org/W7203787060",
+   "doi": "https://doi.org/10.11648/j.ajdmkd.20261102.11",
+   "display_name": "A Comparative Evaluation of Machine Learning Algorithms for Anomaly Detection in Mobile Money Transactions",
+   "publication_year": 2026,
+   "primary_location": {
+    "id": "doi:10.11648/j.ajdmkd.20261102.11",
+    "doi": "https://doi.org/10.11648/j.ajdmkd.20261102.11",
+    "is_oa": true,
+    "landing_page_url": "https://doi.org/10.11648/j.ajdmkd.20261102.11",
+    "pdf_url": "http://article.sciencepg.com/pdf/j.ajdmkd.20261102.11",
+    "source": {
+     "id": "https://openalex.org/S4210203346",
+     "display_name": "American Journal of Data Mining and Knowledge Discovery",
+     "issn_l": "2578-7810",
+     "issn": [
+      "2578-7810",
+      "2578-7837"
+     ],
+     "is_oa": true,
+     "is_in_doaj": false,
+     "is_core": false,
+     "listed_in": [],
+     "host_organization": "https://openalex.org/P4310319272",
+     "host_organization_name": "Science Publishing Group",
+     "host_organization_lineage": [
+      "https://openalex.org/P4310319272"
+     ],
+     "host_organization_lineage_names": [
+      "Science Publishing Group"
+     ],
+     "type": "journal"
+    },
+    "license": "cc-by",
+    "license_id": "https://openalex.org/licenses/cc-by",
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "American Journal of Data Mining and Knowledge Discovery",
+    "raw_type": "journal-article"
+   },
+   "cited_by_count": 0,
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "diamond",
+    "oa_url": "http://article.sciencepg.com/pdf/j.ajdmkd.20261102.11",
+    "any_repository_has_fulltext": false
+   },
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": "https://openalex.org/A5086467818",
+      "display_name": "Nnanna N. Ekedebe",
+      "orcid": "https://orcid.org/0009-0000-6542-9914",
+      "observed_orcids": [
+       "https://orcid.org/0009-0000-6542-9914"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I16443873",
+       "display_name": "Federal University of Technology Owerri",
+       "ror": "https://ror.org/05xzf9508",
+       "country_code": "NG",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I16443873"
+       ]
+      }
+     ],
+     "countries": [
+      "NG"
+     ],
+     "is_corresponding": true,
+     "raw_author_name": "Nnanna Ekedebe",
+     "raw_affiliation_strings": [
+      "Department of Information Technology, Federal University of Technology, Owerri, Nigeria"
+     ],
+     "raw_orcid": "https://orcid.org/0009-0000-6542-9914",
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Department of Information Technology, Federal University of Technology, Owerri, Nigeria",
+       "institution_ids": [
+        "https://openalex.org/I16443873"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "https://openalex.org/W2145510510",
+   "doi": "https://doi.org/10.1109/ares.2013.87",
+   "display_name": "Fraud Detection in Mobile Payments Utilizing Process Behavior Analysis",
+   "publication_year": 2013,
+   "primary_location": {
+    "id": "doi:10.1109/ares.2013.87",
+    "doi": "https://doi.org/10.1109/ares.2013.87",
+    "is_oa": false,
+    "landing_page_url": "https://doi.org/10.1109/ares.2013.87",
+    "pdf_url": null,
+    "source": {
+     "id": "https://openalex.org/S4363608926",
+     "display_name": "International Conference on Availability, Reliability and Security (ARES)",
+     "issn_l": null,
+     "issn": null,
+     "is_oa": false,
+     "is_in_doaj": false,
+     "is_core": false,
+     "listed_in": [],
+     "host_organization": null,
+     "host_organization_name": null,
+     "host_organization_lineage": [],
+     "host_organization_lineage_names": [],
+     "type": "conference"
+    },
+    "license": null,
+    "license_id": null,
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "2013 International Conference on Availability, Reliability and Security",
+    "raw_type": "proceedings-article"
+   },
+   "cited_by_count": 43,
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "green",
+    "oa_url": "https://hal.science/hal-00841002",
+    "any_repository_has_fulltext": true
+   },
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": "https://openalex.org/A5048729364",
+      "display_name": "Roland Rieke",
+      "orcid": "https://orcid.org/0000-0003-3461-0520",
+      "observed_orcids": [
+       "https://orcid.org/0000-0003-3461-0520"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I161103922",
+       "display_name": "Philipps University of Marburg",
+       "ror": "https://ror.org/01rdrb571",
+       "country_code": "DE",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I161103922"
+       ]
+      }
+     ],
+     "countries": [
+      "DE"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Roland Rieke",
+     "raw_affiliation_strings": [
+      "Philipps-Univ. Marburg, Marburg, Germany",
+      "Philipps University Marburg,Marburg,Germany"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Philipps-Univ. Marburg, Marburg, Germany",
+       "institution_ids": [
+        "https://openalex.org/I161103922"
+       ]
+      },
+      {
+       "raw_affiliation_string": "Philipps University Marburg,Marburg,Germany",
+       "institution_ids": [
+        "https://openalex.org/I161103922"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "middle",
+     "author": {
+      "id": "https://openalex.org/A5019919864",
+      "display_name": "Maria Zhdanova",
+      "orcid": "https://orcid.org/0000-0001-7713-3053",
+      "observed_orcids": [
+       "https://orcid.org/0000-0001-7713-3053"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I4210133470",
+       "display_name": "Fraunhofer Institute for Secure Information Technology",
+       "ror": "https://ror.org/03qt2gs44",
+       "country_code": "DE",
+       "type": "facility",
+       "lineage": [
+        "https://openalex.org/I4210133470",
+        "https://openalex.org/I4923324"
+       ]
+      }
+     ],
+     "countries": [
+      "DE"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Maria Zhdanova",
+     "raw_affiliation_strings": [
+      "Fraunhofer SIT, Darmstadt, Germany"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Fraunhofer SIT, Darmstadt, Germany",
+       "institution_ids": [
+        "https://openalex.org/I4210133470"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "middle",
+     "author": {
+      "id": "https://openalex.org/A5026877090",
+      "display_name": "Jürgen Repp",
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I4210133470",
+       "display_name": "Fraunhofer Institute for Secure Information Technology",
+       "ror": "https://ror.org/03qt2gs44",
+       "country_code": "DE",
+       "type": "facility",
+       "lineage": [
+        "https://openalex.org/I4210133470",
+        "https://openalex.org/I4923324"
+       ]
+      }
+     ],
+     "countries": [
+      "DE"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Jurgen Repp",
+     "raw_affiliation_strings": [
+      "Fraunhofer SIT, Darmstadt, Germany"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Fraunhofer SIT, Darmstadt, Germany",
+       "institution_ids": [
+        "https://openalex.org/I4210133470"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "middle",
+     "author": {
+      "id": "https://openalex.org/A5051172582",
+      "display_name": "Romain Giot",
+      "orcid": "https://orcid.org/0000-0002-0638-7504",
+      "observed_orcids": [
+       "https://orcid.org/0000-0002-0638-7504"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I19370010",
+       "display_name": "Orange (France)",
+       "ror": "https://ror.org/035j0tq82",
+       "country_code": "FR",
+       "type": "company",
+       "lineage": [
+        "https://openalex.org/I19370010"
+       ]
+      }
+     ],
+     "countries": [
+      "FR"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Romain Giot",
+     "raw_affiliation_strings": [
+      "France Telecom-Orange Labs., Caen, France"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "France Telecom-Orange Labs., Caen, France",
+       "institution_ids": [
+        "https://openalex.org/I19370010"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "last",
+     "author": {
+      "id": "https://openalex.org/A5012640598",
+      "display_name": "Chrystel Gaber",
+      "orcid": "https://orcid.org/0000-0001-5768-7665",
+      "observed_orcids": [
+       "https://orcid.org/0000-0001-5768-7665"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I19370010",
+       "display_name": "Orange (France)",
+       "ror": "https://ror.org/035j0tq82",
+       "country_code": "FR",
+       "type": "company",
+       "lineage": [
+        "https://openalex.org/I19370010"
+       ]
+      }
+     ],
+     "countries": [
+      "FR"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Chrystel Gaber",
+     "raw_affiliation_strings": [
+      "France Telecom-Orange Labs., Caen, France"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "France Telecom-Orange Labs., Caen, France",
+       "institution_ids": [
+        "https://openalex.org/I19370010"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "https://openalex.org/W4306149608",
+   "doi": "https://doi.org/10.1007/s10796-022-10346-6",
+   "display_name": "Fraud Detection in Mobile Payment Systems using an XGBoost-based Framework",
+   "publication_year": 2022,
+   "primary_location": {
+    "id": "doi:10.1007/s10796-022-10346-6",
+    "doi": "https://doi.org/10.1007/s10796-022-10346-6",
+    "is_oa": true,
+    "landing_page_url": "https://doi.org/10.1007/s10796-022-10346-6",
+    "pdf_url": "https://link.springer.com/content/pdf/10.1007/s10796-022-10346-6.pdf",
+    "source": {
+     "id": "https://openalex.org/S181659395",
+     "display_name": "Information Systems Frontiers",
+     "issn_l": "1387-3326",
+     "issn": [
+      "1387-3326",
+      "1572-9419"
+     ],
+     "is_oa": false,
+     "is_in_doaj": false,
+     "is_core": true,
+     "listed_in": [
+      "abdc-a",
+      "anvur-scientific",
+      "cwts-core",
+      "dongbi-b",
+      "fnege-2",
+      "jufo-2",
+      "ki-jl-1",
+      "norway-1",
+      "poland-100",
+      "russia-white-list-1",
+      "vabb-shw"
+     ],
+     "host_organization": "https://openalex.org/P4310319900",
+     "host_organization_name": "Springer Science+Business Media",
+     "host_organization_lineage": [
+      "https://openalex.org/P4310319900",
+      "https://openalex.org/P4310319965"
+     ],
+     "host_organization_lineage_names": [
+      "Springer Science+Business Media",
+      "Springer Nature"
+     ],
+     "type": "journal"
+    },
+    "license": null,
+    "license_id": null,
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Information Systems Frontiers",
+    "raw_type": "journal-article"
+   },
+   "cited_by_count": 178,
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "bronze",
+    "oa_url": "https://link.springer.com/content/pdf/10.1007/s10796-022-10346-6.pdf",
+    "any_repository_has_fulltext": true
+   },
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": "https://openalex.org/A5036484429",
+      "display_name": "Petr Hájek",
+      "orcid": "https://orcid.org/0000-0001-5579-1215",
+      "observed_orcids": [
+       "https://orcid.org/0000-0001-5579-1215"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I140744787",
+       "display_name": "University of Pardubice",
+       "ror": "https://ror.org/01chzd453",
+       "country_code": "CZ",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I140744787"
+       ]
+      }
+     ],
+     "countries": [
+      "CZ"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Petr Hajek",
+     "raw_affiliation_strings": [
+      "Science and Research Centre, Faculty of Economics and Administration, University of Pardubice, Studentska 84, Pardubice, 532 10 Czech Republic",
+      "Science and Research Centre, Faculty of Economics and Administration, University of Pardubice, Studentska 84, Pardubice, 532 10, Czech Republic"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Science and Research Centre, Faculty of Economics and Administration, University of Pardubice, Studentska 84, Pardubice, 532 10 Czech Republic",
+       "institution_ids": [
+        "https://openalex.org/I140744787"
+       ]
+      },
+      {
+       "raw_affiliation_string": "Science and Research Centre, Faculty of Economics and Administration, University of Pardubice, Studentska 84, Pardubice, 532 10, Czech Republic",
+       "institution_ids": [
+        "https://openalex.org/I140744787"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "middle",
+     "author": {
+      "id": "https://openalex.org/A5047331779",
+      "display_name": "Mohammad Zoynul Abedin",
+      "orcid": "https://orcid.org/0000-0002-4688-0619",
+      "observed_orcids": [
+       "https://orcid.org/0000-0002-4688-0619"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I874055015",
+       "display_name": "Teesside University",
+       "ror": "https://ror.org/03z28gk75",
+       "country_code": "GB",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I874055015"
+       ]
+      }
+     ],
+     "countries": [
+      "GB"
+     ],
+     "is_corresponding": true,
+     "raw_author_name": "Mohammad Zoynul Abedin",
+     "raw_affiliation_strings": [
+      "Department of Finance, Performance & Marketing, Teesside University International Business School, Teesside University, Middlesbrough, TS1 3BX Tees Valley UK",
+      "Department of Finance, Performance & Marketing, Teesside University International Business School, Teesside University, Middlesbrough, TS1 3BX, Tees Valley, UK"
+     ],
+     "raw_orcid": "https://orcid.org/0000-0002-4688-0619",
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Department of Finance, Performance & Marketing, Teesside University International Business School, Teesside University, Middlesbrough, TS1 3BX Tees Valley UK",
+       "institution_ids": [
+        "https://openalex.org/I874055015"
+       ]
+      },
+      {
+       "raw_affiliation_string": "Department of Finance, Performance & Marketing, Teesside University International Business School, Teesside University, Middlesbrough, TS1 3BX, Tees Valley, UK",
+       "institution_ids": [
+        "https://openalex.org/I874055015"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "last",
+     "author": {
+      "id": "https://openalex.org/A5005452016",
+      "display_name": "Uthayasankar Sivarajah",
+      "orcid": "https://orcid.org/0000-0002-6401-540X",
+      "observed_orcids": [
+       "https://orcid.org/0000-0002-6401-540X"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I139894009",
+       "display_name": "University of Bradford",
+       "ror": "https://ror.org/00vs8d940",
+       "country_code": "GB",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I139894009"
+       ]
+      }
+     ],
+     "countries": [
+      "GB"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Uthayasankar Sivarajah",
+     "raw_affiliation_strings": [
+      "Bradford University School of Management, Emm Lane, Heaton, Bradford, UK"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Bradford University School of Management, Emm Lane, Heaton, Bradford, UK",
+       "institution_ids": [
+        "https://openalex.org/I139894009"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "https://openalex.org/W3118316820",
+   "doi": "https://doi.org/10.1016/j.dss.2021.113492",
+   "display_name": "Data engineering for fraud detection",
+   "publication_year": 2021,
+   "primary_location": {
+    "id": "doi:10.1016/j.dss.2021.113492",
+    "doi": "https://doi.org/10.1016/j.dss.2021.113492",
+    "is_oa": false,
+    "landing_page_url": "https://doi.org/10.1016/j.dss.2021.113492",
+    "pdf_url": null,
+    "source": {
+     "id": "https://openalex.org/S11479521",
+     "display_name": "Decision Support Systems",
+     "issn_l": "0167-9236",
+     "issn": [
+      "0167-9236",
+      "1873-5797"
+     ],
+     "is_oa": false,
+     "is_in_doaj": false,
+     "is_core": true,
+     "listed_in": [
+      "abdc-a-star",
+      "anvur-class-a",
+      "anvur-scientific",
+      "ccf-c",
+      "cwts-core",
+      "dongbi-b",
+      "doyens",
+      "erih-plus",
+      "fnege-2",
+      "jufo-3",
+      "norway-2",
+      "poland-140",
+      "russia-white-list-1",
+      "vabb-shw"
+     ],
+     "host_organization": "https://openalex.org/P4310320990",
+     "host_organization_name": "Elsevier BV",
+     "host_organization_lineage": [
+      "https://openalex.org/P4310320990"
+     ],
+     "host_organization_lineage_names": [
+      "Elsevier BV"
+     ],
+     "type": "journal"
+    },
+    "license": null,
+    "license_id": null,
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Decision Support Systems",
+    "raw_type": "journal-article"
+   },
+   "cited_by_count": 168,
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "green",
+    "oa_url": "https://lirias.kuleuven.be/retrieve/da6d9eb9-44c4-4e5d-ada4-e503512e930f",
+    "any_repository_has_fulltext": true
+   },
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": "https://openalex.org/A5081225515",
+      "display_name": "Bart Baesens",
+      "orcid": "https://orcid.org/0000-0002-5831-5668",
+      "observed_orcids": [
+       "https://orcid.org/0000-0002-5831-5668"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I43439940",
+       "display_name": "University of Southampton",
+       "ror": "https://ror.org/01ryk1543",
+       "country_code": "GB",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I43439940"
+       ]
+      },
+      {
+       "id": "https://openalex.org/I99464096",
+       "display_name": "KU Leuven",
+       "ror": "https://ror.org/05f950310",
+       "country_code": "BE",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I99464096"
+       ]
+      }
+     ],
+     "countries": [
+      "BE",
+      "GB"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Bart Baesens",
+     "raw_affiliation_strings": [
+      "KU Leuven, Faculty of Economics and Business, Naamsestraat 69, Leuven 3000, Belgium",
+      "University of Southampton, School of Management, Highfield Southampton, SO17 1BJ, United Kingdom"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "KU Leuven, Faculty of Economics and Business, Naamsestraat 69, Leuven 3000, Belgium",
+       "institution_ids": [
+        "https://openalex.org/I99464096"
+       ]
+      },
+      {
+       "raw_affiliation_string": "University of Southampton, School of Management, Highfield Southampton, SO17 1BJ, United Kingdom",
+       "institution_ids": [
+        "https://openalex.org/I43439940"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "middle",
+     "author": {
+      "id": "https://openalex.org/A5030723848",
+      "display_name": "Sebastiaan Höppner",
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I99464096",
+       "display_name": "KU Leuven",
+       "ror": "https://ror.org/05f950310",
+       "country_code": "BE",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I99464096"
+       ]
+      }
+     ],
+     "countries": [
+      "BE"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Sebastiaan Höppner",
+     "raw_affiliation_strings": [
+      "KU Leuven, Department of Mathematics, Celestijnenlaan 200B, Leuven 3001, Belgium"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "KU Leuven, Department of Mathematics, Celestijnenlaan 200B, Leuven 3001, Belgium",
+       "institution_ids": [
+        "https://openalex.org/I99464096"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "last",
+     "author": {
+      "id": "https://openalex.org/A5085208338",
+      "display_name": "Tim Verdonck",
+      "orcid": "https://orcid.org/0000-0003-1105-2028",
+      "observed_orcids": [
+       "https://orcid.org/0000-0003-1105-2028"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I149213910",
+       "display_name": "University of Antwerp",
+       "ror": "https://ror.org/008x57b05",
+       "country_code": "BE",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I149213910"
+       ]
+      },
+      {
+       "id": "https://openalex.org/I99464096",
+       "display_name": "KU Leuven",
+       "ror": "https://ror.org/05f950310",
+       "country_code": "BE",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I99464096"
+       ]
+      }
+     ],
+     "countries": [
+      "BE"
+     ],
+     "is_corresponding": true,
+     "raw_author_name": "Tim Verdonck",
+     "raw_affiliation_strings": [
+      "KU Leuven, Department of Mathematics, Celestijnenlaan 200B, Leuven 3001, Belgium",
+      "University of Antwerp, Department of Mathematics, Middelheimlaan 1, Antwerp 2020, Belgium"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "KU Leuven, Department of Mathematics, Celestijnenlaan 200B, Leuven 3001, Belgium",
+       "institution_ids": [
+        "https://openalex.org/I99464096"
+       ]
+      },
+      {
+       "raw_affiliation_string": "University of Antwerp, Department of Mathematics, Middelheimlaan 1, Antwerp 2020, Belgium",
+       "institution_ids": [
+        "https://openalex.org/I149213910"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "https://openalex.org/W2133143541",
+   "doi": "https://doi.org/10.5539/cis.v7n2p117",
+   "display_name": "A Fraud Detection System Based on Anomaly Intrusion Detection Systems for E-Commerce Applications",
+   "publication_year": 2014,
+   "primary_location": {
+    "id": "doi:10.5539/cis.v7n2p117",
+    "doi": "https://doi.org/10.5539/cis.v7n2p117",
+    "is_oa": true,
+    "landing_page_url": "https://doi.org/10.5539/cis.v7n2p117",
+    "pdf_url": "http://www.ccsenet.org/journal/index.php/cis/article/download/35418/20542",
+    "source": {
+     "id": "https://openalex.org/S2764452479",
+     "display_name": "Computer and Information Science",
+     "issn_l": "1913-8989",
+     "issn": [
+      "1913-8989",
+      "1913-8997"
+     ],
+     "is_oa": false,
+     "is_in_doaj": false,
+     "is_core": true,
+     "listed_in": [
+      "cwts-core"
+     ],
+     "host_organization": "https://openalex.org/P4310322531",
+     "host_organization_name": "Canadian Center of Science and Education",
+     "host_organization_lineage": [
+      "https://openalex.org/P4310322531"
+     ],
+     "host_organization_lineage_names": [
+      "Canadian Center of Science and Education"
+     ],
+     "type": "journal"
+    },
+    "license": "cc-by",
+    "license_id": "https://openalex.org/licenses/cc-by",
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Computer and Information Science",
+    "raw_type": "journal-article"
+   },
+   "cited_by_count": 21,
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "hybrid",
+    "oa_url": "http://www.ccsenet.org/journal/index.php/cis/article/download/35418/20542",
+    "any_repository_has_fulltext": false
+   },
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": null,
+      "display_name": "Daniel Massa",
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I146655781",
+       "display_name": "University of Liverpool",
+       "ror": "https://ror.org/04xs57h96",
+       "country_code": "GB",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I146655781"
+       ]
+      }
+     ],
+     "countries": [
+      "GB"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Daniel Massa",
+     "raw_affiliation_strings": [
+      "Information Technology and Services , Betsson , Malta",
+      "#N##TAB##TAB##TAB##TAB# University of Liverpool#N##TAB##TAB##TAB#"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Information Technology and Services , Betsson , Malta",
+       "institution_ids": []
+      },
+      {
+       "raw_affiliation_string": "#N##TAB##TAB##TAB##TAB# University of Liverpool#N##TAB##TAB##TAB#",
+       "institution_ids": [
+        "https://openalex.org/I146655781"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "last",
+     "author": {
+      "id": "https://openalex.org/A5002975610",
+      "display_name": "Raul Valverde",
+      "orcid": "https://orcid.org/0000-0002-8769-4927",
+      "observed_orcids": [
+       "https://orcid.org/0000-0002-8769-4927"
+      ]
+     },
+     "institutions": [
+      {
+       "id": "https://openalex.org/I4210148195",
+       "display_name": "Concordia University",
+       "ror": "https://ror.org/04dwckp88",
+       "country_code": "US",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I4210148195"
+       ]
+      },
+      {
+       "id": "https://openalex.org/I60158472",
+       "display_name": "Concordia University",
+       "ror": "https://ror.org/0420zvk78",
+       "country_code": "CA",
+       "type": "education",
+       "lineage": [
+        "https://openalex.org/I60158472"
+       ]
+      }
+     ],
+     "countries": [
+      "CA",
+      "US"
+     ],
+     "is_corresponding": false,
+     "raw_author_name": "Raul Valverde",
+     "raw_affiliation_strings": [
+      "John Molson School of Business , Concordia University , Montreal , Canada",
+      "Molson School of Business , Concordia University , Montreal , QC. , H3G 1M8 , Canada",
+      "John Molson School of Business#R##N#Supply Chain and Business Technology Management department#R##N#Concordia University"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "John Molson School of Business , Concordia University , Montreal , Canada",
+       "institution_ids": [
+        "https://openalex.org/I60158472"
+       ]
+      },
+      {
+       "raw_affiliation_string": "Molson School of Business , Concordia University , Montreal , QC. , H3G 1M8 , Canada",
+       "institution_ids": [
+        "https://openalex.org/I60158472"
+       ]
+      },
+      {
+       "raw_affiliation_string": "John Molson School of Business#R##N#Supply Chain and Business Technology Management department#R##N#Concordia University",
+       "institution_ids": [
+        "https://openalex.org/I4210148195",
+        "https://openalex.org/I60158472"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
