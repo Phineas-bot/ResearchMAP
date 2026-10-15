@@ -331,9 +331,7 @@
 }
 
 .changing {
-  display: inline-grid;
-  height: 1.5em;
-  overflow: hidden;
+  display: inline-block;
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
@@ -341,6 +339,14 @@
   color: inherit;
   font: inherit;
   text-align: left;
+  vertical-align: bottom;
+}
+
+/* The leaving and arriving words share one cell, so one slides over the other. */
+.changing__words {
+  display: inline-grid;
+  height: 1.5em;
+  overflow: hidden;
   vertical-align: bottom;
 }
 

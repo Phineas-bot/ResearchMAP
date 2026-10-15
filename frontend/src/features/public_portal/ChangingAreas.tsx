@@ -92,11 +92,13 @@ export function ChangingAreas({ areas }: { areas: readonly string[] }) {
           onPointerEnter={() => setHovering(true)}
           onPointerLeave={() => setHovering(false)}
         >
-          <span aria-hidden="true">{words}</span>
+          <span className="changing__words" aria-hidden="true">
+            {words}
+          </span>
         </button>
       ) : (
         <span className="changing" aria-hidden="true">
-          {words}
+          <span className="changing__words">{words}</span>
         </span>
       )}
     </p>
