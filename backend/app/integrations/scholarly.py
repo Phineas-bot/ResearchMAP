@@ -13,6 +13,9 @@ from typing import Literal, Protocol
 ScholarlyFailure = Literal["unavailable", "rate_limited", "rejected"]
 ScholarlyProviderName = Literal["disabled", "openalex"]
 SEARCH_LIMIT = 10
+# The longest search text sent to a provider. Callers build the query to fit, so what is
+# stored and audited is exactly what leaves (policy §4.3); adapters never shorten it.
+MAX_QUERY_LENGTH = 500
 
 
 @dataclass(frozen=True, slots=True)

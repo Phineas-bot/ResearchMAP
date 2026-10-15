@@ -11,6 +11,7 @@ from sqlalchemy import Engine, select
 
 from app.governance_audit.public import audit_trail
 from app.integrations.scholarly import (
+    MAX_QUERY_LENGTH,
     LiteratureResult,
     LiteratureWork,
     ScholarlyFailure,
@@ -179,6 +180,58 @@ def test_the_same_search_within_a_week_reuses_the_stored_result(
     assert fresh.status_code == 202
     work(database, openalex)
     assert openalex.queries[-1] == "Fraud Detection for Mobile Money Mobile Money Machine Learning"
+
+
+def test_a_long_title_and_keywords_store_exactly_what_was_sent(
+    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
+) -> None:
+    openalex = FakeOpenAlex()
+    researcher = Actor(app_factory(scholarly_provider=openalex), "researcher")
+    title = ("Mobile money fraud " * 20)[:300].strip()
+    keywords = [f"keyword {index} ".ljust(50, "k") for index in range(10)]
+    proposal = draft(researcher, title=title, keywords=keywords)
+    search(researcher, proposal)
+    work(database, openalex)
+
+    found = body(read(researcher, proposal))["search"]
+    sent = found["query"]["text"]
+    # Whole keywords only, as many as fit; what is stored is what was sent.
+    assert len(sent) <= MAX_QUERY_LENGTH
+    assert openalex.queries == [sent]
+    assert found["query"]["title"] == title
+    assert found["query"]["keywords"] == keywords[:3]
+    assert sent == " ".join([title, *keywords[:3]])
+    with database.connect() as connection:
+        [record] = [
+            item
+            for item in audit_trail(connection, resource_id=UUID(proposal["id"]))
+            if item.action == "literature.search_requested"
+        ]
+    assert record.details["query"] == sent
+
+
+class BrokenAdapter(FakeOpenAlex):
+    def search(self, query: str, *, limit: int) -> LiteratureResult:
+        self.queries.append(query)
+        raise AttributeError("'str' object has no attribute 'get'")
+
+
+def test_an_adapter_defect_is_recorded_as_a_failure_not_left_searching(
+    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
+) -> None:
+    broken = BrokenAdapter()
+    researcher = Actor(app_factory(scholarly_provider=broken), "researcher")
+    proposal = draft(researcher)
+    search(researcher, proposal)
+    work(database, broken)
+
+    failed = body(read(researcher, proposal))["search"]
+    assert failed["status"] == "failed"
+    assert failed["failure_kind"] == "unavailable"
+    assert len(broken.queries) == 1
+    with database.connect() as connection:
+        statuses = set(connection.execute(select(background_jobs.c.status)).scalars())
+    assert statuses == {"succeeded"}
 
 
 def test_only_the_owner_can_search_or_read(

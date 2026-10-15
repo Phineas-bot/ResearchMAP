@@ -16,6 +16,7 @@ from sqlalchemy import Connection, func, select, update
 from app.governance_audit.public import record_audit
 from app.identity.public import Principal
 from app.integrations.public import (
+    MAX_QUERY_LENGTH,
     SEARCH_LIMIT,
     ScholarlyLiteratureProvider,
     ScholarlyProviderError,
@@ -59,9 +60,29 @@ def _correlation_id() -> UUID:
         return uuid4()
 
 
-def query_text(title: str, keywords: tuple[str, ...]) -> str:
-    """What is sent: the title, then the keywords. Nothing else (policy §4.3)."""
-    return " ".join([title.strip(), *(keyword.strip() for keyword in keywords)]).strip()
+@dataclass(frozen=True, slots=True)
+class Query:
+    """Exactly what is sent, stored and audited: never more than the provider receives."""
+
+    title: str
+    keywords: tuple[str, ...]
+    text: str
+
+
+def build_query(title: str, keywords: tuple[str, ...]) -> Query:
+    """The title, then as many whole keywords as fit. Nothing else (policy §4.3)."""
+    kept_title = " ".join(title.split())[:MAX_QUERY_LENGTH].strip()
+    text = kept_title
+    kept: list[str] = []
+    for keyword in (" ".join(keyword.split()) for keyword in keywords):
+        if not keyword:
+            continue
+        candidate = f"{text} {keyword}"
+        if len(candidate) > MAX_QUERY_LENGTH:
+            break
+        kept.append(keyword)
+        text = candidate
+    return Query(title=kept_title, keywords=tuple(kept), text=text)
 
 
 def _owner_revision(connection: Connection, principal: Principal, version_id: UUID) -> Any:
@@ -96,7 +117,8 @@ def request_search(
         raise LiteratureRuleError(
             "invalid", "literature_needs_title", "Add a title before searching for literature."
         )
-    sent = query_text(text.title, text.keywords)
+    query = build_query(text.title, text.keywords)
+    sent = query.text
     lock_key = f"{RUN_LITERATURE_JOB}:{version_id}"
     connection.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(lock_key, 0))))
     reusable = connection.execute(
@@ -133,8 +155,8 @@ def request_search(
             job_id=job_id,
             provider=provider.provider,
             adapter_version=provider.adapter_version,
-            query_title=text.title.strip(),
-            query_keywords=list(text.keywords),
+            query_title=query.title,
+            query_keywords=list(query.keywords),
             query_text=sent,
             status="queued",
         )
@@ -184,6 +206,11 @@ def run_search(
         except ScholarlyProviderError as error:
             found = None
             failure = error.kind
+        except Exception:
+            # An adapter defect must not leave the search queued and retrying: record it.
+            LOGGER.exception("literature provider raised", extra={"search_id": str(search_id)})
+            found = None
+            failure = "unavailable"
     if found is None:
         connection.execute(
             update(searches)

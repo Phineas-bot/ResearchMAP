@@ -67,6 +67,7 @@ from app.integrations.repositories import (
     RepositoryProviderError,
 )
 from app.integrations.scholarly import (
+    MAX_QUERY_LENGTH,
     SEARCH_LIMIT,
     LiteratureResult,
     LiteratureWork,
@@ -135,6 +136,7 @@ __all__ = [
     "MailSender",
     "MailSettings",
     "build_mail_sender",
+    "MAX_QUERY_LENGTH",
     "SEARCH_LIMIT",
     "LiteratureResult",
     "LiteratureWork",

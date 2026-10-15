@@ -16,6 +16,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from app.integrations.scholarly import (
+    MAX_QUERY_LENGTH,
     LiteratureResult,
     LiteratureWork,
     ScholarlyProviderError,
@@ -26,7 +27,6 @@ ADAPTER_VERSION = "openalex-works-v1"
 SELECT = (
     "id,doi,display_name,publication_year,primary_location,cited_by_count,open_access,authorships"
 )
-MAX_QUERY = 500
 MAX_TEXT = 500
 SHOWN_AUTHORS = 3
 _TAGS = re.compile(r"<[^>]+>")
@@ -65,6 +65,11 @@ def _https(value: object) -> str | None:
     return value if isinstance(value, str) and value.startswith("https://") else None
 
 
+def _field(value: object, name: str) -> object:
+    """A member of a JSON object, or None when the value is not an object."""
+    return cast(dict[str, Any], value).get(name) if isinstance(value, dict) else None
+
+
 def _work(item: Mapping[str, Any]) -> LiteratureWork | None:
     provider_work_id = _https(item.get("id"))
     title = _text(item.get("display_name"))
@@ -73,18 +78,10 @@ def _work(item: Mapping[str, Any]) -> LiteratureWork | None:
     authorships = item.get("authorships")
     names = [
         name
-        for authorship in (authorships if isinstance(authorships, list) else [])
-        if isinstance(authorship, dict)
-        and (
-            name := _text(
-                cast(dict[str, Any], authorship.get("author") or {}).get("display_name"), 200
-            )
-        )
+        for authorship in (cast(list[object], authorships) if isinstance(authorships, list) else [])
+        if (name := _text(_field(_field(authorship, "author"), "display_name"), 200))
     ]
-    location = item.get("primary_location")
-    source = (
-        cast(dict[str, Any], location.get("source") or {}) if isinstance(location, dict) else {}
-    )
+    source = _field(item.get("primary_location"), "source")
     open_access = item.get("open_access")
     year = item.get("publication_year")
     cited = item.get("cited_by_count")
@@ -96,11 +93,9 @@ def _work(item: Mapping[str, Any]) -> LiteratureWork | None:
         authors=tuple(names[:SHOWN_AUTHORS]),
         author_count=len(names),
         year=year if isinstance(year, int) else None,
-        venue=_text(source.get("display_name"), 300),
+        venue=_text(_field(source, "display_name"), 300),
         cited_by_count=cited if isinstance(cited, int) and cited >= 0 else 0,
-        open_access_url=_https(cast(dict[str, Any], open_access).get("oa_url"))
-        if isinstance(open_access, dict)
-        else None,
+        open_access_url=_https(_field(open_access, "oa_url")),
         landing_url=doi or provider_work_id,
     )
 
@@ -123,7 +118,10 @@ class OpenAlexProvider:
         self._request = request
 
     def search(self, query: str, *, limit: int) -> LiteratureResult:
-        parameters = {"search": query[:MAX_QUERY], "per_page": str(limit), "select": SELECT}
+        if len(query) > MAX_QUERY_LENGTH:
+            # Never shorten silently: the stored query must be exactly what was sent.
+            raise ScholarlyProviderError("rejected", "query too long")
+        parameters = {"search": query, "per_page": str(limit), "select": SELECT}
         if self._api_key:
             parameters["api_key"] = self._api_key
         if self._mailto:
@@ -147,11 +145,14 @@ class OpenAlexProvider:
             raise ScholarlyProviderError("unavailable", "unexpected payload")
         results = payload.get("results")
         meta = payload.get("meta")
-        works = tuple(
-            work
-            for item in (results if isinstance(results, list) else [])[:limit]
-            if isinstance(item, dict) and (work := _work(cast(dict[str, Any], item)))
-        )
+        try:
+            works = tuple(
+                work
+                for item in (results if isinstance(results, list) else [])[:limit]
+                if isinstance(item, dict) and (work := _work(cast(dict[str, Any], item)))
+            )
+        except (AttributeError, TypeError, ValueError) as error:
+            raise ScholarlyProviderError("unavailable", "malformed work") from error
         count = meta.get("count") if isinstance(meta, dict) else None
         return LiteratureResult(
             total=count if isinstance(count, int) and count >= len(works) else len(works),

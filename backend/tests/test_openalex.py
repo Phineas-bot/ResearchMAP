@@ -9,6 +9,7 @@ import pytest
 
 from app.integrations.openalex import ADAPTER_VERSION, HttpResponse, OpenAlexProvider
 from app.integrations.scholarly import (
+    MAX_QUERY_LENGTH,
     ScholarlyProviderError,
     ScholarlySettings,
     build_scholarly_provider,
@@ -95,6 +96,33 @@ def test_it_cleans_titles_and_drops_unusable_items() -> None:
     assert work.doi is None and work.landing_url == "https://openalex.org/W1"
     assert work.cited_by_count == 0 and work.authors == () and work.author_count == 0
     assert work.year is None and work.venue is None
+
+
+def test_nested_values_of_the_wrong_shape_are_ignored_not_fatal() -> None:
+    reply = {
+        "meta": {"count": 1},
+        "results": [
+            {
+                "id": "https://openalex.org/W1",
+                "display_name": "Mobile money",
+                "authorships": [{"author": "Ada"}, "Grace", {"author": {"display_name": "Alan"}}],
+                "primary_location": {"source": "a journal"},
+                "open_access": "yes",
+            }
+        ],
+    }
+    [work] = provider(body=json.dumps(reply).encode()).search("q", limit=10).works
+
+    assert work.authors == ("Alan",) and work.author_count == 1
+    assert work.venue is None and work.open_access_url is None
+
+
+def test_a_query_longer_than_the_limit_is_refused_not_shortened() -> None:
+    seen: list[Request] = []
+    with pytest.raises(ScholarlyProviderError) as raised:
+        provider(seen=seen).search("x" * (MAX_QUERY_LENGTH + 1), limit=10)
+    assert raised.value.kind == "rejected"
+    assert seen == []
 
 
 @pytest.mark.parametrize(

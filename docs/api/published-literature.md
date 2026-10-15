@@ -4,7 +4,7 @@ A proposal's owner can ask OpenAlex for published works on a revision's title an
 
 ## What is sent and kept
 
-- **Sent:** the revision's title and keywords, joined into one search text, and nothing else. Abstracts, methodology, names, files and identifiers stay in ResearchMAP. The search runs only when the owner asks.
+- **Sent:** the revision's title and keywords, joined into one search text of at most 500 characters, and nothing else. When they are longer, the text keeps the title and as many whole keywords as fit, and only those keywords are stored as sent. Abstracts, methodology, names, files and identifiers stay in ResearchMAP. The search runs only when the owner asks.
 - **Kept:** the search text, the provider and adapter version, the time, and for each of the 10 most relevant works its title, first three authors and author count, year, venue, citation count, DOI, OpenAlex link and open-access link. Abstracts are not requested or stored.
 - **Audit:** each request writes `literature.search_requested` with the search text that was sent.
 
