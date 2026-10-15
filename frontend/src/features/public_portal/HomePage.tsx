@@ -29,6 +29,7 @@ import { ChangingAreas } from "./ChangingAreas";
 import { outputType, publishedOn, researchType, VISIBILITY } from "./format";
 import { HeroSlideshow } from "./HeroSlideshow";
 import { KeyFigures } from "./KeyFigures";
+import { PublicFooter } from "./PublicFooter";
 import { PUBLIC_HOME } from "./PublicPortalPages";
 import {
   DEFAULT_INTRODUCTION,
@@ -247,35 +248,6 @@ function SectionHead({
   );
 }
 
-function HomeFooter({ site }: { site: PublicSite }) {
-  const institution = useInstitution();
-  return (
-    <footer className="home-footer">
-      <div className="home-wrap home-footer__row">
-        <div className="home-footer__institution">
-          <strong>{institution.name ?? "ResearchMAP"}</strong>
-          {site.contactEmail ? (
-            <span>
-              Contact:{" "}
-              <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>
-            </span>
-          ) : null}
-        </div>
-        {site.privacyUrl || site.accessibilityUrl ? (
-          <nav className="home-footer__links" aria-label="Footer">
-            {site.privacyUrl ? (
-              <a href={site.privacyUrl}>Privacy notice</a>
-            ) : null}
-            {site.accessibilityUrl ? (
-              <a href={site.accessibilityUrl}>Accessibility statement</a>
-            ) : null}
-          </nav>
-        ) : null}
-      </div>
-    </footer>
-  );
-}
-
 /**
  * The public homepage at `/` for everyone, signed in or not (RM-097). Every number and
  * record comes from approved publication records through the public API.
@@ -381,7 +353,7 @@ export function HomePage() {
           </p>
         </div>
       </main>
-      <HomeFooter site={site} />
+      <PublicFooter site={site} />
     </div>
   );
 }
