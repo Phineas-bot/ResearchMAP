@@ -22,3 +22,5 @@ jobs:
         run: python -m unittest tests.security.test_release_security tests.accessibility.test_accessibility_release tests.performance.test_bounded_load tests.resilience.test_resilience_release
       - name: Recovery tool unit tests
         run: python -m unittest discover -s tests/recovery -p "test_*.py" -v
+      - name: Demonstration seed and journey unit tests
+        run: python -m unittest tests.e2e.test_e2e -v
