@@ -136,6 +136,9 @@ export function mockApi(given: Record<string, Handler | Handler[]>) {
     // Optional AI assistance is off unless a test switches it on (RM-081).
     "GET /api/v1/ai-assistance/status": () =>
       json(200, { state: "disabled", provider: null, model: null }),
+    // Published literature is off unless a test switches it on (RM-115).
+    "GET /api/v1/proposals/p1/literature": () =>
+      json(200, { enabled: false, reference_version_number: 2, search: null }),
     "GET /api/v1/research-works/w1/outputs": () =>
       json(200, { items: [], allowed_types: [], can_create: false }),
     // Nothing classified, and nothing the viewer may do, unless a test says so (RM-096).

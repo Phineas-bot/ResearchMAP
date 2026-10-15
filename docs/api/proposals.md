@@ -1,6 +1,6 @@
 # Proposals: drafts, revisions, submission and resubmission (RM-020, RM-021, RM-023)
 
-This page documents how the proposal endpoints behave. The endpoint baseline is `../baseline/03-rest-api-contract.md` §5. All failures use the error envelope described in `api-contract.md`. Decisions are described in [proposal-decisions.md](proposal-decisions.md), related-work checks in [related-work.md](related-work.md), and the ResearchWork an approval creates in [research-works.md](research-works.md).
+This page documents how the proposal endpoints behave. The endpoint baseline is `../baseline/03-rest-api-contract.md` §5. All failures use the error envelope described in `api-contract.md`. Decisions are described in [proposal-decisions.md](proposal-decisions.md), related-work checks in [related-work.md](related-work.md), published literature from OpenAlex in [published-literature.md](published-literature.md), and the ResearchWork an approval creates in [research-works.md](research-works.md).
 
 ## Model
 

@@ -48,6 +48,13 @@ const PATHS = {
       <path d="M9.5 12.5h5M9.5 16h5" />
     </>
   ),
+  /** A link that leaves ResearchMAP, such as a published work (RM-115). */
+  external: (
+    <>
+      <path d="M14 4h6v6M20 4l-9 9" />
+      <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+    </>
+  ),
   eye: (
     <>
       <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
@@ -81,6 +88,8 @@ const PATHS = {
       <path d="m16 16 4.5 4.5" />
     </>
   ),
+  /** What a search sends outside ResearchMAP (RM-115). */
+  send: <path d="M4 12h12M12 6l6 6-6 6" />,
   refresh: (
     <>
       <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />

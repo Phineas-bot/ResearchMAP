@@ -31,6 +31,7 @@ import {
 } from "./test/assistance";
 import { check, latest, noChecks, report } from "./test/evidence";
 import { importBatch, importRecord } from "./test/imports";
+import { literature, search } from "./test/literature";
 import {
   coResearcher,
   lead,
@@ -409,6 +410,50 @@ describe("accessibility of the restyled screens", () => {
     fireEvent.click(await screen.findByRole("button", { name: "View report" }));
     await screen.findByRole("list", { name: "Closest proposals" });
     expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("published literature on the Evidence tab, in both themes", async () => {
+    for (const theme of ["light", "dark"]) {
+      document.documentElement.dataset.theme = theme;
+      try {
+        mockApi({
+          "GET /api/v1/me": researcher,
+          "GET /api/v1/proposals/p1": () => json(200, detail),
+          "GET /api/v1/proposal-analyses": latest("p1", null),
+          "GET /api/v1/proposals/p1/literature": literature(
+            search({ version_id: "v1", version_number: 1 }),
+          ),
+        });
+        renderAt("/proposals/p1");
+        fireEvent.mouseDown(
+          await screen.findByRole("tab", { name: /Evidence/ }),
+        );
+        await screen.findByRole("list", {
+          name: "Published works from OpenAlex",
+        });
+        await screen.findByRole("region", { name: "About this search" });
+        expect(await seriousViolations()).toEqual([]);
+        cleanup();
+
+        mockApi({
+          "GET /api/v1/me": researcher,
+          "GET /api/v1/proposals/p1": () => json(200, detail),
+          "GET /api/v1/proposal-analyses": latest("p1", null),
+          "GET /api/v1/proposals/p1/literature": literature(null),
+        });
+        renderAt("/proposals/p1");
+        fireEvent.mouseDown(
+          await screen.findByRole("tab", { name: /Evidence/ }),
+        );
+        await screen.findByRole("button", {
+          name: "Find published literature",
+        });
+        expect(await seriousViolations()).toEqual([]);
+        cleanup();
+      } finally {
+        delete document.documentElement.dataset.theme;
+      }
+    }
   });
 
   it("earlier revision", async () => {
