@@ -21,9 +21,10 @@ The seed refuses to run when:
 
 - the stack's `RESEARCHMAP_ENV` is not `development` or `test`;
 - the stack already has a system administrator, so it never mixes with real data;
+- `--api` is not the stack that `--compose` checked, for example a remote URL or a port-forward while Compose reaches a local stack;
 - no password is set for a stack that is not on this machine.
 
-The first administrator comes from the supported `bootstrap-admin` command. Everything else goes through the public API as the role a person would use, so every validation, authorization and audit rule applies. The seed never writes SQL. To seed again, start from an empty stack (`docker compose down --volumes`, then the commands above).
+The checks run in the stack that `--compose` reaches (`docker compose` by default), so point both at the same stack. The first administrator comes from the supported `bootstrap-admin` command there, with a fresh one-time password. Before writing anything, the seed must sign in with that password through `--api`. Only the database that was just checked knows it, so any other target refuses and the seed stops having written nothing through the API. Everything else goes through the public API as the role a person would use, so every validation, authorization and audit rule applies. The seed never writes SQL. To seed again, start from an empty stack (`docker compose down --volumes`, then the commands above).
 
 The content is fixed, so every run creates the same institution. Only dates follow the calendar: semesters cover the academic year containing today and the next one, September to August.
 

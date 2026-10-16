@@ -8,13 +8,17 @@ from the repository root against a freshly migrated Compose stack:
 
 It refuses to run when:
 
-- the stack's ``RESEARCHMAP_ENV`` is ``production``;
+- the stack's ``RESEARCHMAP_ENV`` is not ``development`` or ``test``;
 - the database already has a system administrator, so it never mixes with real data;
+- ``--api`` is not the stack that ``--compose`` checked;
 - no password is given for an API that is not on this machine (the built-in password is
   for local use only).
 
-The first administrator comes from the supported ``bootstrap-admin`` command. Everything
-else goes through the public API, as the role a person would use, so every rule applies.
+The checks run in the stack ``--compose`` reaches. The first administrator comes from the
+supported ``bootstrap-admin`` command there, with a fresh one-time password, and the seed
+must sign in with it through ``--api`` before it writes anything: only the database that
+was just checked knows that password. Everything else goes through the public API, as the
+role a person would use, so every rule applies.
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import secrets
 import shlex
 import subprocess
 import sys
@@ -518,7 +523,10 @@ def compose(
     )
 
 
-def guard_and_bootstrap(command: str, password: str) -> None:
+def guard_and_bootstrap(command: str) -> str:
+    """Check the stack Compose reaches, then create its administrator with a fresh
+    one-time password. Returns that password, which only this stack's database knows."""
+    one_time = secrets.token_urlsafe(32)
     refused = compose(
         command,
         "exec",
@@ -548,13 +556,39 @@ def guard_and_bootstrap(command: str, password: str) -> None:
         ADMIN.email,
         "--display-name",
         ADMIN.name,
-        env={"RESEARCHMAP_BOOTSTRAP_PASSWORD": password},
+        env={"RESEARCHMAP_BOOTSTRAP_PASSWORD": one_time},
     )
     if bootstrap.returncode != 0:
         raise SystemExit(
             "Refused: this stack already has an administrator, so it is not empty. "
             "Seed only a fresh stack. " + (bootstrap.stderr.strip() or bootstrap.stdout.strip())
         )
+    return one_time
+
+
+def bind_to_target(api: str, one_time: str, password: str) -> None:
+    """Prove that ``--api`` serves the stack the guard checked, before any write.
+
+    Only the database where the administrator was just created accepts the one-time
+    password. Any other target, such as a remote URL or a port-forward while Compose
+    reaches a local stack, refuses the sign-in, so the seed stops having written nothing
+    through the API. Then the administrator takes the demonstration password."""
+    try:
+        admin = Session(api, ADMIN.email, one_time)
+    except JourneyError as error:
+        raise SystemExit(
+            f"Refused: the API at {api} is not the stack that --compose checked: the "
+            "administrator just created there cannot sign in through it. Nothing was written "
+            "through the API. The checked stack now has an administrator with an unknown "
+            "password; reset it before seeding again."
+        ) from error
+    admin.expect(
+        admin.write(
+            "POST", "/auth/password", {"current_password": one_time, "new_password": password}
+        ),
+        204,
+        what="the administrator sets the demonstration password",
+    )
 
 
 def chosen_password(api: str) -> str:
@@ -578,7 +612,7 @@ def main(argv: list[str] | None = None) -> int:
     api = arguments.api.rstrip("/")
     password = chosen_password(api)
     started = time.monotonic()
-    guard_and_bootstrap(arguments.compose, password)
+    bind_to_target(api, guard_and_bootstrap(arguments.compose), password)
     seed = Seed(api, password)
     try:
         print("People, organization, semesters and terms…", flush=True)

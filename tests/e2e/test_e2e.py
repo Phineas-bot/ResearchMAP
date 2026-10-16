@@ -9,7 +9,7 @@ from typing import Any
 from unittest import mock
 
 from tests.e2e import journeys, seed_institution
-from tests.e2e.client import pdf_bytes
+from tests.e2e.client import JourneyError, pdf_bytes
 from tests.e2e.content import (
     ADMIN,
     DOMAIN,
@@ -82,6 +82,38 @@ class SeedTests(unittest.TestCase):
             self.assertEqual(
                 seed_institution.chosen_password("https://demo.example.org"), "a-chosen-password"
             )
+
+    def test_it_stops_before_writing_when_the_api_is_not_the_checked_stack(self) -> None:
+        signed_in: list[tuple[str, str, str]] = []
+
+        def other_stack(api: str, email: str, password: str, *_: object) -> None:
+            signed_in.append((api, email, password))
+            raise JourneyError("sign in: expected 200, got 401")
+
+        with (
+            mock.patch.object(seed_institution, "Session", side_effect=other_stack),
+            self.assertRaises(SystemExit) as refused,
+        ):
+            seed_institution.bind_to_target("https://other.example.org", "one-time", "chosen")
+        self.assertIn("is not the stack that --compose checked", str(refused.exception))
+        # Only the one-time password was tried there; the chosen password never left.
+        self.assertEqual(
+            signed_in, [("https://other.example.org", "admin@ictuniversity.test", "one-time")]
+        )
+
+    def test_the_checked_stack_then_takes_the_chosen_password(self) -> None:
+        admin = mock.Mock()
+        admin.write.return_value = "reply"
+        with mock.patch.object(seed_institution, "Session", return_value=admin) as session:
+            seed_institution.bind_to_target("http://localhost:8000", "one-time", "chosen")
+        session.assert_called_once_with(
+            "http://localhost:8000", "admin@ictuniversity.test", "one-time"
+        )
+        admin.write.assert_called_once_with(
+            "POST", "/auth/password", {"current_password": "one-time", "new_password": "chosen"}
+        )
+        admin.expect.assert_called_once()
+        self.assertEqual(admin.expect.call_args.args[:2], ("reply", 204))
 
     def test_documents_are_deterministic_pdfs(self) -> None:
         draft = WORKS["SE"][0]
