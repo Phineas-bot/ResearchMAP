@@ -12,6 +12,7 @@ on:
       - "tests/accessibility/**"
       - "tests/performance/**"
       - "tests/resilience/**"
+      - "tests/e2e/**"
       - ".github/workflows/integration.yml"
   push:
     branches: [main]
@@ -25,6 +26,7 @@ on:
       - "tests/accessibility/**"
       - "tests/performance/**"
       - "tests/resilience/**"
+      - "tests/e2e/**"
       - ".github/workflows/integration.yml"
 
 permissions:
@@ -64,6 +66,60 @@ jobs:
       - name: Show service status
         if: failure()
         run: docker compose ps --all
+      - name: Stop services
+        if: always()
+        run: docker compose down --volumes --remove-orphans
+
+  # RM-093: the demonstration seed on a clean stack, then the four V1 journeys over real
+  # HTTP. A separate job, in parallel with "compose", so neither runs into its timeout.
+  journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      # Hosted runners for this private repository have about 8 GB of memory. The seed's
+      # many documents wake every model-loading service at once, which the smoke test's
+      # single document never does: run one similarity worker and add swap for the peaks.
+      - name: Add swap
+        run: |
+          sudo fallocate -l 10G /mnt/rm093.swap
+          sudo chmod 600 /mnt/rm093.swap
+          sudo mkswap /mnt/rm093.swap
+          sudo swapon /mnt/rm093.swap
+          free -h
+      - name: Start a clean stack
+        run: |
+          docker compose up -d --build --wait --scale similarity-worker=1
+          docker compose exec -T api alembic upgrade head
+      - name: Seed the demonstration institution
+        run: |
+          python -m tests.e2e.seed_institution --report "${RUNNER_TEMP}/rm093-seed.json"
+          free -h
+      - name: Run the V1 journeys
+        run: |
+          python -m tests.e2e.journeys --report "${RUNNER_TEMP}/rm093-journeys.json"
+          free -h
+          docker stats --no-stream
+      - name: Show the reports
+        if: always()
+        run: |
+          for report in "${RUNNER_TEMP}"/rm093-*.json; do
+            [ -f "${report}" ] && { echo "== ${report##*/}"; cat "${report}"; echo; }
+          done
+      - name: Show service status
+        if: failure()
+        run: |
+          free -h
+          docker stats --no-stream
+          docker compose ps --all
+          docker compose logs --tail 80 api worker
       - name: Stop services
         if: always()
         run: docker compose down --volumes --remove-orphans
