@@ -4,6 +4,19 @@ ResearchMAP is an institutional research lifecycle, quality-assurance, discovery
 
 This repository contains the revised V1 design baseline and the engineering governance required for agent-assisted development. Specifications describe intended behaviour; they do not prove that a feature is implemented.
 
+## Quick start
+
+You need Docker with Compose v2, at least 16 GB of memory for Docker and 40 GB of free disk. Then run:
+
+```bash
+cp .env.example .env            # then change the passwords marked local-only
+docker compose up -d --build --wait
+docker compose exec -T api alembic upgrade head
+python -m tests.e2e.seed_institution   # optional demonstration data
+```
+
+Open `http://localhost:3000`. The seed prints its accounts, which use the password `researchmap-demo-only` unless you set `RESEARCHMAP_DEMO_PASSWORD`. To start empty instead, create the first administrator as the [operator guide](docs/development/operator-guide.md#set-up-a-clean-installation) describes. That guide also covers the optional providers, backups, common failures and safe shutdown. [Demonstration data and journeys](docs/development/demo-data.md) describes the seed and the automated V1 journeys.
+
 ## Start here
 
 - [Documentation map](docs/README.md)
