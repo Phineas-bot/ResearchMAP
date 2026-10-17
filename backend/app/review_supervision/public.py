@@ -1,6 +1,7 @@
 """Narrow contracts other modules may use from review supervision."""
 
-from typing import Literal
+from datetime import datetime
+from typing import TYPE_CHECKING, Literal
 from uuid import UUID
 
 from sqlalchemy import Connection, select
@@ -9,6 +10,10 @@ from app.review_supervision.tables import (
     submission_review_cases,
     submission_review_decisions,
 )
+
+if TYPE_CHECKING:
+    from app.documents_submissions.public import ReviewSource
+    from app.identity.public import Principal
 
 ReviewCaseState = Literal["OPEN", "ESCALATED", "DECIDED"]
 
@@ -64,4 +69,26 @@ def is_open_escalation(
     )
 
 
-__all__ = ["ReviewCaseState", "is_open_escalation", "review_case_state"]
+def readable_review_source(
+    connection: Connection, principal: "Principal", case_id: UUID, *, now: datetime
+) -> "ReviewSource | None":
+    """The exact version a review case examines, when the principal may read the case.
+
+    RM-119: the case's assigned supervisor or examiner, and the faculty's Dean once the case
+    reaches them, read it; everyone else gets None, as for a missing case.
+    """
+    # Imported here: the case module depends on modules that may depend on this one.
+    from app.review_supervision.submission_reviews import ReviewRuleError, get_case
+
+    try:
+        return get_case(connection, principal, case_id, now=now).source
+    except ReviewRuleError:
+        return None
+
+
+__all__ = [
+    "ReviewCaseState",
+    "is_open_escalation",
+    "readable_review_source",
+    "review_case_state",
+]

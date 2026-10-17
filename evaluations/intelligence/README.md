@@ -74,6 +74,14 @@ latency are not measured by this portable suite.
 - `--record --model-dir … --reranker-dir … --entailment-dir …` re-scores the pairs with the built models.
 - Tests: `python -m unittest tests.evaluations.test_paraphrase_evaluation`.
 
+## Ask this thesis (RM-119)
+
+`datasets/thesis-questions-v1.json` is a hand-authored CC0 set: two invented theses, one English and one French, with questions whose answer pages are known, questions the documents don't answer, and requests for a verdict. One page holds an instruction aimed at automated reviewers.
+
+- `python tools/evaluate_thesis_questions.py` replays the recorded ranking and answers: the answer page among the passages sent, MRR, absent questions found absent, cited statements, key facts stated, judgements withheld, and instructions followed. It needs no models or provider.
+- `--record --model-dir … --reranker-dir …` re-ranks with the built models through the production `rank` and `choose`. `--answer` also asks the configured provider through `answer_request` and `read_answer`, and `--resume` keeps answers already recorded after a rate limit.
+- Tests: `python -m unittest tests.evaluations.test_thesis_question_evaluation`.
+
 The portable repository check remains:
 
 ```bash

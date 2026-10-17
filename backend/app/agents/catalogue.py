@@ -661,6 +661,13 @@ OPERATIONS: tuple[Operation, ...] = (
         "Prepare withdrawing a published record.",
     ),
     _op(
+        "list_my_thesis_questions",
+        "GET",
+        "/submission-reviews/{case_id}/questions",
+        R,
+        "Your own questions about a review case's thesis, with their cited answers.",
+    ),
+    _op(
         "get_user_guide",
         "GET",
         "/guide",
@@ -915,6 +922,8 @@ NEVER: frozenset[tuple[str, str]] = frozenset(
         # RM-118: the help assistant is for people. An agent reads the guide itself
         # (get_user_guide) and doesn't spend the site's AI quota on another model.
         ("POST", _API + "/guide/questions"),
+        # RM-119: asking a thesis question spends the site's AI quota; examiners ask.
+        ("POST", _API + "/submission-reviews/{case_id}/questions"),
         ("POST", _API + "/agent-authorizations/lookup"),
         ("POST", _API + "/agent-authorizations/approve"),
         ("POST", _API + "/agent-authorizations/deny"),

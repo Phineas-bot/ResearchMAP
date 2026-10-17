@@ -8,6 +8,7 @@ import { Notice, ProblemNotice, Skeleton } from "../../ui/States";
 import { ExactTime, Rev } from "../../ui/When";
 import type { Me } from "../identity/api";
 import { SimilarityPanel } from "../similarity/SimilarityPanel";
+import { AskThesis } from "../thesis_questions/AskThesis";
 import type { ReviewDetail } from "./api";
 import { useReview } from "./queries";
 import { ReviewDecisionForm } from "./ReviewDecisionForm";
@@ -220,6 +221,12 @@ export function ResearchReviewPage({ me }: { me: Me }) {
           </dd>
         </dl>
       </section>
+
+      <AskThesis
+        me={me}
+        caseId={item.id}
+        versionNumber={item.source_version.version_number}
+      />
 
       <div className="review-evidence-grid">
         <ComplianceEvidence review={item} />

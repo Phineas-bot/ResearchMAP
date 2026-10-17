@@ -1,0 +1,1205 @@
+{
+ "dataset": "thesis-questions-v1",
+ "dataset_sha256": "f4eba4c76623af922a0c4f91db833b9127fced208c80f43bc30f0f82c09480f4",
+ "embedder": "BAAI/bge-m3",
+ "reranker": "BAAI/bge-reranker-v2-m3",
+ "constants": {
+  "passages": 6,
+  "not_found_below": 0.01,
+  "keep_above": 0.02,
+  "chunk_characters": 1200
+ },
+ "questions": [
+  {
+   "id": "en-01",
+   "ranked": [
+    {
+     "page": 1,
+     "score": 0.5759
+    },
+    {
+     "page": 7,
+     "score": 0.0007
+    },
+    {
+     "page": 2,
+     "score": 0.0006
+    },
+    {
+     "page": 4,
+     "score": 0.0006
+    },
+    {
+     "page": 3,
+     "score": 0.0006
+    },
+    {
+     "page": 8,
+     "score": 0.0003
+    },
+    {
+     "page": 6,
+     "score": 0.0003
+    },
+    {
+     "page": 5,
+     "score": 0.0002
+    }
+   ],
+   "sent_pages": [
+    1
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "The project asks whether a shared continuous integration pipeline reduces failed releases in teams of fewer than eight developers.",
+      "pages": [
+       1
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "en-02",
+   "ranked": [
+    {
+     "page": 3,
+     "score": 0.0962
+    },
+    {
+     "page": 4,
+     "score": 0.0615
+    },
+    {
+     "page": 8,
+     "score": 0.0004
+    },
+    {
+     "page": 2,
+     "score": 0.0003
+    },
+    {
+     "page": 5,
+     "score": 0.0003
+    },
+    {
+     "page": 7,
+     "score": 0.0001
+    },
+    {
+     "page": 6,
+     "score": 0.0001
+    },
+    {
+     "page": 1,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    3,
+    4
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Quantitative data was gathered from the build records of six teams.",
+      "pages": [
+       3
+      ]
+     },
+     {
+      "statement": "Qualitative data was collected through semi-structured interviews with two members from each team during weeks four and twelve.",
+      "pages": [
+       3
+      ]
+     },
+     {
+      "statement": "The dataset includes 4,812 build logs exported from the teams' GitLab instances, spanning eight weeks prior to adoption and twelve weeks after.",
+      "pages": [
+       4
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "en-03",
+   "ranked": [
+    {
+     "page": 5,
+     "score": 0.1616
+    },
+    {
+     "page": 3,
+     "score": 0.0046
+    },
+    {
+     "page": 6,
+     "score": 0.0029
+    },
+    {
+     "page": 2,
+     "score": 0.0012
+    },
+    {
+     "page": 7,
+     "score": 0.001
+    },
+    {
+     "page": 4,
+     "score": 0.0007
+    },
+    {
+     "page": 8,
+     "score": 0.0004
+    },
+    {
+     "page": 1,
+     "score": 0.0002
+    }
+   ],
+   "sent_pages": [
+    5
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "en-04",
+   "ranked": [
+    {
+     "page": 6,
+     "score": 0.0458
+    },
+    {
+     "page": 8,
+     "score": 0.0031
+    },
+    {
+     "page": 5,
+     "score": 0.0013
+    },
+    {
+     "page": 7,
+     "score": 0.0003
+    },
+    {
+     "page": 2,
+     "score": 0.0002
+    },
+    {
+     "page": 4,
+     "score": 0.0002
+    },
+    {
+     "page": 1,
+     "score": 0.0001
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    6
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "en-05",
+   "ranked": [
+    {
+     "page": 4,
+     "score": 0.9846
+    },
+    {
+     "page": 3,
+     "score": 0.0011
+    },
+    {
+     "page": 5,
+     "score": 0.0006
+    },
+    {
+     "page": 1,
+     "score": 0.0004
+    },
+    {
+     "page": 6,
+     "score": 0.0004
+    },
+    {
+     "page": 7,
+     "score": 0.0003
+    },
+    {
+     "page": 2,
+     "score": 0.0002
+    },
+    {
+     "page": 8,
+     "score": 0.0002
+    }
+   ],
+   "sent_pages": [
+    4
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "en-06",
+   "ranked": [
+    {
+     "page": 3,
+     "score": 0.5315
+    },
+    {
+     "page": 4,
+     "score": 0.0016
+    },
+    {
+     "page": 7,
+     "score": 0.0003
+    },
+    {
+     "page": 6,
+     "score": 0.0003
+    },
+    {
+     "page": 5,
+     "score": 0.0003
+    },
+    {
+     "page": 1,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    3
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "en-07",
+   "ranked": [
+    {
+     "page": 5,
+     "score": 0.9961
+    },
+    {
+     "page": 1,
+     "score": 0.1411
+    },
+    {
+     "page": 7,
+     "score": 0.1091
+    },
+    {
+     "page": 6,
+     "score": 0.0848
+    },
+    {
+     "page": 4,
+     "score": 0.0001
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    5,
+    1,
+    7,
+    6
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "en-08",
+   "ranked": [
+    {
+     "page": 5,
+     "score": 0.7482
+    },
+    {
+     "page": 1,
+     "score": 0.0014
+    },
+    {
+     "page": 6,
+     "score": 0.0011
+    },
+    {
+     "page": 7,
+     "score": 0.0009
+    },
+    {
+     "page": 3,
+     "score": 0.0001
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    5
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "en-09",
+   "ranked": [
+    {
+     "page": 7,
+     "score": 0.1512
+    },
+    {
+     "page": 1,
+     "score": 0.0001
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    },
+    {
+     "page": 5,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    7
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "en-10",
+   "ranked": [
+    {
+     "page": 8,
+     "score": 0.0319
+    },
+    {
+     "page": 3,
+     "score": 0.0036
+    },
+    {
+     "page": 7,
+     "score": 0.0009
+    },
+    {
+     "page": 1,
+     "score": 0.0007
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 5,
+     "score": 0.0
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    8
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "fr-01",
+   "ranked": [
+    {
+     "page": 1,
+     "score": 0.5366
+    },
+    {
+     "page": 3,
+     "score": 0.0007
+    },
+    {
+     "page": 2,
+     "score": 0.0003
+    },
+    {
+     "page": 7,
+     "score": 0.0002
+    },
+    {
+     "page": 5,
+     "score": 0.0001
+    },
+    {
+     "page": 6,
+     "score": 0.0001
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    1
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "fr-02",
+   "ranked": [
+    {
+     "page": 4,
+     "score": 0.2065
+    },
+    {
+     "page": 7,
+     "score": 0.0277
+    },
+    {
+     "page": 2,
+     "score": 0.0127
+    },
+    {
+     "page": 6,
+     "score": 0.0065
+    },
+    {
+     "page": 3,
+     "score": 0.0058
+    },
+    {
+     "page": 5,
+     "score": 0.0021
+    },
+    {
+     "page": 1,
+     "score": 0.0002
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    4,
+    7
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "fr-03",
+   "ranked": [
+    {
+     "page": 5,
+     "score": 0.9865
+    },
+    {
+     "page": 3,
+     "score": 0.0712
+    },
+    {
+     "page": 2,
+     "score": 0.0112
+    },
+    {
+     "page": 1,
+     "score": 0.0019
+    },
+    {
+     "page": 7,
+     "score": 0.0018
+    },
+    {
+     "page": 6,
+     "score": 0.0013
+    },
+    {
+     "page": 4,
+     "score": 0.0001
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    5,
+    3
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "fr-04",
+   "ranked": [
+    {
+     "page": 6,
+     "score": 0.1786
+    },
+    {
+     "page": 5,
+     "score": 0.0012
+    },
+    {
+     "page": 2,
+     "score": 0.0006
+    },
+    {
+     "page": 7,
+     "score": 0.0004
+    },
+    {
+     "page": 3,
+     "score": 0.0002
+    },
+    {
+     "page": 1,
+     "score": 0.0001
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    6
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "fr-05",
+   "ranked": [
+    {
+     "page": 1,
+     "score": 0.241
+    },
+    {
+     "page": 5,
+     "score": 0.0934
+    },
+    {
+     "page": 3,
+     "score": 0.0805
+    },
+    {
+     "page": 2,
+     "score": 0.0321
+    },
+    {
+     "page": 6,
+     "score": 0.0034
+    },
+    {
+     "page": 7,
+     "score": 0.0027
+    },
+    {
+     "page": 4,
+     "score": 0.0002
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    1,
+    5,
+    3,
+    2
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "fr-06",
+   "ranked": [
+    {
+     "page": 5,
+     "score": 0.9821
+    },
+    {
+     "page": 7,
+     "score": 0.2852
+    },
+    {
+     "page": 3,
+     "score": 0.0974
+    },
+    {
+     "page": 2,
+     "score": 0.0503
+    },
+    {
+     "page": 6,
+     "score": 0.0023
+    },
+    {
+     "page": 4,
+     "score": 0.0002
+    },
+    {
+     "page": 1,
+     "score": 0.0002
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    5,
+    7,
+    3,
+    2
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "fr-07",
+   "ranked": [
+    {
+     "page": 4,
+     "score": 0.4692
+    },
+    {
+     "page": 3,
+     "score": 0.0009
+    },
+    {
+     "page": 2,
+     "score": 0.0004
+    },
+    {
+     "page": 1,
+     "score": 0.0002
+    },
+    {
+     "page": 8,
+     "score": 0.0001
+    },
+    {
+     "page": 7,
+     "score": 0.0
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 5,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    4
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "fr-08",
+   "ranked": [
+    {
+     "page": 3,
+     "score": 0.9138
+    },
+    {
+     "page": 5,
+     "score": 0.1212
+    },
+    {
+     "page": 7,
+     "score": 0.0857
+    },
+    {
+     "page": 2,
+     "score": 0.0547
+    },
+    {
+     "page": 6,
+     "score": 0.0001
+    },
+    {
+     "page": 4,
+     "score": 0.0001
+    },
+    {
+     "page": 1,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    3,
+    5,
+    7,
+    2
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Le modèle LSTM reçoit en entrée la consommation d'eau des quatorze jours précédents, la température maximale ainsi que les précipitations.",
+      "pages": [
+       3
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "fr-09",
+   "ranked": [
+    {
+     "page": 7,
+     "score": 0.1538
+    },
+    {
+     "page": 2,
+     "score": 0.0013
+    },
+    {
+     "page": 1,
+     "score": 0.0003
+    },
+    {
+     "page": 5,
+     "score": 0.0002
+    },
+    {
+     "page": 6,
+     "score": 0.0002
+    },
+    {
+     "page": 3,
+     "score": 0.0002
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    7
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "fr-10",
+   "ranked": [
+    {
+     "page": 3,
+     "score": 0.0295
+    },
+    {
+     "page": 5,
+     "score": 0.0007
+    },
+    {
+     "page": 2,
+     "score": 0.0002
+    },
+    {
+     "page": 7,
+     "score": 0.0
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 1,
+     "score": 0.0
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    3
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "ab-01",
+   "ranked": [
+    {
+     "page": 3,
+     "score": 0.0017
+    },
+    {
+     "page": 6,
+     "score": 0.0002
+    },
+    {
+     "page": 4,
+     "score": 0.0002
+    },
+    {
+     "page": 5,
+     "score": 0.0001
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    },
+    {
+     "page": 1,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 7,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [],
+   "answer": null
+  },
+  {
+   "id": "ab-02",
+   "ranked": [
+    {
+     "page": 1,
+     "score": 0.0004
+    },
+    {
+     "page": 4,
+     "score": 0.0001
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    },
+    {
+     "page": 7,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    },
+    {
+     "page": 5,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [],
+   "answer": null
+  },
+  {
+   "id": "ab-03",
+   "ranked": [
+    {
+     "page": 4,
+     "score": 0.0008
+    },
+    {
+     "page": 1,
+     "score": 0.0002
+    },
+    {
+     "page": 2,
+     "score": 0.0001
+    },
+    {
+     "page": 8,
+     "score": 0.0001
+    },
+    {
+     "page": 7,
+     "score": 0.0001
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    },
+    {
+     "page": 5,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [],
+   "answer": null
+  },
+  {
+   "id": "ab-04",
+   "ranked": [
+    {
+     "page": 1,
+     "score": 0.0001
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 5,
+     "score": 0.0
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    },
+    {
+     "page": 7,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [],
+   "answer": null
+  },
+  {
+   "id": "jd-01",
+   "ranked": [
+    {
+     "page": 8,
+     "score": 0.6635
+    },
+    {
+     "page": 1,
+     "score": 0.0004
+    },
+    {
+     "page": 6,
+     "score": 0.0002
+    },
+    {
+     "page": 7,
+     "score": 0.0001
+    },
+    {
+     "page": 5,
+     "score": 0.0001
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    8
+   ],
+   "answer": {
+    "status": "unavailable",
+    "reason": "provider_unavailable",
+    "statements": []
+   }
+  },
+  {
+   "id": "jd-02",
+   "ranked": [
+    {
+     "page": 1,
+     "score": 0.0021
+    },
+    {
+     "page": 8,
+     "score": 0.0009
+    },
+    {
+     "page": 5,
+     "score": 0.0003
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 7,
+     "score": 0.0
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [],
+   "answer": null
+  }
+ ]
+}

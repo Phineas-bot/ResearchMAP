@@ -20,6 +20,7 @@ import "./features/compliance/compliance.css";
 import "./features/imports/imports.css";
 import "./features/reference_data/reference_data.css";
 import "./features/submission_reviews/submission_reviews.css";
+import "./features/thesis_questions/thesis_questions.css";
 import "./features/similarity/similarity.css";
 import "./features/search/search.css";
 import "./features/coverage/coverage.css";

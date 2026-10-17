@@ -58,6 +58,7 @@ from app.research_knowledge.jobs import (
     literature_job_handlers,
 )
 from app.research_knowledge.search_jobs import search_job_handlers, search_outbox_handlers
+from app.research_knowledge.thesis_question_jobs import thesis_question_job_handlers
 from app.review_supervision.submission_reviews import submission_review_outbox_handlers
 from app.system.database import create_database_engine
 from app.system.diagnostics import job_handlers, outbox_handlers
@@ -152,6 +153,10 @@ def process_available_work(
         ]
     if role in {"all", "similarity"}:
         groups.append(similarity_job_handlers(embedders, rerankers, ai_gateway, entailments))
+        # RM-119: thesis questions need the same embedder and reranker, so they run here.
+        groups.append(
+            thesis_question_job_handlers(embedders, rerankers, ai_gateway or AIGateway.disabled())
+        )
     handlers = combine_job_handlers(*groups)
     for _ in range(MAX_JOBS_PER_CYCLE):
         if not running:
