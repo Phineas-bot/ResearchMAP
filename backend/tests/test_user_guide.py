@@ -52,3 +52,6 @@ def test_the_layout_is_checked() -> None:
     with pytest.raises(GuideError):
         parse_guide("# Title\n## One {#same}\nA\n## Two {#same}\nB\n")
     assert parse_guide("# T\n## A {#a}\nx\n").version != parse_guide("# T\n## A {#a}\ny\n").version
+    # The same content gives the same version on any checkout's line endings.
+    windows = "# T\r\n## A {#a}\r\nx\r\n"
+    assert parse_guide(windows).version == parse_guide(windows.replace("\r\n", "\n")).version

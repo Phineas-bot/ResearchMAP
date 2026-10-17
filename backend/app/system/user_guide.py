@@ -41,7 +41,9 @@ class Guide:
 
 
 def parse_guide(text: str) -> Guide:
-    lines = text.replace("\r\n", "\n").split("\n")
+    # Line endings depend on the checkout, not the content: the version must not.
+    text = text.replace("\r\n", "\n")
+    lines = text.split("\n")
     if not lines or not lines[0].startswith("# "):
         raise GuideError("the guide must start with '# <title>'")
     title = lines[0][2:].strip()
