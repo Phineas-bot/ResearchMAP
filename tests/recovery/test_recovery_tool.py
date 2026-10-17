@@ -412,6 +412,35 @@ class BackupTests(unittest.TestCase):
             verify_artifacts(target, manifest)
         self.assertEqual(refused.exception.code, "backup_unusable")
 
+    def test_a_backup_stops_every_writer_including_the_similarity_workers(self) -> None:
+        documents = io.BytesIO()
+        with tarfile.open(fileobj=documents, mode="w"):
+            pass
+        recorder = Recorder(
+            {
+                "--status running": "frontend\napi\nworker\nsimilarity-worker\npostgres",
+                "json_object_agg": json.dumps({"research_works": {"rows": 0, "digest": "a" * 32}}),
+                "FROM alembic_version": "20261029_0038",
+                "public.audit_records": "b" * 32,
+                "pg_dump -U": b"dump",
+                "-cf -": documents.getvalue(),
+            }
+        )
+        target = Path(tempfile.mkdtemp()) / "backup"
+
+        with unittest.mock.patch("sys.stdout", io.StringIO()):
+            recovery.main(["backup", str(target)], compose(recorder))
+
+        # Similarity jobs write reports, matches and audit records: a commit between the
+        # table digests and the dump would make the backup disagree with its manifest.
+        commands = [" ".join(command) for command in recorder.commands]
+        stop = "stop frontend api worker similarity-worker"
+        self.assertTrue(any(stop in command for command in commands))
+        stopped = next(index for index, command in enumerate(commands) if stop in command)
+        dumped = next(index for index, command in enumerate(commands) if "pg_dump -U" in command)
+        self.assertLess(stopped, dumped)
+        self.assertTrue(recorder.ran("up -d --wait frontend api worker similarity-worker"))
+
 
 class EvidenceTests(unittest.TestCase):
     def test_failed_commands_are_recorded_with_their_reason(self) -> None:

@@ -20,7 +20,7 @@ The dump includes the projection tables, so a restore is exact. The rebuild then
 - The project's env file. The tool reads `RESEARCHMAP_ENV`, `POSTGRES_USER` and `POSTGRES_DB` from it, or from the shell, which takes precedence as in Compose.
 - Images built for the target project. The rebuild runs in the `worker` image, which holds the pinned embedding model.
 - Free disk space for the backup set: roughly the database size plus the document volume.
-- A maintenance window. Backup, restore and rebuild stop `frontend`, `api` and `worker` so nothing writes while they run. Backup and rebuild start them again afterwards; restore leaves them stopped for you to start after the rebuild.
+- A maintenance window. Backup, restore and rebuild stop `frontend`, `api`, `worker` and every `similarity-worker` replica so nothing writes while they run. Similarity jobs write reports, matches, their queue and audit records; a commit between the table digests and the dump would make a backup disagree with its own manifest. Backup and rebuild start them again afterwards; restore leaves them stopped for you to start after the rebuild.
 
 ## Commands
 
@@ -114,5 +114,5 @@ The report lists the exact commands, environment, step durations and results. Re
 - **Snapshots only:** backups are logical snapshots taken while writers are stopped. Point-in-time recovery, scheduled backups, off-site copies and backup encryption are outside V1 and must be provided by the production platform.
 - **Projection backups:** projection backups are not a recovery source. Neo4j is always rebuilt.
 - **Embedding caches:** chunk and proposal embeddings are recomputed on demand by the next check, not eagerly.
-- **Keyword-only search in Compose:** the V1 Compose `api` image has no embedding model; only the `worker` image does. Search over HTTP therefore answers in `KEYWORD_ONLY` mode, before and after recovery alike. The drill compares the restored answer with the source's rather than requiring hybrid mode.
+- **Search mode:** the drill of 3 October 2026 ran before RM-096, when the Compose `api` image had no embedding model, so search answered in `KEYWORD_ONLY` mode before and after recovery alike. Since RM-096 the `api` embeds queries with the same pinned model as the worker, and search answers in `HYBRID` mode once the index is ready. The drill compares the restored answer with the source's rather than requiring a mode.
 - **One Compose deployment:** the tool targets one Compose deployment. A production topology with managed databases needs its own reviewed procedure built on the same checks.

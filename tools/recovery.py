@@ -40,7 +40,10 @@ MANIFEST = "manifest.json"
 DUMP = "postgres.dump"
 DOCUMENTS = "documents.tar"
 STORAGE_PATH = "/var/lib/researchmap/documents"
-WRITERS = ("frontend", "api", "worker")
+# Every service that writes authoritative state. Similarity workers (RM-106) update reports,
+# matches, their work queue and audit records, so they stop too: a commit between the
+# table digests and the dump would make the manifest disagree with its own dump.
+WRITERS = ("frontend", "api", "worker", "similarity-worker")
 
 # Rebuildable projections: excluded from the authoritative comparison around a rebuild.
 DERIVED_TABLES = frozenset(

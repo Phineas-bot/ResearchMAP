@@ -6,7 +6,7 @@ The journeys then prove the four V1 outcomes over real HTTP on the same stack.
 
 ## Seed a clean stack
 
-From the repository root, with Python 3.13 or later and no extra packages:
+From the repository root, with Python 3.12 or later and no extra packages:
 
 ```bash
 docker compose up -d --build --wait
