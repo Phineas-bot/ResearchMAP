@@ -78,12 +78,11 @@ CI runs the seed and the journeys on a clean stack in the `journeys` job of `.gi
 
 ## Running a second stack beside another
 
-`compose.yaml` names its network `researchmap`, so every Compose project on a machine joins the same network, and service names such as `postgres` then resolve to containers of both projects. Never seed or test a second project beside a running one without giving it its own network, for example with a local override:
+`compose.yaml` names its **project** `researchmap`, so any `docker compose` command without `-p` acts on that stack, including `down --volumes`. Give every other stack its own project name with `-p`. Each project then gets its own network (`<project>_researchmap`, since RM093-F001), so its services never reach another project's database. Also give it its own host ports: `API_PORT`, `FRONTEND_PORT`, `MAILPIT_UI_PORT`, `POSTGRES_PORT`, `NEO4J_HTTP_PORT` and `NEO4J_BOLT_PORT`.
 
-```yaml
-networks:
-  researchmap:
-    name: researchmap-e2e
+```bash
+API_PORT=8100 FRONTEND_PORT=3500 MAILPIT_UI_PORT=8125 POSTGRES_PORT=5532 \
+NEO4J_HTTP_PORT=7574 NEO4J_BOLT_PORT=7787 docker compose -p researchmap-e2e up -d --build --wait
 ```
 
-Run it as `docker compose -p researchmap-e2e -f compose.yaml -f <override>`, with different `API_PORT`, `FRONTEND_PORT`, `MAILPIT_UI_PORT` and `POSTGRES_PORT`, and pass the same command to the seed with `--compose`.
+Pass the same command to the seed with `--compose "docker compose -p researchmap-e2e"`. The smoke test (`tests/smoke/walking_skeleton.sh`) uses its own project, `researchmap-smoke` (or `SMOKE_PROJECT`). It refuses `researchmap`, or any project that already has containers, because it deletes its project's volumes when it ends.

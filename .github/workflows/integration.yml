@@ -34,7 +34,7 @@ permissions:
 
 jobs:
   compose:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # The stack includes ClamAV (RM-031), which loads its signatures before it is ready.
     # Since RM-106 the images also build the local models, and the in-stack test suite
     # alone takes 19 to 26 minutes on hosted runners: the job needs about 40 minutes.
@@ -73,7 +73,7 @@ jobs:
   # RM-093: the demonstration seed on a clean stack, then the four V1 journeys over real
   # HTTP. A separate job, in parallel with "compose", so neither runs into its timeout.
   journeys:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7

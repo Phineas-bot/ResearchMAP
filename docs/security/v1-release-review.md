@@ -139,9 +139,62 @@ Review date: 2026-10-08. Decision record: ADR-017; policy §4.2.
 
 No new finding was raised.
 
+## RM-093 addendum: changes since the release review
+
+Review date: 2026-10-17. Scope: everything merged after the 2026-10-03 review that RM-098 and RM-099 above do not already cover, from RM-094 to RM-116. Each change was read for new boundaries, then checked against its tests.
+
+- **RM-104, password reset by emailed link:**
+  - Reset tokens come from `secrets.token_urlsafe` and are stored only as SHA-256 hashes.
+  - A link lasts 30 minutes and works once. Using it ends every session and every agent connection (`test_a_reset_link_sets_a_new_password_once_and_ends_every_session_and_agent`).
+  - Every address gets the same answer, and only password accounts get a link (`test_every_address_gets_the_same_answer_and_only_password_accounts_get_a_link`).
+  - Requests are limited to one every 2 minutes and 5 an hour per account, and a new link cancels the last (`test_requests_are_limited_per_account_and_a_new_link_cancels_the_last`).
+  - The link points to the configured `PUBLIC_BASE_URL`, never to the request's Host header. Reset is off without that address, and refused for http outside localhost (`test_reset_is_off_without_a_public_address`, `test_settings_need_an_origin`).
+  - Expired links, weak passwords and failed emails change nothing (`test_an_expired_link_or_a_weak_password_changes_nothing`, `test_a_failed_email_leaves_no_link`).
+- **RM-094, university-email sign-in:**
+  - Codes go only to exactly configured domains (`test_only_the_exact_configured_domain_is_allowed`, `test_other_domains_are_refused`).
+  - Requests reveal nothing about accounts (`test_requests_reveal_nothing_about_accounts`).
+  - Wrong codes lock the address until an administrator unlocks it (`test_wrong_codes_lock_the_address_until_an_administrator_unlocks_it`).
+  - Codes and secrets never reach audit records or logs (`test_codes_and_secrets_never_reach_audit_records_or_logs`).
+- **RM-102, audit for institution administrators only:** researchers, coordinators and Deans get 403. Research administrators see every record except account records, and system administrators see only account records (`test_governance_audit_search_is_authorized_scoped_and_minimal`). Audit records remain append-only (`test_audit_records_are_append_only`).
+- **RM-103, PDF only, opened in the browser:**
+  - Uploads must pass the PDF signature and structure check; Word files are refused (`test_word_uploads_are_refused_with_a_clear_message`).
+  - Only a clean-scanned PDF opens inline. It is re-authorized on every request, recorded as viewed, and served with `Content-Security-Policy: sandbox; default-src 'none'`, `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store` (`test_a_pdf_version_opens_in_the_browser_under_the_download_safeguards`).
+  - Quarantined and infected files never open (`test_an_infected_file_stays_quarantined_and_unavailable`).
+- **RM-095, organization, taxonomies and spreadsheet imports:**
+  - Only research administrators administer them (`test_other_roles_cannot_administer_the_organization_or_taxonomies`).
+  - The spreadsheet is a CSV that the browser converts into the existing, server-validated import manifest, so the server gains no spreadsheet parser.
+- **RM-100, supervisors also examine:**
+  - Review authority moved from the retired role without being lost or widened (`test_migration_moves_reviewer_grants_to_supervisor_and_reverses`, `test_migration_refuses_to_bridge_a_gap_between_grant_periods`).
+  - A supervisor examines only where assigned (`test_a_supervisor_examines_only_where_assigned`).
+- **RM-096 and RM-101, classification:**
+  - Only the assigned supervisor decides research areas, with audit. A supervisor who takes part in the work decides nothing (`test_the_assigned_supervisor_decides_research_areas_with_audit`, `test_a_supervisor_who_takes_part_in_the_work_decides_nothing`).
+  - Only verified classifications reach coverage, the graph and publication (`test_only_verified_classifications_reach_coverage_graph_exploration_and_publication`).
+- **RM-106, paraphrase similarity:**
+  - Labels, coverage and explanations follow what the viewer may see (`test_labelled_groups_coverage_and_explanations_follow_what_the_viewer_may_see`).
+  - An explanation must cite both passages (`test_an_explanation_must_cite_both_passages`).
+- **RM-097, RM-114 and RM-116, public pages:** the homepage's figures and lists come only from published records. Hidden research never reaches the homepage data (`test_hidden_research_never_reaches_the_homepage_data`). The footer, guide, privacy notice and terms are static pages.
+- **RM-115, OpenAlex (ADR-019, policy §4.3):**
+  - Off by default.
+  - Only the owner can search or read; everyone else gets 404 (`test_only_the_owner_can_search_or_read`).
+  - Exactly the title and keywords are sent, at most 500 characters. What is stored and audited is exactly what was sent (`test_the_owner_finds_published_literature_from_title_and_keywords_only`, `test_a_long_title_and_keywords_store_exactly_what_was_sent`).
+  - Only https links are kept, and malformed replies are recorded as unavailable (`test_nested_values_of_the_wrong_shape_are_ignored_not_fatal`, `test_an_adapter_defect_is_recorded_as_a_failure_not_left_searching`).
+- **RM-105, RM-107 to RM-113:** semesters, compliance rules, dark mode and dashboards add no new boundary. Their filters reuse the existing visibility predicates (`test_portfolio_and_summary_filter_by_research_type_and_semester`, `test_the_system_administrator_sees_no_research`).
+- **Recovery (found during RM-093):** backups did not stop the similarity workers, so a similarity job committing between the table digests and the dump made a backup that a restore then rejected. This was an integrity problem, not a security one. Fixed in #134: `tools/recovery.py` now stops every `similarity-worker` replica, with a test.
+- **Dependencies, 2026-10-17:**
+  - `uv tool run --from pip-audit pip-audit --disable-pip` on the frozen runtime and intelligence export (65 packages): no known vulnerabilities.
+  - `pnpm audit --prod` on the frontend: no known vulnerabilities.
+
+Two new findings, both resolved in this release. Details, reproductions and retests are in [`findings.json`](../../tests/security/findings.json).
+
+- **RM093-F001 (Low, resolved):**
+  - *What it was:* the Compose network's fixed name let a second Compose project on the same host reach the first one's services, including its database.
+  - *How it was found:* during RM-093, when a disposable test stack read the development database. That database was confirmed unchanged afterwards.
+  - *Fix:* the network is now scoped to its project.
+- **RM093-F002 (Medium, resolved):**
+  - *What it was:* `compose.yaml` names its project `researchmap`, and the smoke test ran without a project name. On a host with a `researchmap` stack, it took that stack over, migrated it down and deleted its volumes.
+  - *How it was found:* on 2026-10-17 it deleted the development stack's demonstration data, which was then reseeded.
+  - *Fix:* the smoke test now runs on its own project. It refuses the `researchmap` project, or any project that already has containers, before changing anything.
+
 ## Finding disposition
 
-There are no open, accepted or unresolved findings in this review. Any future
-Critical or High finding makes the release gate fail until it is resolved; it cannot
-be waived without a named human and an acceptance reference. Accepted lower-severity
-findings must also name their owner and decision reference.
+There are no open or accepted findings. RM092-F001, RM093-F001 and RM093-F002 are resolved, and none was Critical or High. Any future Critical or High finding makes the release gate fail until it is resolved; it cannot be waived without a named human and an acceptance reference. Accepted lower-severity findings must also name their owner and decision reference.

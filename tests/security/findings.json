@@ -12,6 +12,28 @@
       "resolution": "Require one of the six academic workspace capabilities at the route boundary before executing search.",
       "retest": "backend/tests/test_authorized_search.py::test_system_administrator_has_no_research_search_authority asserts HTTP 403 and the forbidden problem code.",
       "residual_risk": "Authorized academic roles remain subject to the existing row-visibility predicate; this change does not alter those visibility rules."
+    },
+    {
+      "id": "RM093-F001",
+      "severity": "low",
+      "status": "resolved",
+      "boundary": "compose.yaml network researchmap (name: researchmap)",
+      "summary": "The Compose network has a fixed name, so every Compose project started from compose.yaml on one host joins the same network. Service names such as postgres and api then resolve to containers of every project, so one project's services can read and write another project's database.",
+      "reproduction": "With a development stack running, start a second project (docker compose -p other up -d) and query users from its api container: on 2026-10-15 the second project's api read the development database. No data was written; audit records, sessions, jobs and users were unchanged.",
+      "resolution": "compose.yaml no longer names the network, so Compose scopes it to the project (<project>_researchmap). tests/smoke/walking_skeleton.sh attaches its test container to its own project's network.",
+      "retest": "docker compose -p researchmap-smoke config names the network researchmap-smoke_researchmap. The smoke test ran on that project beside a running development stack, whose row counts were unchanged afterwards (docs/release/v1.0.0-evidence.md).",
+      "residual_risk": "Containers started by hand with --network must name the project's network."
+    },
+    {
+      "id": "RM093-F002",
+      "severity": "medium",
+      "status": "resolved",
+      "boundary": "tests/smoke/walking_skeleton.sh with compose.yaml name: researchmap",
+      "summary": "compose.yaml names its project researchmap, and the smoke test ran Compose without a project name. Run on a host that has a researchmap stack, it took over that stack, migrated its database down and deleted its volumes when it finished.",
+      "reproduction": "On 2026-10-17 the smoke test was run locally with the development stack stopped. It reused the development project, failed, and its cleanup ran docker compose down --volumes, deleting the development database, documents and graph. The development data was demonstration data and was reseeded; a backup now exists.",
+      "resolution": "The smoke test runs on its own project (SMOKE_PROJECT, default researchmap-smoke). It refuses the project name researchmap, and refuses any project that already has containers, before it changes anything.",
+      "retest": "SMOKE_PROJECT=researchmap bash tests/smoke/walking_skeleton.sh exits 2 and leaves every volume in place. The full smoke test passed on researchmap-smoke beside a running development stack, whose row counts were unchanged.",
+      "residual_risk": "Other ad hoc docker compose commands run without -p still act on the researchmap project. The operator guide says to keep one stack per project and to back up before maintenance."
     }
   ],
   "limitations": [
