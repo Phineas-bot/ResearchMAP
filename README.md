@@ -6,7 +6,7 @@ This repository contains the revised V1 design baseline and the engineering gove
 
 ## Quick start
 
-You need Docker with Compose v2, at least 16 GB of memory for Docker and 40 GB of free disk. Then run:
+You need Docker with Compose v2, at least 16 GB of memory for Docker and 40 GB of free disk. The optional demonstration data also needs Python 3.12 or later on your machine (standard library only). Then run:
 
 ```bash
 cp .env.example .env            # then change the passwords marked local-only

@@ -12,8 +12,8 @@ This guide is for the person who installs and runs ResearchMAP: setting it up on
 | `similarity-worker` | Paraphrase similarity (RM-106) | `SIMILARITY_WORKER_REPLICAS` copies, 2 by default; each loads about 3.2 GB of models |
 | `document-parser` | Extracts text from uploaded PDFs in a sandbox | No network access |
 | `scanner` | ClamAV virus scanning of every upload | Loads its signatures for a few minutes after starting |
-| `postgres` | PostgreSQL 18 with pgvector: the authoritative data | Port 5432 is published for development only |
-| `neo4j` | The knowledge graph, rebuilt from PostgreSQL | Not published |
+| `postgres` | PostgreSQL 18 with pgvector: the authoritative data | Publishes port 5432 (`POSTGRES_PORT`) for development; close it on a shared host |
+| `neo4j` | The knowledge graph, rebuilt from PostgreSQL | Publishes ports 7474 (`NEO4J_HTTP_PORT`, the browser) and 7687 (`NEO4J_BOLT_PORT`) for development; close them on a shared host |
 | `mailpit` | Catches outgoing email in development | Inbox at port 8025 |
 
 PostgreSQL and the document-storage volume hold everything that matters. The search index and the Neo4j graph can always be rebuilt from them.
@@ -35,6 +35,13 @@ PostgreSQL and the document-storage volume hold everything that matters. The sea
    ```
 
 2. Edit `.env`. Change at least `POSTGRES_PASSWORD` and `NEO4J_PASSWORD`. Set `RESEARCHMAP_ENV` to `development`, `test` or `production`. The development defaults are clearly marked local-only, and must never be reused for a real deployment. Never commit `.env`.
+
+   With `RESEARCHMAP_ENV=production` the API refuses to start on these copied defaults:
+
+   - **Development passwords:** it refuses the `local-only` database and Neo4j passwords.
+   - **Unencrypted mail:** it refuses `SMTP_SECURITY=none`, which the copied file sets for Mailpit. Choose one of these:
+     - **Real mail:** point `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` and the credentials at your mail server, with `SMTP_SECURITY=starttls` (usually port 587) or `tls` (usually 465).
+     - **No mail:** leave `SMTP_HOST` and `MAIL_FROM` empty, and set `SMTP_SECURITY=starttls`. Sign-in codes, password-reset emails and email notifications are then unavailable; in-app notifications still work.
 3. Build and start everything, then apply the database migrations. Migrations never run on their own:
 
    ```bash
@@ -136,7 +143,12 @@ V1 does not schedule, encrypt or copy backups off the machine. Plan that yoursel
 
 ## Security reminders
 
-- **Database ports:** never expose PostgreSQL or Neo4j to a network. `compose.yaml` publishes PostgreSQL's port for local development only, so close it for any shared deployment.
+- **Database ports:** never expose PostgreSQL or Neo4j to a network. For local development, `compose.yaml` publishes PostgreSQL on 5432 and Neo4j on 7474 (its browser) and 7687 (Bolt), on every interface. On any shared or reachable host, do one of these:
+  - bind them to loopback, for example `127.0.0.1:5432:5432`, in a local Compose override;
+  - remove the mappings;
+  - block them with the host firewall.
+
+  Only the frontend (and the API, if you use it directly) should be reachable.
 - **Secrets:** replace every `local-only` password and keep secrets in `.env`, which is never committed.
 - **Reachable deployments:** serve the site over https, and set `PUBLIC_BASE_URL` to that address.
 - **Cloud AI:** keep `AI_GATEWAY_MODE=cloud` for demonstration data only, until a production decision says otherwise (ADR-017).

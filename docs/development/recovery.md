@@ -20,7 +20,7 @@ The dump includes the projection tables, so a restore is exact. The rebuild then
 - The project's env file. The tool reads `RESEARCHMAP_ENV`, `POSTGRES_USER` and `POSTGRES_DB` from it, or from the shell, which takes precedence as in Compose.
 - Images built for the target project. The rebuild runs in the `worker` image, which holds the pinned embedding model.
 - Free disk space for the backup set: roughly the database size plus the document volume.
-- A maintenance window. Backup, restore and rebuild stop `frontend`, `api` and `worker` so nothing writes while they run. Backup and rebuild start them again afterwards; restore leaves them stopped for you to start after the rebuild.
+- A maintenance window. Backup, restore and rebuild stop `frontend`, `api`, `worker` and every `similarity-worker` replica so nothing writes while they run. Similarity jobs write reports, matches, their queue and audit records; a commit between the table digests and the dump would make a backup disagree with its own manifest. Backup and rebuild start them again afterwards; restore leaves them stopped for you to start after the rebuild.
 
 ## Commands
 
