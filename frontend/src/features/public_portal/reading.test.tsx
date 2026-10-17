@@ -114,13 +114,18 @@ describe("public footer and reading pages (RM-116)", () => {
         .getAllByRole("link")
         .map((link) => link.textContent),
     ).toEqual([
+      // RM-118: the sections come from the API's guide; "Get help" stays local.
       "Search published research",
       "Sign in",
-      "Propose research",
-      "Submit your work and follow review",
+      "Supervise and examine",
       "Use an AI agent (MCP)",
       "Get help",
     ]);
+    const supervisors = screen.getByRole("region", {
+      name: "Supervise and examine",
+    });
+    expect(within(supervisors).getByText("Supervision").tagName).toBe("STRONG");
+    expect(within(supervisors).getAllByRole("listitem")).toHaveLength(2);
     expect(within(menu).getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       "#sign-in",

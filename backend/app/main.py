@@ -70,6 +70,7 @@ from app.system.problems import ProblemResponse, install_problem_handling
 from app.system.readiness import ReadinessService, build_readiness_service
 from app.system.routes import router as system_router
 from app.system.settings import ConfigurationError, RuntimeSettings
+from app.system.user_guide import router as user_guide_router
 
 NON_PRODUCTION_ENVIRONMENTS = frozenset({"development", "test"})
 LOGGER = logging.getLogger("researchmap.api")
@@ -202,6 +203,7 @@ def create_app(
         scholarly_settings or ScholarlySettings.from_environment()
     )
     app.include_router(system_router, prefix="/api/v1/system", tags=["system"])
+    app.include_router(user_guide_router, prefix="/api/v1", tags=["user guide"])
     app.include_router(identity_router, prefix="/api/v1", tags=["identity"])
     app.include_router(notifications_router, prefix="/api/v1", tags=["notifications"])
     app.include_router(governance_audit_router, prefix="/api/v1", tags=["governance audit"])
