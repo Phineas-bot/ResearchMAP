@@ -139,12 +139,25 @@ def pdf(lines: str) -> bytes:
     return bytes(out)
 
 
+def default_semester(actor: Actor) -> str:
+    status, semesters = actor.call("GET", "/semesters?selectable=true")
+    expect(status, 200, semesters)
+    return next(item["id"] for item in semesters["items"] if item.get("default"))
+
+
 def submitted_work() -> dict[str, str]:
     researcher = Actor("researcher")
     status, proposal = researcher.call(
         "POST",
         "/proposals",
-        {"research_type": "BSC_PROJECT", "title": "Campus energy demand", "keywords": ["energy"]},
+        {
+            "research_type": "BSC_PROJECT",
+            # RM-105: a proposal needs a current or upcoming semester; seed-demo creates
+            # them, and this takes the one the form pre-selects.
+            "semester_id": default_semester(researcher),
+            "title": "Campus energy demand",
+            "keywords": ["energy"],
+        },
     )
     expect(status, 201, proposal)
     status, revised = researcher.call(

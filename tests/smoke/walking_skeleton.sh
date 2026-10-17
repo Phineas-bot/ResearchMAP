@@ -1,7 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-compose=(docker compose)
+# A disposable project of its own. compose.yaml names its project "researchmap", so without
+# -p this script would take over that stack, migrate it down and delete its volumes on exit.
+project="${SMOKE_PROJECT:-researchmap-smoke}"
+if [[ "${project}" == "researchmap" ]]; then
+  echo "Refused: the smoke test deletes its project's data; use a disposable project name." >&2
+  exit 2
+fi
+compose=(docker compose -p "${project}")
+if [[ -n "$("${compose[@]}" ps -a -q)" ]]; then
+  echo "Refused: project ${project} already has containers; remove it before the smoke test." >&2
+  exit 2
+fi
 
 cleanup() {
   "${compose[@]}" down --volumes --remove-orphans
@@ -18,7 +29,7 @@ trap cleanup EXIT
 postgres_user="${POSTGRES_USER:-researchmap}"
 "${compose[@]}" exec -T postgres createdb -U "${postgres_user}" researchmap_test
 docker build --target test -t researchmap-backend-test backend
-docker run --rm --network researchmap \
+docker run --rm --network "${project}_researchmap" \
   -e TEST_DATABASE_URL="postgresql://${postgres_user}:${POSTGRES_PASSWORD:-researchmap-local-only}@postgres:5432/researchmap_test" \
   -e RESEARCHMAP_REQUIRE_POSTGRES_TESTS=1 \
   -e NEO4J_TEST_URI=bolt://neo4j:7687 \

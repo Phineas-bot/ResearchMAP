@@ -125,6 +125,28 @@ def wait_for_projections(project: Project, *, timeout: float = 900) -> dict[str,
     raise DrillFailure("projections did not become current in time")
 
 
+PENDING_JOBS = """
+import json, os
+from sqlalchemy import create_engine, text
+with create_engine(os.environ["DATABASE_URL"]).connect() as connection:
+    pending = connection.execute(
+        text("SELECT count(*) FROM background_jobs WHERE status IN ('queued', 'running')")
+    ).scalar_one()
+print(json.dumps({"pending_jobs": pending}))
+"""
+
+
+def wait_for_background_work(project: Project, *, timeout: float = 1800) -> dict[str, Any]:
+    """Wait until no background job is queued or running. Read-only."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        result = project.json_line("exec", "-T", "api", "python", "-c", PENDING_JOBS)
+        if result.get("pending_jobs") == 0:
+            return result
+        time.sleep(10)
+    raise DrillFailure("background jobs were still pending when the drill gave up")
+
+
 def check_service(project: Project, seeded: dict[str, Any]) -> dict[str, Any]:
     """Search and download through the API, as a researcher would."""
     output = project.compose(
@@ -192,6 +214,12 @@ def run(args: argparse.Namespace, facts: dict[str, Any]) -> None:
     facts["source_projections"] = step("wait for projections", lambda: wait_for_projections(source))
     facts["source_http"] = step(
         "search and download on source", lambda: check_service(source, seeded)
+    )
+    # The baseline must be taken on a quiet source. Background jobs, such as a similarity
+    # evaluation waiting for its paraphrase pieces (RM-106), would otherwise commit
+    # between the reconcile and the backup and change the authoritative digest.
+    facts["source_background_work"] = step(
+        "wait for background work", lambda: wait_for_background_work(source)
     )
 
     def expect(code_result: tuple[int, dict[str, Any]], *, succeeds: bool = True) -> dict[str, Any]:

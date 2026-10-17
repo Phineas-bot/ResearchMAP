@@ -23,7 +23,17 @@ PostgreSQL and the document-storage volume hold everything that matters. The sea
 - **Docker with Compose v2.** On Windows, Docker Desktop with WSL 2. Give Docker at least **16 GB of memory**. The seeded stack was measured at about 9 GB at peak with one similarity worker (RM-093 CI). Each extra similarity worker adds up to 4 GB.
 - **Disk:** at least 40 GB free for the images, the built models and the data. A full system drive can freeze Docker Desktop, so keep Docker's data on a drive with room.
 - **Python** on your machine, standard library only: 3.11 or later for the recovery tool, 3.12 or later for the demonstration seed and journeys.
-- **Network access during the first build**, to download the pinned models.
+- **Network access during the first build**, to download the pinned model sources: about 5 GB from Hugging Face, each file checked against a pinned SHA-256. The application then runs them offline. Docker keeps the downloads in its build cache, but Docker Desktop's default cleanup deletes that cache after two days without a build that uses it, so a later fresh build downloads them again. To build without Hugging Face, keep a verified copy of the sources (laid out as `<model>/<path>`) and pass it to the build through a local Compose override:
+
+  ```yaml
+  services:
+    worker:
+      build:
+        additional_contexts:
+          model-sources: /path/to/verified/models
+  ```
+
+  Add the same lines for `api` and `similarity-worker`. The build copies a file from there only when its checksum matches, and downloads anything missing.
 
 ## Set up a clean installation
 
@@ -124,14 +134,14 @@ V1 does not schedule, encrypt or copy backups off the machine. Plan that yoursel
 | API errors such as "relation does not exist" after an upgrade | Migrations did not run | `docker compose exec -T api alembic upgrade head` |
 | Uploads stay "Scanning" for minutes after a start | ClamAV is still loading its signatures | Wait; `docker compose logs scanner` shows when it is ready. Uploads are scanned once it is. |
 | A service exits with code 137, or the machine stalls under load | Out of memory: model-loading services woke at once | Give Docker more memory, or set `SIMILARITY_WORKER_REPLICAS=1`, then `docker compose up -d` |
-| The build fails or Docker freezes while building | The disk ran out during the model build | Free space (`docker builder prune` removes only the build cache), then build again |
+| The build fails or Docker freezes while building | The disk ran out during the model build | Free space elsewhere, then build again. Avoid `docker builder prune`: it also deletes the downloaded model sources (about 5 GB), so the next build fetches them again |
 | "Choose a semester" has nothing to pick when creating a proposal | No current or upcoming semester exists | A research administrator adds the academic year and its semesters |
 | Sign-in codes or password-reset emails never arrive | Mail still goes to Mailpit, or SMTP is wrong | Check `SMTP_*` and `MAIL_FROM`; in development, read them at `http://localhost:8025` |
 | "Forgot password?" is missing | It needs `PUBLIC_BASE_URL`, `SMTP_HOST` and `MAIL_FROM` | Set all three, then recreate `api` and restart `frontend` |
 | AI features say "turned off" or "couldn't run" | `AI_GATEWAY_MODE` is `disabled`, the key or endpoint is wrong, or the provider failed repeatedly | Check the settings. After `AI_CIRCUIT_FAILURE_THRESHOLD` failures the gateway pauses for `AI_CIRCUIT_RESET_SECONDS`, then retries. |
 | "OpenAlex's daily limit … is used up" | The free budget is spent | Add `OPENALEX_API_KEY`, or try the next day |
 | Search seems to miss new work, or reports a stale index | The search projection lags or diverged | `search_cli status`, then `reconcile`; rebuild as the recovery runbook describes |
-| A second stack on the same machine shows the first one's data | `compose.yaml` names its network `researchmap`, so every project shares it | Give the second project its own network ([demo-data.md](demo-data.md#running-a-second-stack-beside-another)) |
+| A test or second stack changed or removed the main one | `compose.yaml` names its project `researchmap`, so any `docker compose` command without `-p`, run from any checkout, acts on that stack, `down --volumes` included | Back up first. Run every other stack with its own `-p` name and ports ([demo-data.md](demo-data.md#running-a-second-stack-beside-another)); each project now has its own network |
 
 ## Safe shutdown
 

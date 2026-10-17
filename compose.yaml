@@ -371,8 +371,10 @@ services:
     networks: [researchmap]
 
 networks:
-  researchmap:
-    name: researchmap
+  # Scoped to the Compose project (<project>_researchmap), so a second project on the same
+  # host, such as a smoke test, drill or seed run, never resolves another project's services
+  # (RM093-F001).
+  researchmap: {}
 
 volumes:
   researchmap_postgres_data:
