@@ -55,6 +55,7 @@ from app.research_knowledge.classification_routes import router as classificatio
 from app.research_knowledge.coverage_routes import router as research_coverage_router
 from app.research_knowledge.discovery_routes import router as research_discovery_router
 from app.research_knowledge.graph_adapter import GraphStore
+from app.research_knowledge.help_routes import router as help_router
 from app.research_knowledge.literature_routes import router as literature_router
 from app.research_knowledge.routes import router as research_knowledge_router
 from app.research_knowledge.search_routes import router as research_search_router
@@ -215,6 +216,7 @@ def create_app(
     app.include_router(research_lifecycle_router, prefix="/api/v1", tags=["proposals"])
     app.include_router(research_knowledge_router, prefix="/api/v1", tags=["related work"])
     app.include_router(literature_router, prefix="/api/v1", tags=["published literature"])
+    app.include_router(help_router, prefix="/api/v1", tags=["help assistant"])
     app.include_router(research_search_router, prefix="/api/v1", tags=["research search"])
     app.include_router(ai_assistance_router, prefix="/api/v1", tags=["AI assistance"])
     app.include_router(research_discovery_router, prefix="/api/v1", tags=["research discovery"])

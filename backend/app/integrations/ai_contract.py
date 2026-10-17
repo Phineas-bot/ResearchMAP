@@ -26,6 +26,9 @@ AITask = Literal[
     "generate_faculty_insight",
     # RM-106: how a submission's passage and a matched passage from another project relate.
     "explain_similarity_match",
+    # RM-118, ADR-020: a signed-in person's question about using ResearchMAP, answered
+    # from the user guide's sections only.
+    "answer_guide_question",
 ]
 AI_TASKS: tuple[AITask, ...] = get_args(AITask)
 
@@ -152,6 +155,20 @@ class GenerateFacultyInsightOutput(_Strict):
     findings: Annotated[tuple[Finding, ...], Field(min_length=1, max_length=20)]
 
 
+class AnswerGuideQuestionOutput(_Strict):
+    # answer: the guide answers it; not_covered: it doesn't; about_account: the question
+    # is about the person's own records, which the assistant cannot see.
+    kind: Literal["answer", "not_covered", "about_account"]
+    answer: Text
+    source_references: Annotated[tuple[SourceReference, ...], Field(max_length=10)]
+
+    @model_validator(mode="after")
+    def _answers_cite_the_guide(self) -> Self:
+        if self.kind == "answer" and not self.source_references:
+            raise ValueError("an answer must cite the guide sections it uses")
+        return self
+
+
 @dataclass(frozen=True, slots=True)
 class OutputSchema:
     model: type[_Strict]
@@ -171,6 +188,7 @@ OUTPUT_SCHEMAS: Mapping[AITask, OutputSchema] = {
     "summarize_version_changes": OutputSchema(SummarizeVersionChangesOutput, 1),
     "generate_faculty_insight": OutputSchema(GenerateFacultyInsightOutput, 1),
     "explain_similarity_match": OutputSchema(ExplainSimilarityMatchOutput, 1),
+    "answer_guide_question": OutputSchema(AnswerGuideQuestionOutput, 1),
 }
 
 

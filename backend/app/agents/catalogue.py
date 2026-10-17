@@ -912,6 +912,9 @@ NEVER: frozenset[tuple[str, str]] = frozenset(
         ("PUT", _API + "/me/active-role"),
         ("GET", _API + "/system/health"),
         ("GET", _API + "/system/readiness"),
+        # RM-118: the help assistant is for people. An agent reads the guide itself
+        # (get_user_guide) and doesn't spend the site's AI quota on another model.
+        ("POST", _API + "/guide/questions"),
         ("POST", _API + "/agent-authorizations/lookup"),
         ("POST", _API + "/agent-authorizations/approve"),
         ("POST", _API + "/agent-authorizations/deny"),

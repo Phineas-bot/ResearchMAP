@@ -543,3 +543,35 @@ literature_search_results = Table(
     Column("landing_url", Text(), nullable=False),
     CheckConstraint("rank >= 1", name="rank"),
 )
+
+# RM-118, ADR-020: answers to questions about the user guide. The question's text is never
+# stored: answers are cached by a digest of the normalised question, the guide version and
+# the prompt, so the same question on the same guide is answered once.
+help_answers = Table(
+    "help_answers",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("question_sha256", String(64), nullable=False),
+    Column("guide_version", String(16), nullable=False),
+    Column("prompt_sha256", String(64), nullable=False),
+    Column("kind", String(20), nullable=False),
+    Column("answer", Text(), nullable=False),
+    Column("section_ids", _JSON, nullable=False),
+    Column("provider", String(100), nullable=False),
+    Column("model", String(200), nullable=False),
+    Column("created_at", _TIMESTAMP, nullable=False),
+    CheckConstraint("kind IN ('answer', 'not_covered', 'about_account')", name="kind"),
+    UniqueConstraint("question_sha256", "guide_version", "prompt_sha256"),
+)
+
+# Who asked when, for the hourly limit; no question text. Kept for a day.
+help_questions = Table(
+    "help_questions",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("user_id", Uuid(), nullable=False),
+    Column("asked_at", _TIMESTAMP, nullable=False),
+    Column("outcome", String(20), nullable=False),
+    CheckConstraint("outcome IN ('answered', 'cached', 'unavailable')", name="outcome"),
+    Index("ix_help_questions_user", "user_id", "asked_at"),
+)

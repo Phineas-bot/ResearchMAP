@@ -9,6 +9,7 @@ import "./features/proposals/proposals.css";
 import "./features/reviews/reviews.css";
 import "./features/evidence/evidence.css";
 import "./features/literature/literature.css";
+import "./features/help/help.css";
 import "./features/research_works/research_works.css";
 import "./features/submissions/submissions.css";
 import "./features/metadata_validation/metadata.css";

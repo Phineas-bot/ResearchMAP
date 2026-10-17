@@ -57,7 +57,7 @@ minimum = 11
 [[repository.rules]]
 description = "accepted architecture decisions"
 glob = "docs/adr/[0-9][0-9][0-9]-*.md"
-exact = 19
+exact = 20
 contains = "- Status: Accepted"
 
 [[repository.rules]]

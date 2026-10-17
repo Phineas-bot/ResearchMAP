@@ -4,6 +4,7 @@ import { type ReactNode, useEffect } from "react";
 import { useInstitution } from "../../design/institution";
 import { ProblemNotice, Skeleton } from "../../ui/States";
 import { getGuide, publicKeys } from "./api";
+import { HelpAsk } from "../help/HelpAsk";
 import { GuideMarkdown } from "./GuideMarkdown";
 import { publicSiteFromEnv } from "./site";
 
@@ -25,11 +26,14 @@ function ReadingPage({
   lead,
   menu,
   sections,
+  intro,
 }: {
   title: string;
   lead: string;
   menu: string;
   sections: readonly ReadingSection[];
+  /** Shown between the heading and the first section, such as the help box. */
+  intro?: ReactNode;
 }) {
   useEffect(() => {
     document.title = `${title} · ResearchMAP`;
@@ -51,6 +55,7 @@ function ReadingPage({
           <h1>{title}</h1>
           <p>{lead}</p>
         </header>
+        {intro ? <div className="reading__intro">{intro}</div> : null}
         {sections.map((section) => (
           <section
             key={section.id}
@@ -125,6 +130,11 @@ export function DocsPage() {
       title={guide.data.title}
       lead={guide.data.lead}
       menu="User guide"
+      intro={
+        <HelpAsk
+          contact={<Ask email={operator.email} phone={operator.phone} />}
+        />
+      }
       sections={[
         ...guide.data.sections.map((section) => ({
           id: section.id,
