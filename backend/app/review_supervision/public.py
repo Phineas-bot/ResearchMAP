@@ -69,19 +69,20 @@ def is_open_escalation(
     )
 
 
-def readable_review_source(
+def examined_review_source(
     connection: Connection, principal: "Principal", case_id: UUID, *, now: datetime
 ) -> "ReviewSource | None":
-    """The exact version a review case examines, when the principal may read the case.
+    """The exact version a review case examines, for the person examining it.
 
-    RM-119: the case's assigned supervisor or examiner, and the faculty's Dean once the case
-    reaches them, read it; everyone else gets None, as for a missing case.
+    RM-119 (ADR-020): only the case's assigned supervisor or examiner. Everyone else,
+    including the faculty administrator who may read an escalated case, gets None, as for
+    a missing case.
     """
     # Imported here: the case module depends on modules that may depend on this one.
     from app.review_supervision.submission_reviews import ReviewRuleError, get_case
 
     try:
-        return get_case(connection, principal, case_id, now=now).source
+        return get_case(connection, principal, case_id, now=now, examiner_only=True).source
     except ReviewRuleError:
         return None
 
@@ -89,6 +90,6 @@ def readable_review_source(
 __all__ = [
     "ReviewCaseState",
     "is_open_escalation",
-    "readable_review_source",
+    "examined_review_source",
     "review_case_state",
 ]

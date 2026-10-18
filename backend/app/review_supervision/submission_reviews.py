@@ -170,8 +170,15 @@ def _authority(
 
 
 def _read_case(
-    connection: Connection, principal: Principal, row: RowMapping, *, now: datetime
+    connection: Connection,
+    principal: Principal,
+    row: RowMapping,
+    *,
+    now: datetime,
+    examiner_only: bool = False,
 ) -> ReviewCase | None:
+    """The case when the principal may read it; ``examiner_only`` admits its assigned
+    supervisor or examiner alone, not the faculty administrator."""
     visible = visible_review_source(connection, principal, row["submission_binding_id"], now=now)
     context = review_context_at_revision(
         connection, row["research_work_id"], row["workflow_revision"], now=now
@@ -187,7 +194,7 @@ def _read_case(
         "supervisor",
         "examiner",
     }
-    if not faculty_reader and not assigned_reader:
+    if not assigned_reader and (examiner_only or not faculty_reader):
         return None
     return ReviewCase(
         id=row["id"],
@@ -211,12 +218,17 @@ def get_case(
     *,
     now: datetime,
     lock: bool = False,
+    examiner_only: bool = False,
 ) -> ReviewCase:
     statement = select(submission_review_cases).where(submission_review_cases.c.id == case_id)
     if lock:
         statement = statement.with_for_update()
     row = connection.execute(statement).mappings().first()
-    found = None if row is None else _read_case(connection, principal, row, now=now)
+    found = (
+        None
+        if row is None
+        else _read_case(connection, principal, row, now=now, examiner_only=examiner_only)
+    )
     if found is None:
         raise ReviewRuleError(404, "not_found", "The review case was not found.")
     return found

@@ -1,7 +1,8 @@
 """Examiners ask questions of the thesis version they review (RM-119, ADR-020).
 
-The person who may read a review case (its assigned supervisor or examiner, or the
-faculty's Dean once it reaches them) asks about the exact version it examines. A worker
+The person examining a review case (its assigned supervisor or examiner) asks about the
+exact version it examines; the faculty administrator who may read an escalated case does
+not. A worker
 answers in two steps:
 
 1. **Retrieval** over that version's stored chunks: a keyword overlap and the pinned
@@ -49,7 +50,7 @@ from app.research_knowledge.public import (
     stored_chunks_for_runs,
 )
 from app.research_knowledge.tables import document_chunk_embeddings, thesis_questions
-from app.review_supervision.public import readable_review_source
+from app.review_supervision.public import examined_review_source
 from app.system.observability import current_correlation_id
 from app.system.work import enqueue_job
 
@@ -111,7 +112,7 @@ def _not_found() -> ThesisQuestionError:
 def _source(
     connection: Connection, principal: Principal, case_id: UUID, *, now: datetime
 ) -> ReviewSource:
-    source = readable_review_source(connection, principal, case_id, now=now)
+    source = examined_review_source(connection, principal, case_id, now=now)
     if source is None:
         raise _not_found()
     return source
@@ -128,10 +129,19 @@ def ask(
     """Queue a question about the case's exact version. Returns the question's id."""
     text = " ".join(question.split())
     if not MIN_QUESTION <= len(text) <= MAX_QUESTION:
+        message = "Write a question of 3 to 500 characters."
         raise ThesisQuestionError(
-            422, "thesis_question_invalid", "Write a question of 3 to 500 characters."
+            422,
+            "thesis_question_invalid",
+            message,
+            {"field_errors": [{"field": "question", "message": message}]},
         )
     source = _source(connection, principal, case_id, now=now)
+    # One asker's requests count and insert one at a time, so a burst can't all pass the
+    # hourly limit before any of them is recorded.
+    connection.execute(
+        select(func.pg_advisory_xact_lock(func.hashtext(f"{QUESTION_JOB}:{principal.user_id}")))
+    )
     count, oldest = connection.execute(
         select(func.count(), func.min(thesis_questions.c.asked_at)).where(
             thesis_questions.c.asked_by == principal.user_id,
@@ -400,6 +410,17 @@ def _finish(
             provenance=provenance or {},
             completed_at=now,
         )
+    )
+
+
+def mark_unavailable(
+    connection: Connection, question_id: UUID, reason: str, *, now: datetime
+) -> None:
+    """Finish a question that is still queued as unavailable, so nobody waits on it."""
+    connection.execute(
+        update(thesis_questions)
+        .where(thesis_questions.c.id == question_id, thesis_questions.c.status == "queued")
+        .values(status="unavailable", provenance={"reason": reason}, completed_at=now)
     )
 
 

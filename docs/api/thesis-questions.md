@@ -6,8 +6,8 @@ On a review case, the person who may read it asks questions about the exact vers
 
 | Method and path | Who | Purpose |
 | --- | --- | --- |
-| `GET /api/v1/submission-reviews/{case_id}/questions` | Whoever may read the case: its assigned supervisor or examiner, or the faculty administrator | `{version_number, items}`: the reader's own questions about this case's submission, newest first (at most 50). Others get `404`. Agents read it with the `list_my_thesis_questions` tool. |
-| `POST /api/v1/submission-reviews/{case_id}/questions` | The same readers | `{"question": "…"}` (3 to 500 characters). Returns `202` with the queued question. A worker answers it in a few seconds; poll the list. Needs `X-CSRF-Token`. Not available to agents. |
+| `GET /api/v1/submission-reviews/{case_id}/questions` | The person examining the case: its assigned supervisor or examiner. The faculty administrator, who may read an escalated case, may not ask | `{version_number, items}`: the reader's own questions about this case's submission, newest first (at most 50). Others get `404`. Agents read it with the `list_my_thesis_questions` tool. |
+| `POST /api/v1/submission-reviews/{case_id}/questions` | The same examiner | `{"question": "…"}` (3 to 500 characters). Returns `202` with the queued question. A worker answers it in a few seconds; poll the list. Needs `X-CSRF-Token`. Not available to agents. |
 
 ### A question
 
@@ -20,7 +20,7 @@ On a review case, the person who may read it asks questions about the exact vers
   "completed_at": "2026-10-17T10:00:05Z",
   "version_number": 2,           // the version asked about
   "submission_version_id": "…",
-  "out_of_date": false,          // true once the case examines a later version
+  "out_of_date": false,          // true when asked about another version than this case examines
   "statements": [
     { "statement": "The dataset is 4,812 build logs.", "passages": [1] },
     { "statement": "It names no licence.", "passages": [] }   // unsupported
@@ -44,8 +44,8 @@ Asking never changes a review, a decision or a workflow.
 | Response | When |
 | --- | --- |
 | `401` | Not signed in |
-| `404 not_found` | The case doesn't exist or the person may not read it |
-| `422 validation_failed` or `thesis_question_empty` | The question is missing, blank or too long |
+| `404 not_found` | The case doesn't exist or the person isn't examining it |
+| `422 validation_failed` or `thesis_question_invalid` | The question is missing, blank or too long; `details.field_errors` names `question` |
 | `429 thesis_question_limited` | 30 questions in the last hour; `details.retry_after_minutes` says when to try again |
 
 ## How an answer is made
@@ -58,4 +58,5 @@ Asking never changes a review, a decision or a workflow.
 
 - **Sent:** the chosen passages as research content and the question as personal data, so the gateway's redaction applies. In cloud mode they go to Gemini, under the demonstration approval (policy §4.2). Nothing else about the case, the student or the reviewer is sent.
 - **Stored** in `thesis_questions`, for the asker only: the question, its version, the statements, the cited passages, and provenance (retrieval scores, the provider, the model and the prompt digest). The audit log records that a question was asked, but not its text.
-- **Limited:** 30 questions per person per hour.
+- **Limited:** 30 questions per person per hour. One person's asks are counted one at a time, so a burst can't pass the limit together.
+- **Failures:** a question whose last attempt fails is finished as `unavailable`, never left queued.

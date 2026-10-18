@@ -1,10 +1,20 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { useId, useState } from "react";
+import { useForm } from "react-hook-form";
 
 import { isApiProblemError } from "../../api/client";
 import { AdvisoryPanel } from "../../ui/AdvisoryPanel";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
+import { ErrorSummary } from "../../ui/ErrorSummary";
+import { Field } from "../../ui/Field";
+import {
+  applyServerErrors,
+  type FormField,
+  formLevelError,
+  summaryItems,
+} from "../../ui/forms";
 import { Icon } from "../../ui/Icon";
 import { ProblemNotice, Skeleton } from "../../ui/States";
 import { When } from "../../ui/When";
@@ -17,6 +27,7 @@ import {
   type ThesisQuestion,
   thesisKeys,
 } from "./api";
+import { type QuestionFormValues, questionSchema } from "./schema";
 
 const TITLE = "Ask this thesis";
 const CLOSING =
@@ -46,7 +57,16 @@ export function AskThesis({
   const status = useAssistanceStatus();
   const queryClient = useQueryClient();
   const inputId = useId();
-  const [question, setQuestion] = useState("");
+  const fields: readonly FormField<QuestionFormValues>[] = [
+    { name: "question", id: inputId, label: "Ask this version" },
+  ];
+  const [summaryFocus, setSummaryFocus] = useState(0);
+  const form = useForm<QuestionFormValues>({
+    shouldFocusError: false,
+    resolver: zodResolver(questionSchema),
+    defaultValues: { question: "" },
+  });
+  const errors = form.formState.errors;
   const questions = useQuery({
     queryKey: thesisKeys.questions(caseId),
     queryFn: ({ signal }) => getThesisQuestions(caseId, signal),
@@ -59,7 +79,6 @@ export function AskThesis({
   const ask = useMutation({
     mutationFn: (text: string) => askThesis(me.csrf_token, caseId, text),
     onSuccess: () => {
-      setQuestion("");
       void queryClient.invalidateQueries({
         queryKey: thesisKeys.questions(caseId),
       });
@@ -84,14 +103,19 @@ export function AskThesis({
     );
   }
 
-  const send = (text: string) => {
-    const trimmed = text.trim();
-    if (trimmed.length >= 3 && !ask.isPending) ask.mutate(trimmed);
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    send(question);
-  };
+  const submit = form.handleSubmit(
+    async (values) => {
+      try {
+        await ask.mutateAsync(values.question);
+        form.reset();
+      } catch (failure) {
+        if (applyServerErrors(failure, form.setError, fields)) {
+          setSummaryFocus((count) => count + 1);
+        }
+      }
+    },
+    () => setSummaryFocus((count) => count + 1),
+  );
   const items = questions.data?.items ?? [];
 
   return (
@@ -118,28 +142,33 @@ export function AskThesis({
               type="button"
               className="thesis__starter"
               disabled={ask.isPending}
-              onClick={() => send(starter)}
+              onClick={() => ask.mutate(starter)}
             >
               {starter}
             </button>
           ))}
         </div>
-        <form className="thesis__form" onSubmit={submit}>
-          <label htmlFor={inputId}>Ask this version</label>
-          <input
-            id={inputId}
-            value={question}
-            maxLength={500}
-            placeholder="For example: where is the evaluation described?"
-            onChange={(event) => setQuestion(event.target.value)}
-          />
-          <Button
-            type="submit"
-            variant="advisory"
-            disabled={ask.isPending || question.trim().length < 3}
+        <form className="form" noValidate onSubmit={submit}>
+          <ErrorSummary
+            action="asking"
+            items={summaryItems(errors, fields)}
+            focusKey={summaryFocus}
           >
-            Ask
-          </Button>
+            Nothing was sent.
+          </ErrorSummary>
+          <Field
+            id={inputId}
+            label="Ask this version"
+            hint="For example: where is the evaluation described?"
+            error={errors.question?.message}
+          >
+            <input className="input" {...form.register("question")} />
+          </Field>
+          <div className="form-actions">
+            <Button type="submit" variant="advisory" disabled={ask.isPending}>
+              {ask.isPending ? "Asking…" : "Ask"}
+            </Button>
+          </div>
         </form>
         {ask.isError ? <AskProblem error={ask.error} /> : null}
         {questions.isPending ? (
@@ -317,7 +346,7 @@ function AskProblem({ error }: { error: unknown }) {
   }
   return (
     <ProblemNotice
-      error={error}
+      error={formLevelError(error)}
       fallback="The question couldn't be asked. Nothing was changed."
     />
   );

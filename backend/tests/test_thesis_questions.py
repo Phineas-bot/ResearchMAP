@@ -1,6 +1,7 @@
 """Examiners ask cited questions of the thesis version they review (RM-119, ADR-020)."""
 
 import json
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -10,13 +11,14 @@ from uuid import UUID, uuid4
 import pytest
 from api_support import API, body, csrf
 from conftest import AppFactory
-from research_support import Actor, approved_work, moved, person, science
+from research_support import Actor, approved_work, grant, moved, person, science
 from sqlalchemy import Engine, select, update
 from submission_support import open_submission, submit
 from test_metadata_validation import pdf_text, processed_version, relay
 
 from app.documents_submissions.storage import SubmissionFileStore
-from app.identity.public import utc_now
+from app.identity.public import SESSION_COOKIE, utc_now
+from app.identity.service import resolve_principal
 from app.integrations.documents import ExtractedDocument
 from app.integrations.public import AIGateway, GatewayConfiguration, ProviderCall, ProviderReply
 from app.intelligence.embeddings import (
@@ -28,8 +30,9 @@ from app.intelligence.embeddings import (
 from app.organization.public import find_department_id
 from app.research_knowledge.tables import thesis_questions
 from app.research_knowledge.thesis_question_jobs import thesis_question_job_handlers
-from app.research_knowledge.thesis_questions import HOURLY_LIMIT
-from app.system.work import relay_outbox, run_next_job
+from app.research_knowledge.thesis_questions import HOURLY_LIMIT, QUESTION_JOB
+from app.research_knowledge.thesis_questions import ask as ask_question
+from app.system.work import background_jobs, relay_outbox, run_next_job
 from app.worker import worker_outbox_handlers
 
 pytestmark = pytest.mark.postgres
@@ -236,7 +239,10 @@ def test_answers_about_an_earlier_version_are_out_of_date_and_asking_is_limited(
     case_id, examiner = reviewed_case(app_factory, database, submission_store)
     ask(examiner, case_id, "Which dataset is used for training?")
     with database.begin() as connection:
-        connection.execute(update(thesis_questions).values(version_number=0))
+        # A question about another version of the submission, newer or older.
+        connection.execute(
+            update(thesis_questions).values(version_number=3, submission_version_id=uuid4())
+        )
     [item] = body(questions(examiner, case_id))["items"]
     assert item["out_of_date"] is True
 
@@ -285,3 +291,112 @@ def test_instructions_inside_the_thesis_stay_data_and_change_no_review(
     after = body(examiner.client.get(f"{API}/submission-reviews/{case_id}"))
     assert after["decisions"] == before["decisions"] == []
     assert after["workflow"] == before["workflow"]
+
+
+def test_the_faculty_administrator_reading_an_escalated_case_cannot_ask(
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
+) -> None:
+    grant(
+        app_factory, people["mathematician"], "faculty_administrator", faculty_id=science(database)
+    )
+    case_id, examiner = reviewed_case(app_factory, database, submission_store)
+    ask(examiner, case_id, "Which dataset is used for training?")
+    escalated = examiner.client.post(
+        f"{API}/submission-reviews/{case_id}/decisions",
+        json={
+            "outcome": "ESCALATE",
+            "rationale": "Faculty governance must resolve this exceptional evidence conflict.",
+            "workflow_revision": 2,
+        },
+        headers=csrf(examiner.me) | {"Idempotency-Key": uuid4().hex},
+    )
+    assert escalated.status_code == 201, escalated.text
+
+    dean = Actor(app_factory(), "mathematician").act_as("faculty_administrator")
+    # The Dean reads the case itself, but asking the thesis is the examiner's alone.
+    assert dean.client.get(f"{API}/submission-reviews/{case_id}").status_code == 200
+    assert questions(dean, case_id).status_code == 404
+    assert ask(dean, case_id, "Which dataset is used?").status_code == 404
+
+
+class BrokenEmbedder(HashingEmbedder):
+    def embed(self, texts: Any) -> list[list[float]]:
+        raise RuntimeError("the model crashed")
+
+
+def test_a_question_whose_last_attempt_fails_is_unavailable_not_queued(
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
+) -> None:
+    case_id, examiner = reviewed_case(app_factory, database, submission_store)
+    ask(examiner, case_id, "Which dataset is used for training?")
+    handlers = thesis_question_job_handlers(
+        EmbedderProvider(BrokenEmbedder),
+        RerankerProvider(HashingReranker),
+        gateway(ScriptedProvider(cites_first)),
+    )
+    for _ in range(2):
+        with database.begin() as connection:
+            connection.execute(
+                update(background_jobs)
+                .where(background_jobs.c.kind == QUESTION_JOB)
+                .values(available_at=utc_now() - timedelta(seconds=1))
+            )
+        run_next_job(database, handlers, worker_id="thesis-test", lease_seconds=60)
+    [item] = body(questions(examiner, case_id))["items"]
+    assert item["status"] == "unavailable"
+    with database.connect() as connection:
+        job = connection.execute(
+            select(background_jobs.c.status, background_jobs.c.attempts).where(
+                background_jobs.c.kind == QUESTION_JOB
+            )
+        ).one()
+    # Two attempts ran; the last one recorded the outcome instead of failing the job.
+    assert (job.status, job.attempts) == ("succeeded", 2)
+
+
+def test_concurrent_asks_cannot_pass_the_hourly_limit_together(
+    app_factory: AppFactory,
+    database: Engine,
+    people: dict[str, UUID],
+    submission_store: SubmissionFileStore,
+) -> None:
+    case_id, examiner = reviewed_case(app_factory, database, submission_store)
+    ask(examiner, case_id, "Which dataset is used for training?")
+    with database.begin() as connection:
+        template = connection.execute(select(thesis_questions)).mappings().one()
+        for _ in range(HOURLY_LIMIT - 2):
+            connection.execute(
+                thesis_questions.insert().values(
+                    {**template, "id": uuid4(), "asked_at": utc_now() - timedelta(minutes=5)}
+                )
+            )
+    with database.connect() as connection:
+        principal = resolve_principal(
+            connection, str(examiner.client.cookies.get(SESSION_COOKIE)), now=utc_now()
+        )
+    assert principal is not None
+    outcomes: list[str] = []
+
+    def ask_once(start: threading.Barrier) -> None:
+        start.wait()
+        try:
+            with database.begin() as connection:
+                ask_question(connection, principal, UUID(case_id), "Which dataset?", now=utc_now())
+            outcomes.append("queued")
+        except Exception as error:
+            outcomes.append(getattr(error, "code", repr(error)))
+
+    start = threading.Barrier(4)
+    threads = [threading.Thread(target=ask_once, args=(start,)) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+    # One place was left in the hour: exactly one of four simultaneous asks takes it.
+    assert sorted(outcomes) == ["queued", *["thesis_question_limited"] * 3]

@@ -79,7 +79,7 @@ class QuestionsView(BaseModel):
     items: list[QuestionView]
 
 
-def _view(item: AskedQuestion, current_version: int) -> QuestionView:
+def _view(item: AskedQuestion, current_version_id: UUID) -> QuestionView:
     return QuestionView(
         id=item.id,
         question=item.question,
@@ -88,7 +88,7 @@ def _view(item: AskedQuestion, current_version: int) -> QuestionView:
         completed_at=item.completed_at,
         version_number=item.version_number,
         submission_version_id=item.submission_version_id,
-        out_of_date=item.version_number < current_version,
+        out_of_date=item.submission_version_id != current_version_id,
         statements=[StatementView(**statement) for statement in item.statements],
         passages=[
             PassageView(
@@ -107,7 +107,7 @@ def questions_route(case_id: UUID, principal: Reader, engine: EngineDependency) 
         source, items = asked_questions(connection, principal, case_id, now=utc_now())
     return QuestionsView(
         version_number=source.version_number,
-        items=[_view(item, source.version_number) for item in items],
+        items=[_view(item, source.submission_version_id) for item in items],
     )
 
 
@@ -129,4 +129,4 @@ def ask_route(
         question_id = ask(connection, principal, case_id, body.question, now=now)
         source, items = asked_questions(connection, principal, case_id, now=now)
     created = next(item for item in items if item.id == question_id)
-    return _view(created, source.version_number)
+    return _view(created, source.submission_version_id)

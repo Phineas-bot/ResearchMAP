@@ -70,13 +70,15 @@ function show() {
 
 describe("asking the thesis under review (RM-119)", () => {
   it("asks a question and shows statements citing the pages they came from", async () => {
+    let asked = false;
     const calls = mockApi({
       "GET /api/v1/ai-assistance/status": available,
-      [`GET ${QUESTIONS}`]: [
-        () => json(200, { version_number: 2, items: [] }),
-        () => json(200, { version_number: 2, items: [answered] }),
-      ],
-      [`POST ${QUESTIONS}`]: () => json(202, queued),
+      [`GET ${QUESTIONS}`]: () =>
+        json(200, { version_number: 2, items: asked ? [answered] : [] }),
+      [`POST ${QUESTIONS}`]: () => {
+        asked = true;
+        return json(202, queued);
+      },
     });
     const panel = await show();
     expect(panel).toHaveTextContent("Only you see your questions");
@@ -110,14 +112,22 @@ describe("asking the thesis under review (RM-119)", () => {
   });
 
   it("asks a starter question at once and reads the pages until it is answered", async () => {
+    // Before asking, nothing; then queued once, then answered.
+    let reads = -1;
     mockApi({
       "GET /api/v1/ai-assistance/status": available,
-      [`GET ${QUESTIONS}`]: [
-        () => json(200, { version_number: 2, items: [] }),
-        () => json(200, { version_number: 2, items: [queued] }),
-        () => json(200, { version_number: 2, items: [answered] }),
-      ],
-      [`POST ${QUESTIONS}`]: () => json(202, queued),
+      [`GET ${QUESTIONS}`]: () => {
+        if (reads < 0) return json(200, { version_number: 2, items: [] });
+        reads += 1;
+        return json(200, {
+          version_number: 2,
+          items: [reads === 1 ? queued : answered],
+        });
+      },
+      [`POST ${QUESTIONS}`]: () => {
+        reads = 0;
+        return json(202, queued);
+      },
     });
     const panel = await show();
     fireEvent.click(
@@ -192,6 +202,49 @@ describe("asking the thesis under review (RM-119)", () => {
     ).toBeInTheDocument();
     expect(within(off).queryByRole("textbox")).toBeNull();
     expect(calls.some((call) => call.key === `GET ${QUESTIONS}`)).toBe(false);
+  });
+
+  it("checks the question before sending and shows the server's reason on the field", async () => {
+    const calls = mockApi({
+      "GET /api/v1/ai-assistance/status": available,
+      [`GET ${QUESTIONS}`]: () => json(200, { version_number: 2, items: [] }),
+      [`POST ${QUESTIONS}`]: () =>
+        json(422, {
+          error: {
+            code: "thesis_question_invalid",
+            message: "Write a question of 3 to 500 characters.",
+            details: {
+              field_errors: [
+                {
+                  field: "question",
+                  message: "Write a question of 3 to 500 characters.",
+                },
+              ],
+            },
+            request_id: "req-2",
+          },
+        }),
+    });
+    const panel = await show();
+    const input = within(panel).getByLabelText("Ask this version");
+    fireEvent.click(within(panel).getByRole("button", { name: "Ask" }));
+    expect(
+      await within(panel).findByText("Write at least 3 characters.", {
+        selector: ".field__error span",
+      }),
+    ).toBeInTheDocument();
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(calls.some((call) => call.key === `POST ${QUESTIONS}`)).toBe(false);
+
+    fireEvent.change(input, { target: { value: "Data?" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Ask" }));
+    expect(
+      await within(panel).findByText(
+        "Write a question of 3 to 500 characters.",
+        { selector: ".field__error span" },
+      ),
+    ).toBeInTheDocument();
+    expect(panel).toHaveTextContent("Nothing was sent.");
   });
 
   it("passes axe with an answer on screen, in both themes", async () => {
