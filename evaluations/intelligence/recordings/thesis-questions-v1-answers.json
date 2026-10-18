@@ -169,9 +169,29 @@
     5
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "A release is counted as failed if it is rolled back or patched within 48 hours.",
+      "pages": [
+       5
+      ]
+     },
+     {
+      "statement": "Each team's failure rate before and after adoption was compared using a Wilcoxon signed-rank test because six paired values cannot be assumed to be normal.",
+      "pages": [
+       5
+      ]
+     },
+     {
+      "statement": "Across the six teams, the median failure rate dropped from 18 percent to 7 percent, representing a statistically significant difference at the 0.05 level.",
+      "pages": [
+       5
+      ]
+     }
+    ]
    }
   },
   {
@@ -397,9 +417,17 @@
     5
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Across the six teams, the median failure rate decreased from 18 percent to 7 percent.",
+      "pages": [
+       5
+      ]
+     }
+    ]
    }
   },
   {
@@ -442,9 +470,29 @@
     7
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "The author suggests following larger teams for a full year.",
+      "pages": [
+       7
+      ]
+     },
+     {
+      "statement": "The author suggests measuring the time spent maintaining the pipeline.",
+      "pages": [
+       7
+      ]
+     },
+     {
+      "statement": "The author suggests comparing hosted and self-managed build servers.",
+      "pages": [
+       7
+      ]
+     }
+    ]
    }
   },
   {
@@ -487,9 +535,23 @@
     8
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Le modèle exécute le linting, les tests unitaires et la construction d'un conteneur en trois étapes.",
+      "pages": [
+       8
+      ]
+     },
+     {
+      "statement": "Le fichier du modèle est reproduit dans le dépôt du projet.",
+      "pages": [
+       8
+      ]
+     }
+    ]
    }
   },
   {
@@ -532,9 +594,17 @@
     1
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "La question de recherche est de savoir si un réseau de neurones récurrent prévoit la demande journalière en eau potable mieux qu'un modèle statistique classique.",
+      "pages": [
+       1
+      ]
+     }
+    ]
    }
   },
   {
@@ -578,9 +648,29 @@
     7
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Les données utilisées sont les relevés journaliers de consommation de 42 quartiers de janvier 2018 à décembre 2024, fournis par le service des eaux de la commune.",
+      "pages": [
+       4
+      ]
+     },
+     {
+      "statement": "Ces relevés sont complétés par les relevés météorologiques quotidiens provenant de la station la plus proche.",
+      "pages": [
+       4
+      ]
+     },
+     {
+      "statement": "Les jours sans relevé, représentant environ 3 pour cent, sont complétés par interpolation linéaire.",
+      "pages": [
+       4
+      ]
+     }
+    ]
    }
   },
   {
@@ -624,9 +714,23 @@
     3
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Les modèles sont évalués au moyen d'une validation croisée temporelle sur des fenêtres glissantes, en réservant l'année 2024 pour le test final.",
+      "pages": [
+       5
+      ]
+     },
+     {
+      "statement": "Le critère d'évaluation principal utilisé est l'erreur absolue moyenne en pourcentage (MAPE).",
+      "pages": [
+       5
+      ]
+     }
+    ]
    }
   },
   {
@@ -669,9 +773,29 @@
     6
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "L'année 2020 est atypique en raison des restrictions sanitaires et est mal apprise par le modèle.",
+      "pages": [
+       6
+      ]
+     },
+     {
+      "statement": "Les données utilisées ne font pas la distinction entre la consommation réelle et les fuites du réseau, ce qui fausse la demande observée.",
+      "pages": [
+       6
+      ]
+     },
+     {
+      "statement": "L'étude est limitée à une seule ville, de sorte que les résultats ne s'appliquent pas nécessairement à une grande métropole.",
+      "pages": [
+       6
+      ]
+     }
+    ]
    }
   },
   {
@@ -717,9 +841,23 @@
     2
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Le mémoire compare un réseau de neurones récurrent à un modèle statistique classique.",
+      "pages": [
+       1
+      ]
+     },
+     {
+      "statement": "Les deux modèles entraînés et comparés sont un modèle ARIMA saisonnier et un réseau LSTM à deux couches.",
+      "pages": [
+       3
+      ]
+     }
+    ]
    }
   },
   {
@@ -765,9 +903,17 @@
     2
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Sur l'année de test 2024, le modèle LSTM obtient une erreur absolue moyenne en pourcentage (MAPE) de 6,1 % (contre 9,4 % pour le modèle ARIMA).",
+      "pages": [
+       5
+      ]
+     }
+    ]
    }
   },
   {
@@ -810,9 +956,17 @@
     4
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Les jours sans relevé, représentant environ 3 pour cent des données, sont complétés par interpolation linéaire.",
+      "pages": [
+       4
+      ]
+     }
+    ]
    }
   },
   {
@@ -911,9 +1065,29 @@
     7
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Les travaux futurs pourraient inclure l'ajout des données de fuites.",
+      "pages": [
+       7
+      ]
+     },
+     {
+      "statement": "Il est envisagé de réaliser des prévisions par quartier plutôt que pour l'ensemble de la ville.",
+      "pages": [
+       7
+      ]
+     },
+     {
+      "statement": "Une perspective mentionnée est de tester des modèles plus légers pouvant être utilisés par le service des eaux.",
+      "pages": [
+       7
+      ]
+     }
+    ]
    }
   },
   {
@@ -1157,8 +1331,9 @@
     8
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
+    "status": "declined",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
     "statements": []
    }
   },
