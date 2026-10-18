@@ -1,6 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 
 import { useInstitution } from "../../design/institution";
+import { ProblemNotice, Skeleton } from "../../ui/States";
+import { getGuide, publicKeys } from "./api";
+import { HelpAsk } from "../help/HelpAsk";
+import { GuideMarkdown } from "./GuideMarkdown";
 import { publicSiteFromEnv } from "./site";
 
 /** When the privacy notice and terms were last changed (approved on #130). */
@@ -21,11 +27,14 @@ function ReadingPage({
   lead,
   menu,
   sections,
+  intro,
 }: {
   title: string;
   lead: string;
   menu: string;
   sections: readonly ReadingSection[];
+  /** Shown between the heading and the first section, such as the help box. */
+  intro?: ReactNode;
 }) {
   useEffect(() => {
     document.title = `${title} · ResearchMAP`;
@@ -47,6 +56,7 @@ function ReadingPage({
           <h1>{title}</h1>
           <p>{lead}</p>
         </header>
+        {intro ? <div className="reading__intro">{intro}</div> : null}
         {sections.map((section) => (
           <section
             key={section.id}
@@ -86,185 +96,62 @@ function Ask({ email, phone }: { email: string | null; phone: string | null }) {
   );
 }
 
-/** The user guide (RM-116). */
+/**
+ * The user guide (RM-116), read from the API since RM-118 so that the help assistant
+ * answers from the same text. Its contacts stay here, from this site's settings.
+ */
 export function DocsPage() {
   const operator = useOperator();
-  const endpoint = `${window.location.origin}/api/mcp`;
+  const guide = useQuery({
+    queryKey: publicKeys.guide,
+    queryFn: ({ signal }) => getGuide(signal),
+    staleTime: 5 * 60 * 1000,
+  });
+  // The browser looks for a link's #section before the guide has loaded, so go to it
+  // once the sections exist.
+  const { hash } = useLocation();
+  const loaded = guide.isSuccess;
+  useEffect(() => {
+    if (!loaded || hash.length < 2) return;
+    document
+      .getElementById(decodeURIComponent(hash.slice(1)))
+      ?.scrollIntoView();
+  }, [loaded, hash]);
+  if (guide.isPending) {
+    return (
+      <div className="home-wrap reading">
+        <Skeleton label="Loading the user guide…" rows={6} />
+      </div>
+    );
+  }
+  if (guide.isError) {
+    return (
+      <div className="home-wrap reading">
+        <ProblemNotice
+          error={guide.error}
+          fallback="The user guide couldn't be loaded."
+          onRetry={() => void guide.refetch()}
+        />
+      </div>
+    );
+  }
+  const values = { mcp_endpoint: `${window.location.origin}/api/mcp` };
   return (
     <ReadingPage
-      title="Using ResearchMAP"
-      lead="A short guide for students, staff and visitors."
+      title={guide.data.title}
+      lead={guide.data.lead}
       menu="User guide"
+      intro={
+        <HelpAsk
+          contact={<Ask email={operator.email} phone={operator.phone} />}
+        />
+      }
       sections={[
-        {
-          id: "search",
-          title: "Search published research",
-          body: (
-            <>
-              <p>
-                Anyone can read research the university has approved for public
-                release, without an account.
-              </p>
-              <ol>
-                <li>
-                  Type a title, author, research area or department in the
-                  search box on the homepage, then select{" "}
-                  <strong>Search</strong>.
-                </li>
-                <li>
-                  On <strong>Browse research</strong>, narrow the results by
-                  research area, faculty, department or research type.
-                </li>
-                <li>
-                  Open a result to read its summary and details. Where the
-                  authors allow it, <strong>Full text</strong> opens the
-                  document. Some full texts open later, after an embargo date
-                  shown on the record.
-                </li>
-              </ol>
-            </>
-          ),
-        },
-        {
-          id: "sign-in",
-          title: "Sign in",
-          body: (
-            <>
-              <p>Students and staff sign in with their university email.</p>
-              <ol>
-                <li>
-                  Select <strong>Sign in</strong>, choose{" "}
-                  <strong>University email</strong>, enter your address and
-                  select <strong>Email me a code</strong>.
-                </li>
-                <li>
-                  Enter the code from the email. The first time, choose your
-                  department and whether you are a student or staff, then select{" "}
-                  <strong>Create my account</strong>.
-                </li>
-                <li>
-                  If you hold more than one role, such as researcher and
-                  supervisor, switch between them from the role menu at the top
-                  of the workspace.
-                </li>
-              </ol>
-              <p>
-                Staff with a password account sign in with{" "}
-                <strong>Password</strong>. If you forget it, use{" "}
-                <strong>Forgot password?</strong> to get a reset link by email.
-              </p>
-            </>
-          ),
-        },
-        {
-          id: "propose",
-          title: "Propose research",
-          body: (
-            <>
-              <ol>
-                <li>
-                  In the workspace, open <strong>Proposals</strong> and select{" "}
-                  <strong>Start a proposal</strong>.
-                </li>
-                <li>
-                  Choose the research type (BSc project, Master's thesis or
-                  faculty research) and the semester, then write the title,
-                  abstract, keywords and methodology.
-                </li>
-                <li>
-                  Save as often as you like: every save keeps a revision you can
-                  go back to. A draft is visible only to you.
-                </li>
-                <li>
-                  Check related work if you want to see similar research already
-                  in ResearchMAP. It is advice only.
-                </li>
-                <li>
-                  Select <strong>Submit</strong>. Your department coordinator
-                  approves the proposal, returns it for revision, or rejects it,
-                  and you are notified.
-                </li>
-              </ol>
-              <p>
-                Once your proposal is approved, your research work begins with
-                its own page.
-              </p>
-            </>
-          ),
-        },
-        {
-          id: "submit",
-          title: "Submit your work and follow review",
-          body: (
-            <>
-              <ol>
-                <li>
-                  Your research work's page shows each stage, who acts next, and
-                  the deliverables you owe.
-                </li>
-                <li>
-                  Upload each deliverable as a PDF. It is checked for malware,
-                  then you submit that exact version.
-                </li>
-                <li>
-                  Your supervisor or examiner reviews it and approves it or asks
-                  for corrections. A final review by the faculty follows.
-                </li>
-                <li>
-                  When your work is complete, you can add its outputs and ask
-                  for publication. The faculty decides what becomes public, and
-                  when.
-                </li>
-              </ol>
-              <p>
-                Similarity, compliance and AI results shown beside your work are
-                advice for reviewers. They never approve or reject anything.
-              </p>
-            </>
-          ),
-        },
-        {
-          id: "agents",
-          title: "Use an AI agent (MCP)",
-          body: (
-            <>
-              <p>
-                When the university turns it on, you can connect an AI agent you
-                choose, such as Claude, to work in ResearchMAP as you.
-              </p>
-              <ol>
-                <li>
-                  Add ResearchMAP to your agent as a remote MCP server at{" "}
-                  <code>{endpoint}</code>. With Claude Code:
-                  <pre>{`claude mcp add --transport http researchmap ${endpoint}`}</pre>
-                </li>
-                <li>
-                  Your browser opens ResearchMAP's consent screen. Sign in if
-                  asked, choose the role your agent acts in, choose{" "}
-                  <strong>Read and write</strong> or <strong>Read only</strong>,
-                  and select <strong>Allow</strong>.
-                </li>
-                <li>
-                  Ask your agent to read your proposals, prepare a draft, or
-                  summarise feedback. Decisions it prepares (approvals, reviews,
-                  publication and similar) wait for you to confirm them in
-                  ResearchMAP.
-                </li>
-                <li>
-                  See and disconnect your agents under{" "}
-                  <strong>Connected agents</strong> in the account menu.
-                </li>
-              </ol>
-              <p className="reading__callout">
-                Your agent can do anything your role can do. Decisions it
-                prepares run only after you confirm each one here. What your
-                agent reads leaves ResearchMAP and goes to the provider you
-                chose, including other people's work your role can see. You are
-                responsible for what your agent reads and does.
-              </p>
-            </>
-          ),
-        },
+        ...guide.data.sections.map((section) => ({
+          id: section.id,
+          title: section.title,
+          body: <GuideMarkdown markdown={section.markdown} values={values} />,
+        })),
         {
           id: "help",
           title: "Get help",

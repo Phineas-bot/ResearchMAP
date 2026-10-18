@@ -63,7 +63,27 @@ export const publicKeys = {
     ["public-research", "record", identifier] as const,
   areas: ["public-research", "areas"] as const,
   faculties: ["public-research", "faculties"] as const,
+  guide: ["user-guide"] as const,
 };
+
+/** RM-118: the user guide, shared with the help assistant. Public, like /docs. */
+export interface GuideSection {
+  id: string;
+  title: string;
+  /** A small Markdown subset; `{mcp_endpoint}` stands for this site's MCP address. */
+  markdown: string;
+}
+
+export interface Guide {
+  version: string;
+  title: string;
+  lead: string;
+  sections: GuideSection[];
+}
+
+export function getGuide(signal?: AbortSignal): Promise<Guide> {
+  return requestJson<Guide>("/api/v1/guide", { signal });
+}
 
 export function searchPublicResearch(
   search: PublicSearch,

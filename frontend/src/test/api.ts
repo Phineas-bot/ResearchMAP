@@ -8,6 +8,7 @@ import { AppRoutes } from "../app/routes";
 import { type Institution, NO_INSTITUTION } from "../design/institution";
 import { InstitutionProvider } from "../design/InstitutionProvider";
 import type { Me, RoleAssignment } from "../features/identity/api";
+import { GUIDE } from "./guide";
 import { teamOf } from "./workflows";
 
 /** Handlers may read the URL, for example to answer by query string. */
@@ -127,6 +128,8 @@ export function mockApi(given: Record<string, Handler | Handler[]>) {
       }),
     "GET /api/v1/submission-versions/v1/compliance-reports": () =>
       json(200, { submission_version_id: "v1", items: [] }),
+    // The user guide behind /docs (RM-118).
+    "GET /api/v1/guide": () => json(200, GUIDE),
     // University-email sign-in is off unless a test switches it on (RM-094).
     "GET /api/v1/auth/sign-in-options": () =>
       json(200, { email_code_enabled: false, email_code_domains: [] }),

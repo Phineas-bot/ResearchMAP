@@ -660,6 +660,13 @@ OPERATIONS: tuple[Operation, ...] = (
         C,
         "Prepare withdrawing a published record.",
     ),
+    _op(
+        "get_user_guide",
+        "GET",
+        "/guide",
+        R,
+        "The ResearchMAP user guide: how each role does its work, section by section.",
+    ),
     _op("search_public_research", "GET", "/public/research", R, "Search approved public research."),
     _op("get_public_record", "GET", "/public/research/{identifier}", R, "One public record."),
     _op(
@@ -905,6 +912,9 @@ NEVER: frozenset[tuple[str, str]] = frozenset(
         ("PUT", _API + "/me/active-role"),
         ("GET", _API + "/system/health"),
         ("GET", _API + "/system/readiness"),
+        # RM-118: the help assistant is for people. An agent reads the guide itself
+        # (get_user_guide) and doesn't spend the site's AI quota on another model.
+        ("POST", _API + "/guide/questions"),
         ("POST", _API + "/agent-authorizations/lookup"),
         ("POST", _API + "/agent-authorizations/approve"),
         ("POST", _API + "/agent-authorizations/deny"),

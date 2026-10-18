@@ -1,0 +1,89 @@
+/* The help assistant at the top of the user guide (RM-118, approved on #137). */
+
+.reading__intro {
+  margin-bottom: var(--space-6);
+}
+
+.help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.help__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.help__form label {
+  flex-basis: 100%;
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+.help__form input {
+  flex: 1 1 14rem;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.help__answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help__answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.help__question {
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.help__text,
+.help__text p {
+  color: var(--color-text-body);
+}
+
+.help__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-xs);
+}
+
+.help__links span {
+  color: var(--color-text-muted);
+}
+
+.help__sends {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.help__sends .icon {
+  flex: none;
+  margin-top: 2px;
+}
