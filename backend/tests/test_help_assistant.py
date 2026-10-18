@@ -1,10 +1,13 @@
 """Questions about using ResearchMAP, answered only from the user guide (RM-118, ADR-020)."""
 
 import json
+import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from api_support import API, body, csrf
@@ -12,6 +15,7 @@ from conftest import AppFactory
 from research_support import Actor
 from sqlalchemy import Engine, select
 
+from app.identity.public import utc_now
 from app.integrations.public import (
     AIGateway,
     GatewayConfiguration,
@@ -170,3 +174,43 @@ def test_questions_must_have_words(app_factory: AppFactory, people: dict[str, UU
     person = Actor(app_factory(ai_gateway=gateway(ScriptedProvider(answers))), "researcher")
     assert ask(person, "  ").status_code == 422
     assert ask(person, "x" * 501).status_code == 422
+
+
+def test_simultaneous_questions_cannot_pass_the_hourly_limit_together(
+    app_factory: AppFactory, database: Engine, people: dict[str, UUID]
+) -> None:
+    def slow(call: ProviderCall) -> object:
+        # The provider is slow, so every question is in flight at once.
+        time.sleep(0.5)
+        return answers(call)
+
+    provider = ScriptedProvider(slow)
+    actors = [Actor(app_factory(ai_gateway=gateway(provider)), "researcher") for _ in range(4)]
+    with database.begin() as connection:
+        for _ in range(HOURLY_LIMIT - 1):
+            connection.execute(
+                help_questions.insert().values(
+                    id=uuid4(),
+                    user_id=people["researcher"],
+                    asked_at=utc_now() - timedelta(minutes=5),
+                    outcome="answered",
+                )
+            )
+    codes: list[int] = []
+    start = threading.Barrier(len(actors))
+
+    def ask_once(actor: Actor, number: int) -> None:
+        start.wait()
+        codes.append(ask(actor, f"How do I find question number {number}?").status_code)
+
+    threads = [
+        threading.Thread(target=ask_once, args=(actor, number))
+        for number, actor in enumerate(actors)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+    # One place was left in the hour: exactly one of four simultaneous questions takes it.
+    assert sorted(codes) == [200, 429, 429, 429]
+    assert len(provider.calls) == 1

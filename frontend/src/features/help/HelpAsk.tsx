@@ -1,16 +1,27 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
+import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
 
 import { isApiProblemError } from "../../api/client";
 import { AdvisoryPanel } from "../../ui/AdvisoryPanel";
 import { Button } from "../../ui/Button";
+import { ErrorSummary } from "../../ui/ErrorSummary";
+import { Field } from "../../ui/Field";
+import {
+  applyServerErrors,
+  type FormField,
+  formLevelError,
+  summaryItems,
+} from "../../ui/forms";
 import { Icon } from "../../ui/Icon";
 import { ProblemNotice } from "../../ui/States";
 import { useAssistanceStatus } from "../ai_assistance/queries";
 import { useSession } from "../identity/session";
 import { GuideMarkdown } from "../public_portal/GuideMarkdown";
 import { askGuide, type HelpAnswer } from "./api";
+import { type HelpQuestionValues, helpQuestionSchema } from "./schema";
 
 const TITLE = "Ask about ResearchMAP";
 const CLOSING =
@@ -53,7 +64,16 @@ function SignedInAsk({
 }) {
   const status = useAssistanceStatus();
   const inputId = useId();
-  const [question, setQuestion] = useState("");
+  const fields: readonly FormField<HelpQuestionValues>[] = [
+    { name: "question", id: inputId, label: "Ask about using ResearchMAP" },
+  ];
+  const [summaryFocus, setSummaryFocus] = useState(0);
+  const form = useForm<HelpQuestionValues>({
+    shouldFocusError: false,
+    resolver: zodResolver(helpQuestionSchema),
+    defaultValues: { question: "" },
+  });
+  const errors = form.formState.errors;
   const [asked, setAsked] = useState<Asked[]>([]);
   const ask = useMutation({
     mutationFn: (text: string) => askGuide(csrfToken, text),
@@ -61,7 +81,6 @@ function SignedInAsk({
       setAsked((earlier) =>
         [{ question: text, answer }, ...earlier].slice(0, KEPT),
       );
-      setQuestion("");
     },
   });
 
@@ -76,11 +95,19 @@ function SignedInAsk({
     );
   }
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const text = question.trim();
-    if (text.length >= 3 && !ask.isPending) ask.mutate(text);
-  };
+  const submit = form.handleSubmit(
+    async (values) => {
+      try {
+        await ask.mutateAsync(values.question);
+        form.reset();
+      } catch (failure) {
+        if (applyServerErrors(failure, form.setError, fields)) {
+          setSummaryFocus((count) => count + 1);
+        }
+      }
+    },
+    () => setSummaryFocus((count) => count + 1),
+  );
 
   return (
     <AdvisoryPanel
@@ -89,22 +116,27 @@ function SignedInAsk({
       disclaimer={CLOSING}
     >
       <div className="help">
-        <form className="help__form" onSubmit={submit}>
-          <label htmlFor={inputId}>Ask about using ResearchMAP</label>
-          <input
-            id={inputId}
-            value={question}
-            maxLength={500}
-            placeholder="For example: how do I assign an examiner?"
-            onChange={(event) => setQuestion(event.target.value)}
-          />
-          <Button
-            type="submit"
-            variant="advisory"
-            disabled={ask.isPending || question.trim().length < 3}
+        <form className="form" noValidate onSubmit={submit}>
+          <ErrorSummary
+            action="asking"
+            items={summaryItems(errors, fields)}
+            focusKey={summaryFocus}
           >
-            Ask
-          </Button>
+            Nothing was sent.
+          </ErrorSummary>
+          <Field
+            id={inputId}
+            label="Ask about using ResearchMAP"
+            hint="For example: how do I assign an examiner?"
+            error={errors.question?.message}
+          >
+            <input className="input" {...form.register("question")} />
+          </Field>
+          <div className="form-actions">
+            <Button type="submit" variant="advisory" disabled={ask.isPending}>
+              Ask
+            </Button>
+          </div>
         </form>
         {ask.isPending ? (
           <p className="advisory__working" role="status">
@@ -194,7 +226,7 @@ function AskProblem({ error }: { error: unknown }) {
   }
   return (
     <ProblemNotice
-      error={error}
+      error={formLevelError(error)}
       fallback="The question couldn't be asked. Nothing was changed."
     />
   );

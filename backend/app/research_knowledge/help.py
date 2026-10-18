@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 from typing import Any, Literal, cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import Connection, delete, func, select
+from sqlalchemy import Connection, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 
 from app.integrations.public import (
@@ -79,8 +79,17 @@ def question_digest(question: str) -> str:
     return hashlib.sha256(normalise(question).encode()).hexdigest()
 
 
-def check_limit(connection: Connection, user_id: UUID, *, now: datetime) -> None:
-    """Refuse a 21st question within an hour; forget asks older than a day."""
+AskOutcome = Literal["answered", "cached", "unavailable"]
+
+
+def reserve_ask(connection: Connection, user_id: UUID, *, now: datetime) -> UUID:
+    """Count this question against the hour, or refuse a 21st; forget asks older than a day.
+
+    One person's asks are counted and recorded one at a time, so a burst of simultaneous
+    questions can't all pass the limit before any is recorded. The ask is recorded as
+    unavailable until ``settle_ask`` says otherwise, so one that never finishes still counts.
+    """
+    connection.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"{TASK}:{user_id}"))))
     connection.execute(
         delete(help_questions).where(help_questions.c.asked_at < now - LOG_RETENTION)
     )
@@ -93,11 +102,18 @@ def check_limit(connection: Connection, user_id: UUID, *, now: datetime) -> None
     if count >= HOURLY_LIMIT and oldest is not None:
         minutes = max(1, int((oldest + timedelta(hours=1) - now).total_seconds() // 60) + 1)
         raise HelpLimited(minutes)
-
-
-def record_ask(connection: Connection, user_id: UUID, outcome: str, *, now: datetime) -> None:
+    ask_id = uuid4()
     connection.execute(
-        help_questions.insert().values(id=uuid4(), user_id=user_id, asked_at=now, outcome=outcome)
+        help_questions.insert().values(
+            id=ask_id, user_id=user_id, asked_at=now, outcome="unavailable"
+        )
+    )
+    return ask_id
+
+
+def settle_ask(connection: Connection, ask_id: UUID, outcome: AskOutcome) -> None:
+    connection.execute(
+        update(help_questions).where(help_questions.c.id == ask_id).values(outcome=outcome)
     )
 
 
