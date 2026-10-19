@@ -234,9 +234,35 @@
     6
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Only six teams participated over a single semester, which may affect the generalisability of the results.",
+      "pages": [
+       6
+      ]
+     },
+     {
+      "statement": "The participating teams volunteered and might have had higher motivation than average.",
+      "pages": [
+       6
+      ]
+     },
+     {
+      "statement": "There was no control group continuing manual releases, meaning other semester-long changes could account for part of the improvement.",
+      "pages": [
+       6
+      ]
+     },
+     {
+      "statement": "Build logs captured failure details but did not indicate why teams decided to release.",
+      "pages": [
+       6
+      ]
+     }
+    ]
    }
   },
   {
@@ -279,9 +305,17 @@
     4
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "The study was approved by the faculty ethics committee under reference FICT-2026-014.",
+      "pages": [
+       4
+      ]
+     }
+    ]
    }
   },
   {
@@ -324,9 +358,23 @@
     3
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "The interviews were conducted with two members of each team in weeks four and twelve.",
+      "pages": [
+       3
+      ]
+     },
+     {
+      "statement": "The interviews lasted about forty minutes.",
+      "pages": [
+       3
+      ]
+     }
+    ]
    }
   },
   {
@@ -372,9 +420,17 @@
     6
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "A release is considered failed when it is rolled back or patched within 48 hours.",
+      "pages": [
+       5
+      ]
+     }
+    ]
    }
   },
   {
@@ -1130,9 +1186,17 @@
     3
    ],
    "answer": {
-    "status": "unavailable",
-    "reason": "provider_unavailable",
-    "statements": []
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "All computations were performed on a laptop without a graphics card (GPU).",
+      "pages": [
+       3
+      ]
+     }
+    ]
    }
   },
   {
