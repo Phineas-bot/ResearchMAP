@@ -80,7 +80,8 @@ def load(path: Path = DATASET) -> dict[str, Any]:
 
 
 def digest(path: Path = DATASET) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    """The dataset's SHA-256 with LF line endings, the same on every checkout."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def pairs(data: Mapping[str, Any]) -> list[Pair]:
