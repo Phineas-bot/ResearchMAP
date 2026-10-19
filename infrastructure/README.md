@@ -16,6 +16,10 @@ Neo4j and the pgvector rows are rebuildable projections; [the recovery runbook](
 
 The API is available at `http://localhost:8000`; its OpenAPI documentation is at `/api/docs` and dependency readiness is at `/api/v1/system/readiness`. Override host ports with `FRONTEND_PORT`, `API_PORT`, `POSTGRES_PORT`, `NEO4J_HTTP_PORT`, or `NEO4J_BOLT_PORT` in the untracked `.env` file.
 
+## Demonstration server
+
+[`azure/`](azure/) holds the public demonstration's Compose override, Caddy configuration and settings template (RM-117). Only Caddy publishes ports; PostgreSQL, Neo4j and the frontend publish none. The procedure is in [the demonstration deployment guide](../docs/development/demo-deployment.md).
+
 ## University-email sign-in and outgoing mail
 
 People with an address at a domain in `EMAIL_SIGN_IN_DOMAINS` (for example `ictuniversity.edu.cm`) sign in with a personal code that ResearchMAP emails them (RM-094, ADR-015). Rules and endpoints are in [identity and authorization](../docs/api/identity-and-authorization.md#university-email-sign-in-rm-094).

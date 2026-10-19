@@ -355,7 +355,9 @@ def read_env_file(path: Path | None) -> dict[str, str]:
 class Compose:
     project: str
     env_file: Path | None
-    compose_file: Path
+    # One file, or several applied in order like `docker compose -f a -f b`, so a server
+    # override (infrastructure/azure/compose.server.yaml) stays in force.
+    compose_file: Path | tuple[Path, ...]
     environ: Mapping[str, str] = field(default_factory=lambda: dict(os.environ))
     runner: Runner = subprocess.run
 
@@ -376,7 +378,10 @@ class Compose:
         return self.setting("POSTGRES_USER", "researchmap")
 
     def command(self, *args: str) -> list[str]:
-        base = ["docker", "compose", "-p", self.project, "-f", str(self.compose_file)]
+        files = self.compose_file if isinstance(self.compose_file, tuple) else (self.compose_file,)
+        base = ["docker", "compose", "-p", self.project]
+        for path in files:
+            base += ["-f", str(path)]
         if self.env_file is not None:
             base += ["--env-file", str(self.env_file)]
         return [*base, *args]
@@ -917,7 +922,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--project", default="researchmap", help="the Compose project to act on")
     parser.add_argument("--env-file", type=Path, help="the Compose env file of that project")
-    parser.add_argument("--compose-file", type=Path, default=ROOT / "compose.yaml")
+    parser.add_argument(
+        "--compose-file",
+        type=Path,
+        action="append",
+        help="a Compose file; repeat it to add overrides in order (default: compose.yaml)",
+    )
     parser.add_argument("--evidence", type=Path, help="append this command's record (JSON lines)")
     commands = parser.add_subparsers(dest="command", required=True)
     backup_parser = commands.add_parser(
@@ -956,7 +966,8 @@ def main(argv: Sequence[str] | None = None, compose: Compose | None = None) -> i
         args.output.write_text(render_report(records, args.title), "utf-8")
         print(json.dumps({"status": "rendered", "commands": len(records)}))
         return 0
-    compose = compose or Compose(args.project, args.env_file, args.compose_file)
+    files = tuple(args.compose_file or [ROOT / "compose.yaml"])
+    compose = compose or Compose(args.project, args.env_file, files)
     steps = Steps()
     started = time.monotonic()
     started_at = _now()

@@ -1,0 +1,20 @@
+# Demonstration server (RM-117). Caddy obtains and renews the HTTPS certificate for
+# PUBLIC_HOST and forwards everything to the frontend, which proxies /api to the API.
+{
+	email {$ACME_EMAIL}
+}
+
+{$PUBLIC_HOST} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	# Uploads up to SUBMISSION_PROXY_MAX_BODY pass through; nginx enforces the limit.
+	request_body {
+		max_size 60MB
+	}
+	reverse_proxy frontend:8080
+}

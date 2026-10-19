@@ -47,3 +47,6 @@ htmlcov/
 # Browser-testing scratch and local verification output (screenshots, render harness)
 .playwright-cli/
 output/
+
+# Demonstration server secrets (RM-117); only the .example is committed.
+infrastructure/azure/server.env

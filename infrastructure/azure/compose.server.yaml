@@ -1,0 +1,56 @@
+# Demonstration server override (RM-117): one virtual machine behind Caddy.
+#
+#   docker compose -p researchmap --env-file infrastructure/azure/server.env \
+#     -f compose.yaml -f infrastructure/azure/compose.server.yaml up -d --build --wait
+#
+# Only Caddy publishes ports (80 and 443). The API listens on the machine's loopback
+# address for the operator's seed and checks; PostgreSQL, Neo4j and the frontend publish
+# nothing. See docs/development/demo-deployment.md.
+services:
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2.11.7-alpine}
+    restart: unless-stopped
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST to the server's DNS name}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./infrastructure/azure/Caddyfile:/etc/caddy/Caddyfile:ro
+      - researchmap_caddy_data:/data
+      - researchmap_caddy_config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    networks: [researchmap]
+
+  frontend:
+    ports: !reset []
+
+  api:
+    ports: !override
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+
+  # One similarity worker fits the machine's memory beside the other services.
+  similarity-worker:
+    deploy:
+      replicas: ${SIMILARITY_WORKER_REPLICAS:-1}
+
+  postgres:
+    ports: !reset []
+
+  neo4j:
+    ports: !reset []
+
+  # The development mail catcher does not run on the server: mail is off.
+  mailpit:
+    profiles: [mail-catcher]
+    ports: !reset []
+
+volumes:
+  researchmap_caddy_data:
+  researchmap_caddy_config:

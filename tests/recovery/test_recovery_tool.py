@@ -137,6 +137,30 @@ def compose(recorder: Recorder, **environ: str) -> Compose:
 
 
 class GuardTests(unittest.TestCase):
+    def test_override_files_are_passed_in_order(self) -> None:
+        server = Compose(
+            "researchmap",
+            Path("server.env"),
+            (Path("compose.yaml"), Path("infrastructure/azure/compose.server.yaml")),
+        )
+        self.assertEqual(
+            server.command("up", "-d"),
+            [
+                "docker",
+                "compose",
+                "-p",
+                "researchmap",
+                "-f",
+                "compose.yaml",
+                "-f",
+                str(Path("infrastructure/azure/compose.server.yaml")),
+                "--env-file",
+                "server.env",
+                "up",
+                "-d",
+            ],
+        )
+
     def test_development_needs_no_token(self) -> None:
         authorize("restore", "development", None, {})
         authorize("rebuild-projections", "development", None, {"CI": "true"})
