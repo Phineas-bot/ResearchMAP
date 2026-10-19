@@ -55,7 +55,8 @@ sudo usermod -aG docker researchmap && exit
 The server needs no access to the private repository. From a checkout of the release tag on the operator's computer:
 
 ```bash
-git archive --format=tar.gz -o researchmap-<version>.tar.gz v<version>
+# Unix line endings, even when the archive is made on Windows.
+git -c core.autocrlf=false archive --format=tar.gz -o researchmap-<version>.tar.gz v<version>
 scp researchmap-<version>.tar.gz researchmap@<host>:
 ssh researchmap@<host> 'mkdir -p researchmap && tar -xzf researchmap-<version>.tar.gz -C researchmap'
 ```
