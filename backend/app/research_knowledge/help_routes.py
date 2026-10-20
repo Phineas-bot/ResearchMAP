@@ -16,9 +16,9 @@ from app.research_knowledge.help import (
     HelpUnavailable,
     ask_gateway,
     cached_answer,
-    check_limit,
     current_guide,
-    record_ask,
+    reserve_ask,
+    settle_ask,
     store_answer,
 )
 from app.system.problems import ApplicationProblem
@@ -68,15 +68,21 @@ def ask_route(
     provider failed. Nothing about the person's account is sent or read.
     """
     if not body.question.strip():
-        raise ApplicationProblem(422, "help_question_empty", "Write a question to ask.")
+        message = "Write a question to ask."
+        raise ApplicationProblem(
+            422,
+            "help_question_empty",
+            message,
+            {"field_errors": [{"field": "question", "message": message}]},
+        )
     guide = current_guide()
     now = utc_now()
     try:
         with engine.begin() as connection:
-            check_limit(connection, principal.user_id, now=now)
+            ask_id = reserve_ask(connection, principal.user_id, now=now)
             answer = cached_answer(connection, body.question, guide)
             if answer is not None:
-                record_ask(connection, principal.user_id, "cached", now=now)
+                settle_ask(connection, ask_id, "cached")
     except HelpLimited as limited:
         raise ApplicationProblem(
             429,
@@ -90,8 +96,7 @@ def ask_route(
             # Outside any transaction: a slow provider never holds a database connection.
             answer, provider, model = ask_gateway(gateway, body.question, guide)
         except HelpUnavailable as unavailable:
-            with engine.begin() as connection:
-                record_ask(connection, principal.user_id, "unavailable", now=now)
+            # The reserved ask already reads unavailable.
             raise ApplicationProblem(
                 503,
                 "help_unavailable",
@@ -100,7 +105,7 @@ def ask_route(
             ) from unavailable
         with engine.begin() as connection:
             store_answer(connection, body.question, answer, provider=provider, model=model, now=now)
-            record_ask(connection, principal.user_id, "answered", now=now)
+            settle_ask(connection, ask_id, "answered")
 
     titles = {section.id: section.title for section in guide.sections}
     return HelpAnswerView(

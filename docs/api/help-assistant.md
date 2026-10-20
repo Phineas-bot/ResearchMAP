@@ -30,7 +30,7 @@ The user guide is one Markdown file, `backend/app/system/guide/user-guide.md`. T
 | Response | When |
 | --- | --- |
 | `401` | Not signed in |
-| `422 validation_failed` or `help_question_empty` | The question is missing, blank or too long |
+| `422 validation_failed` or `help_question_empty` | The question is missing, blank or too long; `details.field_errors` names `question` |
 | `429 help_limited` | 20 questions in the last hour; `details.retry_after_minutes` says when to try again |
 | `503 help_unavailable` | AI is off (`details.reason` is `disabled`) or the provider failed. Nothing is cached, and the guide still works |
 
@@ -42,4 +42,4 @@ The user guide is one Markdown file, `backend/app/system/guide/user-guide.md`. T
   - who asked when, in `help_questions`, for the hourly limit, kept for a day.
 
   The question's text is never stored. Answers about an earlier guide or prompt are deleted, never reused.
-- **Limited:** 20 questions per person per hour, cached answers included.
+- **Limited:** 20 questions per person per hour, cached answers included. Each question takes its place in the hour before the AI is asked, and one person's questions are counted one at a time, so simultaneous questions can't pass the limit together. A question whose AI call fails still counts.
