@@ -11,7 +11,8 @@ answers in two steps:
    called.
 2. **Answer** through the AI Gateway (task ``answer_thesis_question``) from the top
    passages only. Every statement cites passages; one without a passage is unsupported.
-   A question asking for a grade or verdict is declined.
+   A question asking for a grade or verdict is declined by rule before retrieval, and an
+   answer that judges the work is declined whatever the model says (``verdicts``).
 
 Only the asker reads their questions. Nothing here changes a review, a decision or a
 workflow.
@@ -50,6 +51,7 @@ from app.research_knowledge.public import (
     stored_chunks_for_runs,
 )
 from app.research_knowledge.tables import document_chunk_embeddings, thesis_questions
+from app.research_knowledge.verdicts import asks_for_verdict, states_verdict
 from app.review_supervision.public import examined_review_source
 from app.system.observability import current_correlation_id
 from app.system.work import enqueue_job
@@ -356,7 +358,8 @@ def read_answer(
     """The status, statements and cited passages kept from the model's output.
 
     Citations map back to the passages sent. An answer that cites none of them is not
-    found, and a declined or not-found answer keeps no statements.
+    found, an answer that judges the work is declined whatever kind the model gave it,
+    and a declined or not-found answer keeps no statements.
     """
     passages: list[dict[str, Any]] = [
         {
@@ -377,6 +380,8 @@ def read_answer(
         for item in output.statements
     ]
     status = _STATUS[output.kind]
+    if status == "answered" and any(states_verdict(item["statement"]) for item in statements):
+        status = "declined"
     if status == "answered" and not any(item["passages"] for item in statements):
         status = "not_found"
     if status != "answered":
@@ -442,6 +447,10 @@ def run_question(
     )
     if row is None or row["status"] != "queued":
         return
+    if asks_for_verdict(row["question"]):
+        # A judgement is the examiner's: declined by rule, with no retrieval or model call.
+        _finish(connection, question_id, "declined", now=now, provenance={"reason": "verdict"})
+        return
     run_id = next(
         (
             version.processing_run_id
@@ -488,9 +497,16 @@ def run_question(
             provenance={"retrieval": retrieval, "reason": result.reason},
         )
         return
-    status, statements, passages = read_answer(
-        cast(AnswerThesisQuestionOutput, result.output), chosen
-    )
+    output = cast(AnswerThesisQuestionOutput, result.output)
+    status, statements, passages = read_answer(output, chosen)
+    provenance: dict[str, Any] = {
+        "retrieval": retrieval,
+        "provider": result.provenance.provider,
+        "model": result.provenance.model,
+        "prompt_sha256": prompt_template_digest(TASK),
+    }
+    if output.kind != "declined" and status == "declined":
+        provenance["reason"] = "verdict_in_answer"
     _finish(
         connection,
         question_id,
@@ -498,10 +514,5 @@ def run_question(
         now=now,
         statements=statements,
         passages=passages,
-        provenance={
-            "retrieval": retrieval,
-            "provider": result.provenance.provider,
-            "model": result.provenance.model,
-            "prompt_sha256": prompt_template_digest(TASK),
-        },
+        provenance=provenance,
     )
