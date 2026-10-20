@@ -13,7 +13,7 @@ Answers grounded in the user guide and in the thesis under review, and a public 
 
 ### Review
 
-- Ask this thesis: the assigned supervisor or examiner asks questions about the version under review, and answers cite the passages and pages they came from. Unanswerable questions are reported as not found, and requests for a verdict are declined (RM-119, ADR-020).
+- Ask this thesis: the assigned supervisor or examiner asks questions about the version under review, and answers cite the passages and pages they came from. Unanswerable questions are reported as not found. Requests for a verdict are declined by a deterministic rule before any model call, and an answer that judges the work is declined whatever the model returns (RM-119, ADR-020; RM119-F001, #145).
 - Recorded evaluation `thesis-questions-v1`: the answer page is retrieved for 20 of 20 questions, and 39 of 39 answer statements cite a passage.
 
 ### Deployment
