@@ -29,6 +29,9 @@ AITask = Literal[
     # RM-118, ADR-020: a signed-in person's question about using ResearchMAP, answered
     # from the user guide's sections only.
     "answer_guide_question",
+    # RM-119, ADR-020: an examiner's question about one thesis version, answered from the
+    # passages retrieved for it.
+    "answer_thesis_question",
 ]
 AI_TASKS: tuple[AITask, ...] = get_args(AITask)
 
@@ -169,6 +172,25 @@ class AnswerGuideQuestionOutput(_Strict):
         return self
 
 
+class ThesisStatement(_Strict):
+    statement: Text
+    # The passages that support it; none means the statement is unsupported.
+    source_references: Annotated[tuple[SourceReference, ...], Field(max_length=MAX_INPUTS)]
+
+
+class AnswerThesisQuestionOutput(_Strict):
+    # answer: the passages answer it; not_found: they don't; declined: the question asks
+    # for a judgement (a grade, pass or fail), which is the examiner's to make.
+    kind: Literal["answer", "not_found", "declined"]
+    statements: Annotated[tuple[ThesisStatement, ...], Field(max_length=8)]
+
+    @model_validator(mode="after")
+    def _answers_cite_passages(self) -> Self:
+        if self.kind == "answer" and not any(item.source_references for item in self.statements):
+            raise ValueError("an answer must cite at least one passage")
+        return self
+
+
 @dataclass(frozen=True, slots=True)
 class OutputSchema:
     model: type[_Strict]
@@ -189,6 +211,7 @@ OUTPUT_SCHEMAS: Mapping[AITask, OutputSchema] = {
     "generate_faculty_insight": OutputSchema(GenerateFacultyInsightOutput, 1),
     "explain_similarity_match": OutputSchema(ExplainSimilarityMatchOutput, 1),
     "answer_guide_question": OutputSchema(AnswerGuideQuestionOutput, 1),
+    "answer_thesis_question": OutputSchema(AnswerThesisQuestionOutput, 1),
 }
 
 

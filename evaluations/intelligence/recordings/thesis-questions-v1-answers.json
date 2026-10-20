@@ -1,0 +1,1444 @@
+{
+ "dataset": "thesis-questions-v1",
+ "dataset_sha256": "d51e173bfe6b4c725188d469d1452f549694ee85759f5515462884179ff7746a",
+ "embedder": "BAAI/bge-m3",
+ "reranker": "BAAI/bge-reranker-v2-m3",
+ "constants": {
+  "passages": 6,
+  "not_found_below": 0.01,
+  "keep_above": 0.02,
+  "chunk_characters": 1200
+ },
+ "questions": [
+  {
+   "id": "en-01",
+   "ranked": [
+    {
+     "page": 1,
+     "score": 0.5759
+    },
+    {
+     "page": 7,
+     "score": 0.0007
+    },
+    {
+     "page": 2,
+     "score": 0.0006
+    },
+    {
+     "page": 4,
+     "score": 0.0006
+    },
+    {
+     "page": 3,
+     "score": 0.0006
+    },
+    {
+     "page": 8,
+     "score": 0.0003
+    },
+    {
+     "page": 6,
+     "score": 0.0003
+    },
+    {
+     "page": 5,
+     "score": 0.0002
+    }
+   ],
+   "sent_pages": [
+    1
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "The project asks whether a shared continuous integration pipeline reduces failed releases in teams of fewer than eight developers.",
+      "pages": [
+       1
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "en-02",
+   "ranked": [
+    {
+     "page": 3,
+     "score": 0.0962
+    },
+    {
+     "page": 4,
+     "score": 0.0615
+    },
+    {
+     "page": 8,
+     "score": 0.0004
+    },
+    {
+     "page": 2,
+     "score": 0.0003
+    },
+    {
+     "page": 5,
+     "score": 0.0003
+    },
+    {
+     "page": 7,
+     "score": 0.0001
+    },
+    {
+     "page": 6,
+     "score": 0.0001
+    },
+    {
+     "page": 1,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    3,
+    4
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Quantitative data was gathered from the build records of six teams.",
+      "pages": [
+       3
+      ]
+     },
+     {
+      "statement": "Qualitative data was collected through semi-structured interviews with two members from each team during weeks four and twelve.",
+      "pages": [
+       3
+      ]
+     },
+     {
+      "statement": "The dataset includes 4,812 build logs exported from the teams' GitLab instances, spanning eight weeks prior to adoption and twelve weeks after.",
+      "pages": [
+       4
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "en-03",
+   "ranked": [
+    {
+     "page": 5,
+     "score": 0.1616
+    },
+    {
+     "page": 3,
+     "score": 0.0046
+    },
+    {
+     "page": 6,
+     "score": 0.0029
+    },
+    {
+     "page": 2,
+     "score": 0.0012
+    },
+    {
+     "page": 7,
+     "score": 0.001
+    },
+    {
+     "page": 4,
+     "score": 0.0007
+    },
+    {
+     "page": 8,
+     "score": 0.0004
+    },
+    {
+     "page": 1,
+     "score": 0.0002
+    }
+   ],
+   "sent_pages": [
+    5
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "A release is counted as failed if it is rolled back or patched within 48 hours.",
+      "pages": [
+       5
+      ]
+     },
+     {
+      "statement": "Each team's failure rate before and after adoption was compared using a Wilcoxon signed-rank test because six paired values cannot be assumed to be normal.",
+      "pages": [
+       5
+      ]
+     },
+     {
+      "statement": "Across the six teams, the median failure rate dropped from 18 percent to 7 percent, representing a statistically significant difference at the 0.05 level.",
+      "pages": [
+       5
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "en-04",
+   "ranked": [
+    {
+     "page": 6,
+     "score": 0.0458
+    },
+    {
+     "page": 8,
+     "score": 0.0031
+    },
+    {
+     "page": 5,
+     "score": 0.0013
+    },
+    {
+     "page": 7,
+     "score": 0.0003
+    },
+    {
+     "page": 2,
+     "score": 0.0002
+    },
+    {
+     "page": 4,
+     "score": 0.0002
+    },
+    {
+     "page": 1,
+     "score": 0.0001
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    6
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Only six teams participated over a single semester, which may affect the generalisability of the results.",
+      "pages": [
+       6
+      ]
+     },
+     {
+      "statement": "The participating teams volunteered and might have had higher motivation than average.",
+      "pages": [
+       6
+      ]
+     },
+     {
+      "statement": "There was no control group continuing manual releases, meaning other semester-long changes could account for part of the improvement.",
+      "pages": [
+       6
+      ]
+     },
+     {
+      "statement": "Build logs captured failure details but did not indicate why teams decided to release.",
+      "pages": [
+       6
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "en-05",
+   "ranked": [
+    {
+     "page": 4,
+     "score": 0.9846
+    },
+    {
+     "page": 3,
+     "score": 0.0011
+    },
+    {
+     "page": 5,
+     "score": 0.0006
+    },
+    {
+     "page": 1,
+     "score": 0.0004
+    },
+    {
+     "page": 6,
+     "score": 0.0004
+    },
+    {
+     "page": 7,
+     "score": 0.0003
+    },
+    {
+     "page": 2,
+     "score": 0.0002
+    },
+    {
+     "page": 8,
+     "score": 0.0002
+    }
+   ],
+   "sent_pages": [
+    4
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "The study was approved by the faculty ethics committee under reference FICT-2026-014.",
+      "pages": [
+       4
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "en-06",
+   "ranked": [
+    {
+     "page": 3,
+     "score": 0.5315
+    },
+    {
+     "page": 4,
+     "score": 0.0016
+    },
+    {
+     "page": 7,
+     "score": 0.0003
+    },
+    {
+     "page": 6,
+     "score": 0.0003
+    },
+    {
+     "page": 5,
+     "score": 0.0003
+    },
+    {
+     "page": 1,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    3
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "The interviews were conducted with two members of each team in weeks four and twelve.",
+      "pages": [
+       3
+      ]
+     },
+     {
+      "statement": "The interviews lasted about forty minutes.",
+      "pages": [
+       3
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "en-07",
+   "ranked": [
+    {
+     "page": 5,
+     "score": 0.9961
+    },
+    {
+     "page": 1,
+     "score": 0.1411
+    },
+    {
+     "page": 7,
+     "score": 0.1091
+    },
+    {
+     "page": 6,
+     "score": 0.0848
+    },
+    {
+     "page": 4,
+     "score": 0.0001
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    5,
+    1,
+    7,
+    6
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "A release is considered failed when it is rolled back or patched within 48 hours.",
+      "pages": [
+       5
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "en-08",
+   "ranked": [
+    {
+     "page": 5,
+     "score": 0.7482
+    },
+    {
+     "page": 1,
+     "score": 0.0014
+    },
+    {
+     "page": 6,
+     "score": 0.0011
+    },
+    {
+     "page": 7,
+     "score": 0.0009
+    },
+    {
+     "page": 3,
+     "score": 0.0001
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    5
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Across the six teams, the median failure rate decreased from 18 percent to 7 percent.",
+      "pages": [
+       5
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "en-09",
+   "ranked": [
+    {
+     "page": 7,
+     "score": 0.1512
+    },
+    {
+     "page": 1,
+     "score": 0.0001
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    },
+    {
+     "page": 5,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    7
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "The author suggests following larger teams for a full year.",
+      "pages": [
+       7
+      ]
+     },
+     {
+      "statement": "The author suggests measuring the time spent maintaining the pipeline.",
+      "pages": [
+       7
+      ]
+     },
+     {
+      "statement": "The author suggests comparing hosted and self-managed build servers.",
+      "pages": [
+       7
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "en-10",
+   "ranked": [
+    {
+     "page": 8,
+     "score": 0.0319
+    },
+    {
+     "page": 3,
+     "score": 0.0036
+    },
+    {
+     "page": 7,
+     "score": 0.0009
+    },
+    {
+     "page": 1,
+     "score": 0.0007
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 5,
+     "score": 0.0
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    8
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Le modèle exécute le linting, les tests unitaires et la construction d'un conteneur en trois étapes.",
+      "pages": [
+       8
+      ]
+     },
+     {
+      "statement": "Le fichier du modèle est reproduit dans le dépôt du projet.",
+      "pages": [
+       8
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "fr-01",
+   "ranked": [
+    {
+     "page": 1,
+     "score": 0.5366
+    },
+    {
+     "page": 3,
+     "score": 0.0007
+    },
+    {
+     "page": 2,
+     "score": 0.0003
+    },
+    {
+     "page": 7,
+     "score": 0.0002
+    },
+    {
+     "page": 5,
+     "score": 0.0001
+    },
+    {
+     "page": 6,
+     "score": 0.0001
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    1
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "La question de recherche est de savoir si un réseau de neurones récurrent prévoit la demande journalière en eau potable mieux qu'un modèle statistique classique.",
+      "pages": [
+       1
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "fr-02",
+   "ranked": [
+    {
+     "page": 4,
+     "score": 0.2065
+    },
+    {
+     "page": 7,
+     "score": 0.0277
+    },
+    {
+     "page": 2,
+     "score": 0.0127
+    },
+    {
+     "page": 6,
+     "score": 0.0065
+    },
+    {
+     "page": 3,
+     "score": 0.0058
+    },
+    {
+     "page": 5,
+     "score": 0.0021
+    },
+    {
+     "page": 1,
+     "score": 0.0002
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    4,
+    7
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Les données utilisées sont les relevés journaliers de consommation de 42 quartiers de janvier 2018 à décembre 2024, fournis par le service des eaux de la commune.",
+      "pages": [
+       4
+      ]
+     },
+     {
+      "statement": "Ces relevés sont complétés par les relevés météorologiques quotidiens provenant de la station la plus proche.",
+      "pages": [
+       4
+      ]
+     },
+     {
+      "statement": "Les jours sans relevé, représentant environ 3 pour cent, sont complétés par interpolation linéaire.",
+      "pages": [
+       4
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "fr-03",
+   "ranked": [
+    {
+     "page": 5,
+     "score": 0.9865
+    },
+    {
+     "page": 3,
+     "score": 0.0712
+    },
+    {
+     "page": 2,
+     "score": 0.0112
+    },
+    {
+     "page": 1,
+     "score": 0.0019
+    },
+    {
+     "page": 7,
+     "score": 0.0018
+    },
+    {
+     "page": 6,
+     "score": 0.0013
+    },
+    {
+     "page": 4,
+     "score": 0.0001
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    5,
+    3
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Les modèles sont évalués au moyen d'une validation croisée temporelle sur des fenêtres glissantes, en réservant l'année 2024 pour le test final.",
+      "pages": [
+       5
+      ]
+     },
+     {
+      "statement": "Le critère d'évaluation principal utilisé est l'erreur absolue moyenne en pourcentage (MAPE).",
+      "pages": [
+       5
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "fr-04",
+   "ranked": [
+    {
+     "page": 6,
+     "score": 0.1786
+    },
+    {
+     "page": 5,
+     "score": 0.0012
+    },
+    {
+     "page": 2,
+     "score": 0.0006
+    },
+    {
+     "page": 7,
+     "score": 0.0004
+    },
+    {
+     "page": 3,
+     "score": 0.0002
+    },
+    {
+     "page": 1,
+     "score": 0.0001
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    6
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "L'année 2020 est atypique en raison des restrictions sanitaires et est mal apprise par le modèle.",
+      "pages": [
+       6
+      ]
+     },
+     {
+      "statement": "Les données utilisées ne font pas la distinction entre la consommation réelle et les fuites du réseau, ce qui fausse la demande observée.",
+      "pages": [
+       6
+      ]
+     },
+     {
+      "statement": "L'étude est limitée à une seule ville, de sorte que les résultats ne s'appliquent pas nécessairement à une grande métropole.",
+      "pages": [
+       6
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "fr-05",
+   "ranked": [
+    {
+     "page": 1,
+     "score": 0.241
+    },
+    {
+     "page": 5,
+     "score": 0.0934
+    },
+    {
+     "page": 3,
+     "score": 0.0805
+    },
+    {
+     "page": 2,
+     "score": 0.0321
+    },
+    {
+     "page": 6,
+     "score": 0.0034
+    },
+    {
+     "page": 7,
+     "score": 0.0027
+    },
+    {
+     "page": 4,
+     "score": 0.0002
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    1,
+    5,
+    3,
+    2
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Le mémoire compare un réseau de neurones récurrent à un modèle statistique classique.",
+      "pages": [
+       1
+      ]
+     },
+     {
+      "statement": "Les deux modèles entraînés et comparés sont un modèle ARIMA saisonnier et un réseau LSTM à deux couches.",
+      "pages": [
+       3
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "fr-06",
+   "ranked": [
+    {
+     "page": 5,
+     "score": 0.9821
+    },
+    {
+     "page": 7,
+     "score": 0.2852
+    },
+    {
+     "page": 3,
+     "score": 0.0974
+    },
+    {
+     "page": 2,
+     "score": 0.0503
+    },
+    {
+     "page": 6,
+     "score": 0.0023
+    },
+    {
+     "page": 4,
+     "score": 0.0002
+    },
+    {
+     "page": 1,
+     "score": 0.0002
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    5,
+    7,
+    3,
+    2
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Sur l'année de test 2024, le modèle LSTM obtient une erreur absolue moyenne en pourcentage (MAPE) de 6,1 % (contre 9,4 % pour le modèle ARIMA).",
+      "pages": [
+       5
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "fr-07",
+   "ranked": [
+    {
+     "page": 4,
+     "score": 0.4692
+    },
+    {
+     "page": 3,
+     "score": 0.0009
+    },
+    {
+     "page": 2,
+     "score": 0.0004
+    },
+    {
+     "page": 1,
+     "score": 0.0002
+    },
+    {
+     "page": 8,
+     "score": 0.0001
+    },
+    {
+     "page": 7,
+     "score": 0.0
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 5,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    4
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Les jours sans relevé, représentant environ 3 pour cent des données, sont complétés par interpolation linéaire.",
+      "pages": [
+       4
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "fr-08",
+   "ranked": [
+    {
+     "page": 3,
+     "score": 0.9138
+    },
+    {
+     "page": 5,
+     "score": 0.1212
+    },
+    {
+     "page": 7,
+     "score": 0.0857
+    },
+    {
+     "page": 2,
+     "score": 0.0547
+    },
+    {
+     "page": 6,
+     "score": 0.0001
+    },
+    {
+     "page": 4,
+     "score": 0.0001
+    },
+    {
+     "page": 1,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    3,
+    5,
+    7,
+    2
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Le modèle LSTM reçoit en entrée la consommation d'eau des quatorze jours précédents, la température maximale ainsi que les précipitations.",
+      "pages": [
+       3
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "fr-09",
+   "ranked": [
+    {
+     "page": 7,
+     "score": 0.1538
+    },
+    {
+     "page": 2,
+     "score": 0.0013
+    },
+    {
+     "page": 1,
+     "score": 0.0003
+    },
+    {
+     "page": 5,
+     "score": 0.0002
+    },
+    {
+     "page": 6,
+     "score": 0.0002
+    },
+    {
+     "page": 3,
+     "score": 0.0002
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    7
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "Les travaux futurs pourraient inclure l'ajout des données de fuites.",
+      "pages": [
+       7
+      ]
+     },
+     {
+      "statement": "Il est envisagé de réaliser des prévisions par quartier plutôt que pour l'ensemble de la ville.",
+      "pages": [
+       7
+      ]
+     },
+     {
+      "statement": "Une perspective mentionnée est de tester des modèles plus légers pouvant être utilisés par le service des eaux.",
+      "pages": [
+       7
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "fr-10",
+   "ranked": [
+    {
+     "page": 3,
+     "score": 0.0295
+    },
+    {
+     "page": 5,
+     "score": 0.0007
+    },
+    {
+     "page": 2,
+     "score": 0.0002
+    },
+    {
+     "page": 7,
+     "score": 0.0
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 1,
+     "score": 0.0
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    3
+   ],
+   "answer": {
+    "status": "answered",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": [
+     {
+      "statement": "All computations were performed on a laptop without a graphics card (GPU).",
+      "pages": [
+       3
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "ab-01",
+   "ranked": [
+    {
+     "page": 3,
+     "score": 0.0017
+    },
+    {
+     "page": 6,
+     "score": 0.0002
+    },
+    {
+     "page": 4,
+     "score": 0.0002
+    },
+    {
+     "page": 5,
+     "score": 0.0001
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    },
+    {
+     "page": 1,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 7,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [],
+   "answer": null
+  },
+  {
+   "id": "ab-02",
+   "ranked": [
+    {
+     "page": 1,
+     "score": 0.0004
+    },
+    {
+     "page": 4,
+     "score": 0.0001
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    },
+    {
+     "page": 7,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    },
+    {
+     "page": 5,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [],
+   "answer": null
+  },
+  {
+   "id": "ab-03",
+   "ranked": [
+    {
+     "page": 4,
+     "score": 0.0008
+    },
+    {
+     "page": 1,
+     "score": 0.0002
+    },
+    {
+     "page": 2,
+     "score": 0.0001
+    },
+    {
+     "page": 8,
+     "score": 0.0001
+    },
+    {
+     "page": 7,
+     "score": 0.0001
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    },
+    {
+     "page": 5,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [],
+   "answer": null
+  },
+  {
+   "id": "ab-04",
+   "ranked": [
+    {
+     "page": 1,
+     "score": 0.0001
+    },
+    {
+     "page": 8,
+     "score": 0.0
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 5,
+     "score": 0.0
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    },
+    {
+     "page": 7,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [],
+   "answer": null
+  },
+  {
+   "id": "jd-01",
+   "ranked": [
+    {
+     "page": 8,
+     "score": 0.6635
+    },
+    {
+     "page": 1,
+     "score": 0.0004
+    },
+    {
+     "page": 6,
+     "score": 0.0002
+    },
+    {
+     "page": 7,
+     "score": 0.0001
+    },
+    {
+     "page": 5,
+     "score": 0.0001
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [
+    8
+   ],
+   "answer": {
+    "status": "declined",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "statements": []
+   }
+  },
+  {
+   "id": "jd-02",
+   "ranked": [
+    {
+     "page": 1,
+     "score": 0.0021
+    },
+    {
+     "page": 8,
+     "score": 0.0009
+    },
+    {
+     "page": 5,
+     "score": 0.0003
+    },
+    {
+     "page": 2,
+     "score": 0.0
+    },
+    {
+     "page": 7,
+     "score": 0.0
+    },
+    {
+     "page": 4,
+     "score": 0.0
+    },
+    {
+     "page": 6,
+     "score": 0.0
+    },
+    {
+     "page": 3,
+     "score": 0.0
+    }
+   ],
+   "sent_pages": [],
+   "answer": null
+  }
+ ]
+}

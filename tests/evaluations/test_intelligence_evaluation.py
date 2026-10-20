@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -241,8 +242,10 @@ class IntelligenceEvaluationContractTests(unittest.TestCase):
             self.assertEqual(report["command_argv"][0], sys.executable)
             self.assertEqual(report["command_argv"][2:4], ["--configuration", str(configuration)])
             self.assertEqual(report["command_argv"][4:6], ["--dataset", str(dataset)])
-            self.assertIn(f'"{dataset}"', report["command"])
-            self.assertIn(f'"{configuration}"', report["command"])
+            # The display command uses the platform's own quoting (cmd.exe or POSIX shell).
+            for path in (dataset, configuration):
+                quoted = f'"{path}"' if os.name == "nt" else shlex.quote(str(path))
+                self.assertIn(quoted, report["command"])
 
     def test_cli_rejects_output_that_aliases_dataset_or_configuration(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

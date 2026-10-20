@@ -330,6 +330,12 @@ describe("submission review workspace", () => {
       screen.getByRole("heading", { name: "AI-risk signals" }),
     ).toBeVisible();
     expect(screen.getAllByText("Unavailable")).toHaveLength(1);
+    // Asking the thesis sits beside the evidence, never inside it (RM-119).
+    expect(
+      await within(
+        screen.getByRole("region", { name: "Ask this thesis" }),
+      ).findByText(/Asking is turned off on this site/),
+    ).toBeInTheDocument();
     expect(
       await screen.findByText(
         /It is not a finding of plagiarism or misconduct/,

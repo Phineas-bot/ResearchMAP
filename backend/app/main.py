@@ -60,6 +60,7 @@ from app.research_knowledge.literature_routes import router as literature_router
 from app.research_knowledge.routes import router as research_knowledge_router
 from app.research_knowledge.search_routes import router as research_search_router
 from app.research_knowledge.taxonomy_routes import router as taxonomy_router
+from app.research_knowledge.thesis_question_routes import router as thesis_question_router
 from app.research_lifecycle.routes import router as research_lifecycle_router
 from app.research_lifecycle.team_routes import router as research_teams_router
 from app.research_lifecycle.work_routes import router as research_works_router
@@ -217,6 +218,7 @@ def create_app(
     app.include_router(research_knowledge_router, prefix="/api/v1", tags=["related work"])
     app.include_router(literature_router, prefix="/api/v1", tags=["published literature"])
     app.include_router(help_router, prefix="/api/v1", tags=["help assistant"])
+    app.include_router(thesis_question_router, prefix="/api/v1", tags=["thesis questions"])
     app.include_router(research_search_router, prefix="/api/v1", tags=["research search"])
     app.include_router(ai_assistance_router, prefix="/api/v1", tags=["AI assistance"])
     app.include_router(research_discovery_router, prefix="/api/v1", tags=["research discovery"])

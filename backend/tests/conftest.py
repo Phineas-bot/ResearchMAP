@@ -137,7 +137,7 @@ def database(postgres_engine: Engine) -> Engine:
                 "workflow_history, workflow_instances, workflow_transitions, "
                 "workflow_stages, workflow_templates, "
                 "research_works, proposal_decisions, "
-                "help_answers, help_questions, "
+                "help_answers, help_questions, thesis_questions, "
                 "literature_search_results, literature_searches, "
                 "proposal_overlap_matches, proposal_overlap_analyses, "
                 "proposal_text_embeddings, knowledge_index_versions, "

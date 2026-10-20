@@ -575,3 +575,34 @@ help_questions = Table(
     CheckConstraint("outcome IN ('answered', 'cached', 'unavailable')", name="outcome"),
     Index("ix_help_questions_user", "user_id", "asked_at"),
 )
+
+# RM-119, ADR-020: an examiner's questions about the exact version a review case examines.
+# Only the person who asked reads them; the answer's passages point at stored chunks.
+thesis_questions = Table(
+    "thesis_questions",
+    metadata,
+    Column("id", Uuid(), primary_key=True),
+    Column("review_case_id", Uuid(), nullable=False),
+    Column("research_work_id", Uuid(), nullable=False),
+    Column("submission_id", Uuid(), nullable=False),
+    Column("submission_version_id", Uuid(), nullable=False),
+    Column("version_number", Integer(), nullable=False),
+    Column("asked_by", Uuid(), nullable=False),
+    Column("asked_at", _TIMESTAMP, nullable=False),
+    Column("question", Text(), nullable=False),
+    Column("job_id", Uuid(), nullable=False),
+    Column("status", String(20), nullable=False),
+    # [{"statement": str, "passages": [n, ...]}]; no passages means unsupported.
+    Column("statements", _JSON, nullable=False),
+    # [{"n": int, "chunk_id": str, "page_number": int | None, "excerpt": str}]
+    Column("passages", _JSON, nullable=False),
+    # Retrieval and model provenance: models, scores, prompt digest.
+    Column("provenance", _JSON, nullable=False),
+    Column("completed_at", _TIMESTAMP),
+    CheckConstraint(
+        "status IN ('queued', 'answered', 'not_found', 'declined', 'unavailable')",
+        name="status",
+    ),
+    CheckConstraint("(status = 'queued') = (completed_at IS NULL)", name="completion"),
+    Index("ix_thesis_questions_asker", "asked_by", "research_work_id", "asked_at"),
+)
