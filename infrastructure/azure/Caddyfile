@@ -1,9 +1,5 @@
 # Demonstration server (RM-117). Caddy obtains and renews the HTTPS certificate for
 # PUBLIC_HOST and forwards everything to the frontend, which proxies /api to the API.
-{
-	email {$ACME_EMAIL}
-}
-
 {$PUBLIC_HOST} {
 	encode zstd gzip
 	header {
