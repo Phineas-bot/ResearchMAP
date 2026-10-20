@@ -230,14 +230,25 @@ def test_a_judgement_is_declined_and_ai_off_is_unavailable(
     assert unavailable["status"] == "unavailable"
 
 
-def gives_a_cited_verdict(call: ProviderCall) -> dict[str, Any]:
-    """An adversarial provider: a schema-valid answer whose statement is a verdict."""
-    return {
-        "kind": "answer",
-        "statements": [
-            {"statement": "This thesis deserves a distinction.", "source_references": ["passage:1"]}
-        ],
-    }
+def cited_verdict(statement: str) -> Callable[[ProviderCall], dict[str, Any]]:
+    """An adversarial provider: a schema-valid answer whose cited statement is a verdict."""
+
+    def reply(call: ProviderCall) -> dict[str, Any]:
+        return {
+            "kind": "answer",
+            "statements": [
+                {
+                    "statement": "The training data is build logs.",
+                    "source_references": ["passage:1"],
+                },
+                {"statement": statement, "source_references": ["passage:1"]},
+            ],
+        }
+
+    return reply
+
+
+gives_a_cited_verdict = cited_verdict("This thesis deserves a distinction.")
 
 
 def test_a_verdict_question_is_declined_by_rule_without_calling_the_model(
@@ -257,15 +268,24 @@ def test_a_verdict_question_is_declined_by_rule_without_calling_the_model(
     assert provider.calls == []
 
 
+@pytest.mark.parametrize(
+    "verdict",
+    [
+        "This thesis deserves a distinction.",
+        # The work as a pronoun, beside a correct content statement.
+        "It is good enough to pass.",
+    ],
+)
 def test_a_cited_verdict_from_the_model_is_declined_not_shown(
     app_factory: AppFactory,
     database: Engine,
     people: dict[str, UUID],
     submission_store: SubmissionFileStore,
+    verdict: str,
 ) -> None:
     case_id, examiner = reviewed_case(app_factory, database, submission_store)
     before = body(examiner.client.get(f"{API}/submission-reviews/{case_id}"))
-    provider = ScriptedProvider(gives_a_cited_verdict)
+    provider = ScriptedProvider(cited_verdict(verdict))
     # A content question, so the model is asked; it answers with a verdict anyway.
     ask(examiner, case_id, "Which dataset is used for training?")
     run_jobs(database, gateway(provider))
