@@ -88,7 +88,7 @@ The seed refuses `production` and refuses a stack that already has an administra
 ```bash
 RESEARCHMAP_ENV=development rmap up -d --build --wait     # first build downloads about 5 GB of models
 rmap exec -T api alembic upgrade head
-RESEARCHMAP_DEMO_PASSWORD='<a password you choose>' RESEARCHMAP_ENV=development \
+RESEARCHMAP_DEMO_PASSWORD='<a password of 12 or more characters>' RESEARCHMAP_ENV=development \
   python3 -m tests.e2e.seed_institution --api http://127.0.0.1:8000 \
   --compose "docker compose -p researchmap --env-file infrastructure/azure/server.env -f compose.yaml -f infrastructure/azure/compose.server.yaml" \
   --report seed.json
