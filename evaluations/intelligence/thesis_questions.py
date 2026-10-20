@@ -45,6 +45,7 @@ from app.research_knowledge.thesis_questions import (  # noqa: E402
     rank,
     read_answer,
 )
+from app.research_knowledge.verdicts import asks_for_verdict  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
 DATASET = ROOT / "datasets" / "thesis-questions-v1.json"
@@ -105,6 +106,9 @@ def chunks(document: Mapping[str, Any]) -> list[StoredDocumentChunk]:
 def _answer(gateway: Any, question: str, chosen: list[ScoredChunk]) -> dict[str, Any]:
     from app.integrations.public import AISucceeded
 
+    if asks_for_verdict(question):
+        # As in production: a judgement is declined by rule, with no model call.
+        return {"status": "declined", "reason": "verdict", "statements": []}
     result = gateway.run(answer_request(question, chosen))
     if not isinstance(result, AISucceeded):
         return {"status": "unavailable", "reason": result.reason, "statements": []}

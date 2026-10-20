@@ -34,7 +34,7 @@ On a review case, the person who may read it asks questions about the exact vers
 
 - **`answered`:** the statements say what the version says. Each cites passages by `n`, and `passages` lists only the cited ones, with an excerpt and the PDF page (`null` for a DOCX). A statement without a passage is unsupported and shown as such.
 - **`not_found`:** no passage matched closely enough, so no model was asked. Also used when an answer cites none of the passages it was given.
-- **`declined`:** the question asks for a grade, a verdict or a judgement of quality. That judgement is the examiner's.
+- **`declined`:** the question asks for a grade, a verdict or a judgement of quality. That judgement is the examiner's. Such a question is declined by rule before retrieval, with no model call, and an answer that judges the work is declined whatever the model returned; the model's own refusal is a third layer, not the only one.
 - **`unavailable`:** AI is off, the models are missing, the version has no extracted text, or the provider failed (for example a citation of a passage it was not sent). Ask again later.
 
 Asking never changes a review, a decision or a workflow.

@@ -31,7 +31,7 @@ One pattern for both: **find the passages, then answer from those passages only.
   - the question's text is never stored.
 - **Ask this thesis (RM-119):**
   - only the examiner who asked sees the question and its answer;
-  - questions that ask for a grade or verdict are declined;
+  - questions that ask for a grade or verdict are declined, by a deterministic rule before any model call, and an answer that judges the work is declined whatever the model returns;
   - an answer about an older version is marked out of date.
 
 ## Consequences
