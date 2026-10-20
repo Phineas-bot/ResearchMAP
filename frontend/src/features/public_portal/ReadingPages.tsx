@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 
 import { useInstitution } from "../../design/institution";
 import { ProblemNotice, Skeleton } from "../../ui/States";
@@ -106,6 +107,16 @@ export function DocsPage() {
     queryFn: ({ signal }) => getGuide(signal),
     staleTime: 5 * 60 * 1000,
   });
+  // The browser looks for a link's #section before the guide has loaded, so go to it
+  // once the sections exist.
+  const { hash } = useLocation();
+  const loaded = guide.isSuccess;
+  useEffect(() => {
+    if (!loaded || hash.length < 2) return;
+    document
+      .getElementById(decodeURIComponent(hash.slice(1)))
+      ?.scrollIntoView();
+  }, [loaded, hash]);
   if (guide.isPending) {
     return (
       <div className="home-wrap reading">

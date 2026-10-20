@@ -124,6 +124,50 @@ describe("the help assistant on the user guide (RM-118)", () => {
       "You've asked 20 questions in the last hour. Try again in 12 minutes, or read the guide below.",
     );
   });
+  it("checks the question before sending and shows the server's reason on the field", async () => {
+    const calls = mockApi({
+      "GET /api/v1/me": () => json(200, me()),
+      "GET /api/v1/ai-assistance/status": available,
+      "POST /api/v1/guide/questions": () =>
+        json(422, {
+          error: {
+            code: "help_question_empty",
+            message: "Write a question to ask.",
+            details: {
+              field_errors: [
+                { field: "question", message: "Write a question to ask." },
+              ],
+            },
+            request_id: "req-2",
+          },
+        }),
+    });
+    renderAt("/docs");
+    const panel = await screen.findByRole("region", {
+      name: "Ask about ResearchMAP",
+    });
+    const input = within(panel).getByLabelText("Ask about using ResearchMAP");
+    fireEvent.click(within(panel).getByRole("button", { name: "Ask" }));
+    expect(
+      await within(panel).findByText("Write at least 3 characters.", {
+        selector: ".field__error span",
+      }),
+    ).toBeInTheDocument();
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(
+      calls.some((call) => call.key === "POST /api/v1/guide/questions"),
+    ).toBe(false);
+
+    fireEvent.change(input, { target: { value: "Why?" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Ask" }));
+    expect(
+      await within(panel).findByText("Write a question to ask.", {
+        selector: ".field__error span",
+      }),
+    ).toBeInTheDocument();
+    expect(panel).toHaveTextContent("Nothing was sent.");
+  });
+
   it("passes axe with an answer on screen, in both themes", async () => {
     mockApi({
       "GET /api/v1/me": () => json(200, me()),

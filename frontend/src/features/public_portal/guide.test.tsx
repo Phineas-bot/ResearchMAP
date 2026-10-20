@@ -8,6 +8,7 @@ import { GuideMarkdown } from "./GuideMarkdown";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("the user guide's Markdown (RM-118)", () => {
@@ -62,5 +63,18 @@ describe("the /docs page (RM-118)", () => {
     expect(
       await screen.findByText(/couldn't be loaded|Try again later/),
     ).toBeInTheDocument();
+  });
+
+  it("goes to a linked section once the guide has loaded", async () => {
+    const scrolled: string[] = [];
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
+      this: Element,
+    ) {
+      scrolled.push(this.id);
+    });
+    mockApi({ "GET /api/v1/me": signedOut });
+    renderAt("/docs#supervisors");
+    await screen.findByRole("heading", { name: GUIDE.sections[2].title });
+    expect(scrolled).toEqual(["supervisors"]);
   });
 });
