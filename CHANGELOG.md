@@ -2,6 +2,29 @@
 
 All notable changes to ResearchMAP are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.1.0
+
+Answers grounded in the user guide and in the thesis under review, and a public demonstration server. Evidence and accepted exceptions: [docs/release/v1.1.0-evidence.md](docs/release/v1.1.0-evidence.md).
+
+### Help and guidance
+
+- The user guide for every role is one Markdown source, served at `/docs` (RM-118, part 1).
+- A help assistant answers questions about using ResearchMAP from the guide only, with links to the sections it used; otherwise it says the guide does not cover the question. Signed-in users, 20 questions an hour (RM-118, ADR-020).
+
+### Review
+
+- Ask this thesis: the assigned supervisor or examiner asks questions about the version under review, and answers cite the passages and pages they came from. Unanswerable questions are reported as not found. Requests for a verdict are declined by a deterministic rule before any model call, and an answer that judges the work is declined whatever the model returns (RM-119, ADR-020; RM119-F001, #145).
+- Recorded evaluation `thesis-questions-v1`: the answer page is retrieved for 20 of 20 questions, and 39 of 39 answer statements cite a passage.
+
+### Deployment
+
+- A demonstration server on one Azure virtual machine behind Caddy with automatic HTTPS, with a health check that proves HTTPS end to end and an update procedure that migrates before the new release starts (RM-117).
+
+### Fixes
+
+- Help questions may wait up to 300 seconds for a slow AI provider instead of failing at the proxy's 60-second default.
+- The guide version and evaluation dataset digests no longer depend on line endings, so they match on Windows and Linux.
+
 ## 1.0.0
 
 The first release: ResearchMAP V1, as scoped in [docs/product/v1-scope.md](docs/product/v1-scope.md). Its evidence, known limitations and sign-off are in [docs/release/v1.0.0-evidence.md](docs/release/v1.0.0-evidence.md) and [docs/release/v1-release-checklist.md](docs/release/v1-release-checklist.md).
