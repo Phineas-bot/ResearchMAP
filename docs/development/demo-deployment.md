@@ -120,5 +120,5 @@ Copy and extract the new release archive beside the old one, keep `infrastructur
 ## Limits
 
 - **Not production.** There is no monitoring, no scheduled or off-site backup and no managed secret store; production hosting is a separate decision.
-- **Shared AI quota.** Gemini's free tier allows about 20 requests a day, shared by every visitor and by any recording made on the same day.
+- **Shared AI quota and latency.** Gemini's free tier allows about 20 requests a day, shared by every visitor and by any recording made on the same day, and an answer often takes about a minute (measured on 20 October 2026). The server makes one attempt with a 150-second timeout, and the frontend waits up to 300 seconds for a help answer; thesis questions run in the background.
 - **Upload rate limit.** Behind Caddy, the frontend's per-address upload limit sees every visitor as one address.
