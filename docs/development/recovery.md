@@ -24,7 +24,7 @@ The dump includes the projection tables, so a restore is exact. The rebuild then
 
 ## Commands
 
-Every command names one Compose project. Add `--evidence <file>.jsonl` to append a record of the command: its arguments, environment, step timings and result.
+Every command names one Compose project. Add `--evidence <file>.jsonl` to append a record of the command: its arguments, environment, step timings and result. A stack started with overrides needs the same files, in the same order: repeat `--compose-file`, for example `--compose-file compose.yaml --compose-file infrastructure/azure/compose.server.yaml` on the [demonstration server](demo-deployment.md).
 
 ```bash
 # Back up: a custom-format pg_dump, a tar of document storage, and manifest.json.

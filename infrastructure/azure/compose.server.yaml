@@ -1,0 +1,72 @@
+# Demonstration server override (RM-117): one virtual machine behind Caddy.
+#
+#   docker compose -p researchmap --env-file infrastructure/azure/server.env \
+#     -f compose.yaml -f infrastructure/azure/compose.server.yaml <command>
+#
+# Build, migrate with a one-off API container, then start: the application never runs
+# against an older schema. The exact order is in docs/development/demo-deployment.md.
+#
+# Only Caddy publishes ports (80 and 443). The API listens on the machine's loopback
+# address for the operator's seed and checks; PostgreSQL, Neo4j and the frontend publish
+# nothing. See docs/development/demo-deployment.md.
+services:
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2.11.7-alpine}
+    restart: unless-stopped
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST to the server's DNS name}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./infrastructure/azure/Caddyfile:/etc/caddy/Caddyfile:ro
+      - researchmap_caddy_data:/data
+      - researchmap_caddy_config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+    # Inside this container the public name resolves to itself, so the check goes through
+    # Caddy's HTTPS listener, the frontend and the API as a visitor's request does. wget
+    # rejects a missing or invalid certificate, so healthy means HTTPS works end to end.
+    extra_hosts:
+      - "${PUBLIC_HOST}:127.0.0.1"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -O /dev/null -T 5 "https://$${PUBLIC_HOST}/api/v1/system/health"
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      # The first start obtains the certificate from Let's Encrypt.
+      start_period: 120s
+    security_opt:
+      - no-new-privileges:true
+    networks: [researchmap]
+
+  frontend:
+    ports: !reset []
+
+  api:
+    ports: !override
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+
+  # One similarity worker fits the machine's memory beside the other services.
+  similarity-worker:
+    deploy:
+      replicas: ${SIMILARITY_WORKER_REPLICAS:-1}
+
+  postgres:
+    ports: !reset []
+
+  neo4j:
+    ports: !reset []
+
+  # The development mail catcher does not run on the server: mail is off.
+  mailpit:
+    profiles: [mail-catcher]
+    ports: !reset []
+
+volumes:
+  researchmap_caddy_data:
+  researchmap_caddy_config:
