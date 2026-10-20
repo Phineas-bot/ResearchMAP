@@ -85,9 +85,13 @@ alias rmap='docker compose -p researchmap --env-file infrastructure/azure/server
 
 The seed refuses `production` and refuses a stack that already has an administrator, so it runs once, on the fresh stack, with the environment set to `development` for that step only:
 
+The schema is created before any application service starts, so nothing runs against an empty database:
+
 ```bash
-RESEARCHMAP_ENV=development rmap up -d --build --wait     # first build downloads about 5 GB of models
-rmap exec -T api alembic upgrade head
+rmap build                                                 # first build downloads about 5 GB of models
+rmap up -d --wait postgres
+rmap run --rm --no-deps api alembic upgrade head
+RESEARCHMAP_ENV=development rmap up -d --wait              # Caddy is healthy once HTTPS answers end to end
 RESEARCHMAP_DEMO_PASSWORD='<a password of 12 or more characters>' RESEARCHMAP_ENV=development \
   python3 -m tests.e2e.seed_institution --api http://127.0.0.1:8000 \
   --compose "docker compose -p researchmap --env-file infrastructure/azure/server.env -f compose.yaml -f infrastructure/azure/compose.server.yaml" \
@@ -115,7 +119,19 @@ rmap up -d --wait        # RESEARCHMAP_ENV=production from server.env
 
 ## Updating
 
-Copy and extract the new release archive beside the old one, keep `infrastructure/azure/server.env`, then `rmap exec -T api alembic upgrade head` after `rmap up -d --build --wait`. Take a backup first.
+Copy and extract the new release archive beside the old one and keep `infrastructure/azure/server.env`. New code never runs against the old schema: the site goes offline, the migration runs from the new image, and only then do the new services start.
+
+```bash
+python3 tools/recovery.py --project researchmap --env-file infrastructure/azure/server.env \
+  --compose-file compose.yaml --compose-file infrastructure/azure/compose.server.yaml \
+  backup ~/backups/before-update               # 1. back up
+rmap build                                     # 2. build the new images; the old release keeps serving
+rmap stop caddy frontend api worker similarity-worker   # 3. take the site offline
+rmap run --rm --no-deps api alembic upgrade head        # 4. migrate with the new image
+rmap up -d --wait                              # 5. start the new release; waits for HTTPS end to end
+```
+
+If step 4 fails, nothing new has started: restore the backup and start the old release from its own directory with `rmap up -d --wait`.
 
 ## Limits
 
