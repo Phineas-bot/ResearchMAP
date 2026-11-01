@@ -43,7 +43,7 @@ model-build = [
 ]
 # Installed only in the isolated, no-network document parser image.
 document-processing = [
-  "pypdf==6.19.0",
+  "pypdf==6.21.4",
 ]
 
 [tool.pytest.ini_options]
